@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import type { Conversation, Message } from '@/types/second-brain';
 import { toDocument } from './library';
+import { conversationTitle } from '@/lib/conversation';
 
 const madridDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
@@ -28,7 +29,7 @@ export async function getConversations(): Promise<Conversation[]> {
 }
 
 export async function createConversation(id: string, title: string) {
- const { error } = await supabase.from('conversations').insert({ id, title: title.slice(0, 120) });
+ const { error } = await supabase.from('conversations').insert({ id, title: conversationTitle(title) });
  if (error) throw new Error('No se ha podido guardar la conversación.');
 }
 
