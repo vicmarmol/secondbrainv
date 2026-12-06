@@ -11,6 +11,8 @@ import { syncResultMessage } from '@/lib/library-links';
 import { Button } from '@/components/ui/button';
 import { beginNotionSync, getNotionState, stepNotionSync, syncNotion, startNotionConnect, completeNotionConnect, disconnectNotion, type NotionState, type NotionProgress } from '@/services/notion';
 import { timeAgo } from '@/lib/relative-time';
+import { getSyncHistory, type SyncHistoryLine } from '@/services/sync-history';
+import { SyncHistory } from './sync-history';
 import type { Connection } from '@/types/second-brain';
 
 const fmt = (iso: string | null) => iso ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : 'Nunca';
@@ -28,9 +30,16 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
  const [progress, setProgress] = useState<NotionProgress | null>(null);
  const [inaccessible, setInaccessible] = useState(0);
  const [helpOpen, setHelpOpen] = useState(false);
+ const [history, setHistory] = useState<SyncHistoryLine[]>([]);
+ const [historyError, setHistoryError] = useState(false);
+ async function refreshHistory() {
+  try { setHistory(await getSyncHistory(connection.id)); setHistoryError(false); }
+  catch { setHistoryError(true); }
+ }
+ useEffect(() => { void refreshHistory(); }, [connection.id, connection.lastSync]);
  useEffect(() => { void supabase.from('documents').select('id', { count: 'exact', head: true }).eq('source', 'notion').eq('inaccessible', true).then(({ count }) => setInaccessible(count ?? 0)); }, [connection.documentCount, connection.lastSync]);
  useEffect(() => { fetchState().then(setState).catch(() => setError('No se ha podido comprobar la conexión de Notion.')); }, [fetchState]);
- async function refresh() { await Promise.all([fetchState().then(setState), onRefresh()]); }
+ async function refresh() { await Promise.all([fetchState().then(setState), onRefresh(), refreshHistory()]); }
  async function connect(mode: 'connect' | 'reauthorize' = 'connect') {
   setBusy(true); setError(null);
   try { await authorizeNotion(startConnect, completeConnect, mode); await refresh(); toast.success(mode === 'reauthorize' ? 'Permisos de Notion actualizados' : 'Conectado a tu cuenta de Notion'); }
@@ -50,7 +59,7 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
    toast.success(syncResultMessage(result.newDocuments, result.updatedDocuments), { action: { label: 'Ver en Biblioteca', onClick: () => navigate({ to: '/biblioteca', search: { fuente: 'notion' } }) } });
   } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido sincronizar Notion.'); toast.error('No se pudo sincronizar', { action: { label: 'Reintentar', onClick: () => { void run(); } } }); }
   finally {
-   await Promise.all([fetchState().then(setState).catch(() => undefined), onRefresh().catch(() => undefined)]);
+   await Promise.all([fetchState().then(setState).catch(() => undefined), onRefresh().catch(() => undefined), refreshHistory()]);
    setBusy(false);
   }
  }
@@ -71,11 +80,12 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
       {(connected || connection.status === 'Conectado') && <Button variant="ghost" size="sm" disabled={busy} onClick={unlink}><Unplug/>Desconectar</Button>}
     </div>
   </div>
+  <SyncHistory lines={history} busy={busy} onRetry={() => { void run(); }}/>
+  {historyError && <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={refreshHistory}>No se pudo cargar el historial · Reintentar</Button>}
    {busy && progress && <div role="status" className="mt-4 space-y-2"><div className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>{`${progress.processed} de un máximo de 50 páginas · ${progress.newDocuments} nuevos · ${progress.updatedDocuments} actualizados`}</div><progress className="h-1.5 w-full accent-primary" max={50} value={progress.processed}/></div>}
   {progress?.done && !progress.error && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-primary"><CheckCircle2 className="size-4 shrink-0"/>{progress.newDocuments} documentos nuevos · {progress.updatedDocuments} actualizados · {progress.inaccessibleDocuments} sin acceso</p>}
   {(state?.hasMore || progress?.hasMore) && <p className="mt-3 text-sm text-muted-foreground">Quedan páginas por revisar. Continúa en la siguiente sincronización.</p>}
   {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
-  {!!state?.runs.length && <div className="mt-4 border-t border-border pt-3"><h2 className="text-xs font-medium text-muted-foreground">Últimas sincronizaciones</h2><ul className="mt-2 space-y-2">{state.runs.map(r => <li key={r.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{fmt(r.started_at)} · {r.trigger === 'automatica' ? 'Automática' : 'Manual'}</span><span className={r.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}>{r.status === 'completada' ? `${r.new_documents} nuevos · ${r.updated_documents} actualizados · ${r.inaccessible_documents} sin acceso` : r.status === 'error' ? r.error_message ?? 'Error' : 'En curso'}</span></li>)}</ul></div>}
  <InaccessibleHelpDialog open={helpOpen} onOpenChange={setHelpOpen} onReauthorize={refresh}/>
  </li>;
 }

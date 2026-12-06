@@ -1,1 +1,2 @@
 - Notion OAuth popup flow: notion-authorize.ts; reuse for every reauthorize entry point.
+- Connection history uses owner-scoped paginated reads in services/sync-history and groups before limiting to ten display rows; this keeps presentation independent of sync execution.
