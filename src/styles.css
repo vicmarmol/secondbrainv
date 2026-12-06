@@ -314,3 +314,6 @@
 .indexing-count { margin-top: 14px; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .indexing-link { margin-top: 10px; font-size: 12px; }
 .indexing-note { max-width: 420px; margin-top: 16px; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+.empty-sources-card { margin: 38px auto 0; max-width: 420px; padding: 28px 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); box-shadow: var(--shadow-soft); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.empty-sources-card h2 { font-size: 17px; font-weight: 600; }
+.empty-sources-card p { font-size: 13px; color: var(--muted-foreground); margin-bottom: 6px; }
