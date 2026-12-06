@@ -59,4 +59,3 @@ use the editor.
 - Public landing styles are scoped under .landing-page in the shared stylesheet so app presentation stays unchanged.
 - Consume invitations before access reads; notices stay in the root. Welcome uses owner counts and existing OAuth/sample services, not new auth.
 - /bienvenida/indexando: only for new spaces (src/lib/onboarding.ts); reuses the Notion sync loop.
-- Notion OAuth popup flow lives in src/components/second-brain/notion-authorize.ts; reuse it for any reauthorize entry point so behaviour stays identical.

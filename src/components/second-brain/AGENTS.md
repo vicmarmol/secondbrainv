@@ -1,0 +1,1 @@
+- Notion OAuth popup flow: notion-authorize.ts; reuse for every reauthorize entry point.
