@@ -1,20 +1,16 @@
-import { timeAgo } from './relative-time';
-
 export type SyncHealthKind = 'ok' | 'syncing' | 'stale' | 'attention' | 'none';
-export interface SyncHealthConnection { id: string; name: string; lastOk: string | null; lastOkTrigger: 'manual' | 'automatica' | null; running: boolean; failed: boolean }
+export interface SyncHealthConnection { id: string; name: string; lastOk: string | null; lastOkTrigger: 'manual' | 'automatica' | null; running: boolean; failed: boolean; attention?: string | null; lastError?: string | null }
 export interface SyncHealth { kind: SyncHealthKind; label: string }
 
 export const STALE_MS = 2 * 60 * 60 * 1000;
 
-/** Estado del indicador de cabecera. Prioridad: atención > sincronizando > sin sincronizar > al día. */
+/** Estado del indicador de cabecera. Prioridad: error > aviso > sincronizando > sin sincronizar > al día. */
 export function syncHealth(conns: SyncHealthConnection[], now = Date.now()): SyncHealth {
- if (!conns.length) return { kind: 'none', label: 'Sin conexiones' };
- if (conns.some(c => c.failed)) return { kind: 'attention', label: 'Requiere atención' };
+ if (!conns.length) return { kind: 'none', label: 'Sin fuentes conectadas' };
+ if (conns.some(c => c.lastError || (c.failed && !c.attention))) return { kind: 'attention', label: 'Problema de conexión' };
+ if (conns.some(c => c.attention)) return { kind: 'stale', label: 'Revisa tus fuentes' };
  if (conns.some(c => c.running)) return { kind: 'syncing', label: 'Sincronizando…' };
  const stale = conns.filter(c => !c.lastOk || now - Date.parse(c.lastOk) > STALE_MS);
- if (stale.length) {
-  const oldest = stale.some(c => !c.lastOk) ? null : stale.map(c => c.lastOk!).sort()[0];
-  return { kind: 'stale', label: oldest ? `${timeAgo(oldest, now).replace(/^hace/, 'Hace')} sin sincronizar` : 'Nunca sincronizado' };
- }
- return { kind: 'ok', label: 'Todo al día' };
+ if (stale.length) return { kind: 'stale', label: 'Revisa tus fuentes' };
+ return { kind: 'ok', label: 'Fuentes al día' };
 }

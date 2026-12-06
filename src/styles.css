@@ -186,7 +186,7 @@
 .sync-indicator-btn[data-kind="attention"] .status-dot { background: var(--danger); }
 .sync-indicator-btn[data-kind="attention"] { color: var(--danger); }
 .sync-indicator-btn[data-kind="none"] .status-dot { background: var(--muted-foreground); }
-.sync-detail { display: none; position: absolute; top: 100%; right: 0; z-index: 40; min-width: 260px; margin-top: 4px; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-soft); color: var(--foreground); }
+.sync-detail { display: none; position: absolute; top: 100%; right: 0; z-index: 40; min-width: 260px; max-width: min(360px, calc(100vw - 32px)); margin-top: 4px; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-soft); color: var(--foreground); }
 .sync-indicator:hover .sync-detail, .sync-indicator:focus-within .sync-detail, .sync-indicator[data-open="true"] .sync-detail { display: grid; gap: 8px; }
 .sync-detail-row { display: grid; gap: 2px; font-size: 11px; }
 .sync-detail-row span { color: var(--muted-foreground); }
