@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Loader2, RefreshCw, Plug, Unplug, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
+import { useNavigate } from '@tanstack/react-router';
+import { DocumentCountLink } from './document-count-link';
+import { syncResultMessage } from '@/lib/library-links';
 import { Button } from '@/components/ui/button';
 import { beginNotionSync, getNotionState, stepNotionSync, syncNotion, startNotionConnect, completeNotionConnect, disconnectNotion, type NotionState, type NotionProgress } from '@/services/notion';
 import { timeAgo } from '@/lib/relative-time';
@@ -9,6 +12,7 @@ import type { Connection } from '@/types/second-brain';
 
 const fmt = (iso: string | null) => iso ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : 'Nunca';
 export function NotionConnection({ connection, onRefresh }: { connection: Connection; onRefresh: () => Promise<void> }) {
+ const navigate = useNavigate();
  const fetchState = useServerFn(getNotionState);
  const begin = useServerFn(beginNotionSync);
  const step = useServerFn(stepNotionSync);
@@ -56,8 +60,8 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
   setBusy(true); setError(null); setProgress(null);
   try {
    const result = await syncNotion(begin, step, setProgress);
-   toast.success(`Notion: ${result.newDocuments} nuevos · ${result.updatedDocuments} actualizados · ${result.inaccessibleDocuments} sin acceso`);
-  } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido sincronizar Notion.'); }
+   toast.success(syncResultMessage(result.newDocuments, result.updatedDocuments), { action: { label: 'Ver en Biblioteca', onClick: () => navigate({ to: '/biblioteca', search: { fuente: 'notion' } }) } });
+  } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido sincronizar Notion.'); toast.error('No se pudo sincronizar', { action: { label: 'Reintentar', onClick: () => { void run(); } } }); }
   finally {
    await Promise.all([fetchState().then(setState).catch(() => undefined), onRefresh().catch(() => undefined)]);
    setBusy(false);
@@ -69,7 +73,7 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
   <div className="flex flex-wrap items-center gap-4">
    <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
      <div className="flex items-center gap-2 font-medium">Notion <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{connection.status}</span>{connection.attention && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">Requiere atención</span>}</div>
-    <div className="mt-1 text-xs text-muted-foreground">{connection.documentCount} documentos · Última sincronización: <span title={fmt(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>
+    <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source="Notion" count={connection.documentCount}/> · Última sincronización: <span title={fmt(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>
     {connection.attention && <div className="mt-1 text-xs text-destructive">{connection.attention}</div>}
    </div>
     <div className="flex flex-wrap gap-2">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { LIBRARY_SOURCES, sourceFromParam, sourceParam } from '@/lib/library-links';
 import { Search, Plug, X, ExternalLink, Plus, EyeOff, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,7 @@ import { getDocuments, setDocumentExcluded, updateDocumentTags } from '@/service
 import type { Document } from '@/types/second-brain';
 import { TypeIcon, formatDate } from './message';
 
-const sources = ['Notion', 'Drive', 'Dropbox', 'Granola', 'Garmin', 'Gmail'] as const;
+const sources = LIBRARY_SOURCES;
 const types = [['nota', 'Nota'], ['PDF', 'PDF'], ['reunión', 'Reunión'], ['entreno', 'Entreno']] as const;
 const ranges = [['all', 'Cualquier fecha'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['older', 'Hace más de 30 días']] as const;
 const DAY = 86_400_000;
@@ -19,7 +20,10 @@ export function LibraryView() {
  const [docs, setDocs] = useState<Document[] | null>(null);
  const [error, setError] = useState<string | null>(null);
  const [query, setQuery] = useState('');
- const [source, setSource] = useState('all');
+ const search = useSearch({ strict: false });
+ const navigate = useNavigate();
+ const source = sourceFromParam(search.fuente);
+ const setSource = (value: string) => { void navigate({ to: '/biblioteca', search: value === 'all' ? {} : { fuente: sourceParam(value) }, replace: true }); };
  const [type, setType] = useState('all');
  const [range, setRange] = useState('all');
  const [showExcluded, setShowExcluded] = useState(false);
@@ -44,10 +48,10 @@ export function LibraryView() {
  const availableCount = (docs ?? []).filter(d => (showExcluded || !d.excluded) && (showInaccessible || !d.inaccessible)).length;
  const selected = docs?.find(d => d.id === selectedId) ?? null;
  const replace = (doc: Document) => setDocs(prev => prev?.map(d => d.id === doc.id ? doc : d) ?? prev);
- if (docs && docs.length === 0) return <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><h1>Conecta tu primera fuente</h1><p>Tu biblioteca está vacía. Conecta una fuente para empezar a reunir tus documentos.</p><div className="mt-7"><Button asChild><Link to="/conexiones">Ir a Conexiones</Link></Button></div></div>;
+ if (docs && docs.length === 0) return <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><p>Todavía no hay documentos. Conecta una fuente para indexarlos.</p><div className="mt-7"><Button asChild><Link to="/conexiones">Ir a Conexiones</Link></Button></div></div>;
  return <div className={`library ${selected ? 'with-preview' : ''}`}>
   <div className="library-main">
-   <div className="library-head"><div><h1>Biblioteca</h1><p>El índice de lo que vive en tus fuentes. Los documentos se añaden al sincronizar tus conexiones.</p></div><span className="library-count">{docs ? `${visible.length} de ${availableCount} documentos` : ''}</span></div>
+   <div className="library-head"><div><div className="flex items-baseline justify-between gap-3"><h1>Biblioteca</h1><Link to="/conexiones" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Gestionar conexiones</Link></div><p>El índice de lo que vive en tus fuentes. Los documentos se añaden al sincronizar tus conexiones.</p></div><span className="library-count">{docs ? `${visible.length} de ${availableCount} documentos` : ''}</span></div>
    <div className="library-filters">
     <label className="library-search"><Search size={15}/><input aria-label="Buscar en la biblioteca" placeholder="Buscar por título, contenido o etiqueta…" value={query} onChange={e => setQuery(e.target.value)}/></label>
     <select aria-label="Fuente" value={source} onChange={e => setSource(e.target.value)}><option value="all">Todas las fuentes</option>{sources.map(s => <option key={s} value={s}>{s}</option>)}</select>
