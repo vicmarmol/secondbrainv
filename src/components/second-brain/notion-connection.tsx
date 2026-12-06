@@ -4,6 +4,9 @@ import { CheckCircle2, Loader2, RefreshCw, Plug, Unplug, KeyRound } from 'lucide
 import { toast } from 'sonner';
 import { useNavigate } from '@tanstack/react-router';
 import { DocumentCountLink } from './document-count-link';
+import { authorizeNotion } from './notion-authorize';
+import { InaccessibleHelpDialog } from './inaccessible-help';
+import { supabase } from '@/integrations/supabase/client';
 import { syncResultMessage } from '@/lib/library-links';
 import { Button } from '@/components/ui/button';
 import { beginNotionSync, getNotionState, stepNotionSync, syncNotion, startNotionConnect, completeNotionConnect, disconnectNotion, type NotionState, type NotionProgress } from '@/services/notion';
@@ -23,32 +26,16 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
  const [busy, setBusy] = useState(false);
  const [error, setError] = useState<string | null>(null);
  const [progress, setProgress] = useState<NotionProgress | null>(null);
+ const [inaccessible, setInaccessible] = useState(0);
+ const [helpOpen, setHelpOpen] = useState(false);
+ useEffect(() => { void supabase.from('documents').select('id', { count: 'exact', head: true }).eq('source', 'notion').eq('inaccessible', true).then(({ count }) => setInaccessible(count ?? 0)); }, [connection.documentCount, connection.lastSync]);
  useEffect(() => { fetchState().then(setState).catch(() => setError('No se ha podido comprobar la conexión de Notion.')); }, [fetchState]);
  async function refresh() { await Promise.all([fetchState().then(setState), onRefresh()]); }
  async function connect(mode: 'connect' | 'reauthorize' = 'connect') {
-  const popup = window.open('', 'notion-oauth', 'width=600,height=720');
-  if (!popup) { setError('Permite las ventanas emergentes para conectar Notion.'); return; }
   setBusy(true); setError(null);
-  try {
-   const { authorizationUrl } = await startConnect();
-   const completion = new Promise<{ code: string; nonce: string }>((resolve, reject) => {
-    const cleanup = () => { window.removeEventListener('message', listener); window.clearInterval(poll); window.clearTimeout(timeout); };
-    const listener = (event: MessageEvent) => {
-     if (event.origin !== window.location.origin || event.source !== popup || event.data?.connectorId !== 'notion') return;
-     if (event.data?.type !== 'appUserConnectorOAuthComplete' && event.data?.type !== 'appUserConnectorOAuthFailed') return;
-     cleanup();
-     if (event.data.type === 'appUserConnectorOAuthComplete' && typeof event.data.code === 'string' && typeof event.data.nonce === 'string') resolve({ code: event.data.code, nonce: event.data.nonce });
-     else reject(new Error('No se ha completado la autorización de Notion.'));
-    };
-    const poll = window.setInterval(() => { if (popup.closed) { cleanup(); reject(new Error('Has cerrado la autorización de Notion.')); } }, 500);
-    const timeout = window.setTimeout(() => { cleanup(); reject(new Error('La autorización ha caducado. Vuelve a intentarlo.')); }, 10 * 60 * 1000);
-    window.addEventListener('message', listener);
-   });
-   popup.location.href = authorizationUrl;
-   await completeConnect({ data: { ...(await completion), mode } });
-   await refresh(); toast.success(mode === 'reauthorize' ? 'Permisos de Notion actualizados' : 'Conectado a tu cuenta de Notion');
-  } catch (e) { setError(mode === 'reauthorize' ? `${e instanceof Error ? e.message : 'No se ha podido reautorizar Notion.'} Se mantiene el permiso actual.` : e instanceof Error ? e.message : 'No se ha podido conectar Notion.'); }
-  finally { popup.close(); setBusy(false); }
+  try { await authorizeNotion(startConnect, completeConnect, mode); await refresh(); toast.success(mode === 'reauthorize' ? 'Permisos de Notion actualizados' : 'Conectado a tu cuenta de Notion'); }
+  catch (e) { setError(mode === 'reauthorize' ? `${e instanceof Error ? e.message : 'No se ha podido reautorizar Notion.'} Se mantiene el permiso actual.` : e instanceof Error ? e.message : 'No se ha podido conectar Notion.'); }
+  finally { setBusy(false); }
  }
  async function unlink() {
   setBusy(true); setError(null);
@@ -74,6 +61,7 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
    <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
      <div className="flex items-center gap-2 font-medium">Notion <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{connection.status}</span>{connection.attention && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">Requiere atención</span>}</div>
     <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source="Notion" count={connection.documentCount}/> · Última sincronización: <span title={fmt(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>
+    {inaccessible > 0 && <div className="mt-1 text-xs text-muted-foreground">{inaccessible} {inaccessible === 1 ? 'página' : 'páginas'} sin acceso · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setHelpOpen(true)}>Cómo solucionarlo</button></div>}
     {connection.attention && <div className="mt-1 text-xs text-destructive">{connection.attention}</div>}
    </div>
     <div className="flex flex-wrap gap-2">
@@ -88,5 +76,6 @@ export function NotionConnection({ connection, onRefresh }: { connection: Connec
   {(state?.hasMore || progress?.hasMore) && <p className="mt-3 text-sm text-muted-foreground">Quedan páginas por revisar. Continúa en la siguiente sincronización.</p>}
   {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
   {!!state?.runs.length && <div className="mt-4 border-t border-border pt-3"><h2 className="text-xs font-medium text-muted-foreground">Últimas sincronizaciones</h2><ul className="mt-2 space-y-2">{state.runs.map(r => <li key={r.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{fmt(r.started_at)} · {r.trigger === 'automatica' ? 'Automática' : 'Manual'}</span><span className={r.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}>{r.status === 'completada' ? `${r.new_documents} nuevos · ${r.updated_documents} actualizados · ${r.inaccessible_documents} sin acceso` : r.status === 'error' ? r.error_message ?? 'Error' : 'En curso'}</span></li>)}</ul></div>}
+ <InaccessibleHelpDialog open={helpOpen} onOpenChange={setHelpOpen} onReauthorize={refresh}/>
  </li>;
 }

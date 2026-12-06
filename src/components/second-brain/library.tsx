@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { LIBRARY_SOURCES, sourceFromParam, sourceParam } from '@/lib/library-links';
-import { Search, Plug, X, ExternalLink, Plus, EyeOff, RotateCcw } from 'lucide-react';
+import { Search, Plug, X, Info, ExternalLink, Plus, EyeOff, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { getDocuments, setDocumentExcluded, updateDocumentTags } from '@/services';
 import type { Document } from '@/types/second-brain';
 import { TypeIcon, formatDate } from './message';
+import { InaccessibleHelpDialog } from './inaccessible-help';
 
 const sources = LIBRARY_SOURCES;
 const types = [['nota', 'Nota'], ['PDF', 'PDF'], ['reunión', 'Reunión'], ['entreno', 'Entreno']] as const;
@@ -28,6 +29,7 @@ export function LibraryView() {
  const [range, setRange] = useState('all');
  const [showExcluded, setShowExcluded] = useState(false);
  const [showInaccessible, setShowInaccessible] = useState(false);
+ const [helpOpen, setHelpOpen] = useState(false);
  const [selectedId, setSelectedId] = useState<string | null>(null);
  useEffect(() => { getDocuments({ includeExcluded: true, includeInaccessible: true }).then(setDocs).catch((e: Error) => setError(e.message)); }, []);
  const newest = useMemo(() => Math.max(...(docs ?? []).map(d => Date.parse(d.date)), Date.now()), [docs]);
@@ -58,8 +60,9 @@ export function LibraryView() {
     <select aria-label="Tipo" value={type} onChange={e => setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     <select aria-label="Fecha" value={range} onChange={e => setRange(e.target.value)}>{ranges.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     <label className="library-toggle"><Switch checked={showExcluded} onCheckedChange={setShowExcluded} aria-label="Mostrar excluidos"/>Mostrar excluidos{excludedCount > 0 && <span>{excludedCount}</span>}</label>
-    <label className="library-toggle"><Switch checked={showInaccessible} onCheckedChange={setShowInaccessible} aria-label="Mostrar sin acceso"/>Mostrar sin acceso{inaccessibleCount > 0 && <span>{inaccessibleCount}</span>}</label>
    </div>
+   {inaccessibleCount > 0 && <div role="note" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"><Info className="size-4 shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1">{inaccessibleCount} {inaccessibleCount === 1 ? 'página de Notion no se ha podido leer porque no está compartida' : 'páginas de Notion no se han podido leer porque no están compartidas'} con la integración.</span><button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => setHelpOpen(true)}>Cómo solucionarlo</button><button type="button" aria-pressed={showInaccessible} className="font-medium underline-offset-2 hover:underline" onClick={() => setShowInaccessible(v => !v)}>{showInaccessible ? 'Ocultar la lista' : 'Ver la lista'}</button></div>}
+   <InaccessibleHelpDialog open={helpOpen} onOpenChange={setHelpOpen}/>
    {error ? <p className="library-empty">{error}</p> : !docs ? <p className="library-empty">Cargando la biblioteca…</p> : !visible.length ? <p className="library-empty">No hay documentos que coincidan con estos filtros.</p> :
    <div className="library-table" role="table" aria-label="Documentos indexados">
     <div className="library-row library-row-head" role="row"><span role="columnheader">Título</span><span role="columnheader">Fuente</span><span role="columnheader">Tipo</span><span role="columnheader">Modificado en la fuente</span><span role="columnheader">Estado</span></div>
