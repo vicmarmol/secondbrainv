@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
-import { Search, Plug, X, ExternalLink, Plus, EyeOff, RotateCcw } from 'lucide-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { LIBRARY_SOURCES, sourceFromParam, sourceParam } from '@/lib/library-links';
+import { Search, Plug, X, Info, ExternalLink, Plus, EyeOff, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,8 +10,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { getDocuments, setDocumentExcluded, updateDocumentTags } from '@/services';
 import type { Document } from '@/types/second-brain';
 import { TypeIcon, formatDate } from './message';
+import { InaccessibleHelpDialog } from './inaccessible-help';
 
-const sources = ['Notion', 'Drive', 'Dropbox', 'Granola', 'Garmin', 'Gmail'] as const;
+const sources = LIBRARY_SOURCES;
 const types = [['nota', 'Nota'], ['PDF', 'PDF'], ['reunión', 'Reunión'], ['entreno', 'Entreno']] as const;
 const ranges = [['all', 'Cualquier fecha'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['older', 'Hace más de 30 días']] as const;
 const DAY = 86_400_000;
@@ -19,11 +21,15 @@ export function LibraryView() {
  const [docs, setDocs] = useState<Document[] | null>(null);
  const [error, setError] = useState<string | null>(null);
  const [query, setQuery] = useState('');
- const [source, setSource] = useState('all');
+ const search = useSearch({ strict: false });
+ const navigate = useNavigate();
+ const source = sourceFromParam(search.fuente);
+ const setSource = (value: string) => { void navigate({ to: '/biblioteca', search: value === 'all' ? {} : { fuente: sourceParam(value) }, replace: true }); };
  const [type, setType] = useState('all');
  const [range, setRange] = useState('all');
  const [showExcluded, setShowExcluded] = useState(false);
  const [showInaccessible, setShowInaccessible] = useState(false);
+ const [helpOpen, setHelpOpen] = useState(false);
  const [selectedId, setSelectedId] = useState<string | null>(null);
  useEffect(() => { getDocuments({ includeExcluded: true, includeInaccessible: true }).then(setDocs).catch((e: Error) => setError(e.message)); }, []);
  const newest = useMemo(() => Math.max(...(docs ?? []).map(d => Date.parse(d.date)), Date.now()), [docs]);
@@ -44,18 +50,19 @@ export function LibraryView() {
  const availableCount = (docs ?? []).filter(d => (showExcluded || !d.excluded) && (showInaccessible || !d.inaccessible)).length;
  const selected = docs?.find(d => d.id === selectedId) ?? null;
  const replace = (doc: Document) => setDocs(prev => prev?.map(d => d.id === doc.id ? doc : d) ?? prev);
- if (docs && docs.length === 0) return <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><h1>Conecta tu primera fuente</h1><p>Tu biblioteca está vacía. Conecta una fuente para empezar a reunir tus documentos.</p><div className="mt-7"><Button asChild><Link to="/conexiones">Ir a Conexiones</Link></Button></div></div>;
+ if (docs && docs.length === 0) return <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><p>Todavía no hay documentos. Conecta una fuente para indexarlos.</p><div className="mt-7"><Button asChild><Link to="/conexiones">Ir a Conexiones</Link></Button></div></div>;
  return <div className={`library ${selected ? 'with-preview' : ''}`}>
   <div className="library-main">
-   <div className="library-head"><div><h1>Biblioteca</h1><p>El índice de lo que vive en tus fuentes. Los documentos se añaden al sincronizar tus conexiones.</p></div><span className="library-count">{docs ? `${visible.length} de ${availableCount} documentos` : ''}</span></div>
+   <div className="library-head"><div><div className="flex items-baseline justify-between gap-3"><h1>Biblioteca</h1><Link to="/conexiones" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Gestionar conexiones</Link></div><p>El índice de lo que vive en tus fuentes. Los documentos se añaden al sincronizar tus conexiones.</p></div><span className="library-count">{docs ? `${visible.length} de ${availableCount} documentos` : ''}</span></div>
    <div className="library-filters">
     <label className="library-search"><Search size={15}/><input aria-label="Buscar en la biblioteca" placeholder="Buscar por título, contenido o etiqueta…" value={query} onChange={e => setQuery(e.target.value)}/></label>
     <select aria-label="Fuente" value={source} onChange={e => setSource(e.target.value)}><option value="all">Todas las fuentes</option>{sources.map(s => <option key={s} value={s}>{s}</option>)}</select>
     <select aria-label="Tipo" value={type} onChange={e => setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     <select aria-label="Fecha" value={range} onChange={e => setRange(e.target.value)}>{ranges.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     <label className="library-toggle"><Switch checked={showExcluded} onCheckedChange={setShowExcluded} aria-label="Mostrar excluidos"/>Mostrar excluidos{excludedCount > 0 && <span>{excludedCount}</span>}</label>
-    <label className="library-toggle"><Switch checked={showInaccessible} onCheckedChange={setShowInaccessible} aria-label="Mostrar sin acceso"/>Mostrar sin acceso{inaccessibleCount > 0 && <span>{inaccessibleCount}</span>}</label>
    </div>
+   {inaccessibleCount > 0 && <div role="note" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"><Info className="size-4 shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1">{inaccessibleCount} {inaccessibleCount === 1 ? 'página de Notion no se ha podido leer porque no está compartida' : 'páginas de Notion no se han podido leer porque no están compartidas'} con la integración.</span><button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => setHelpOpen(true)}>Cómo solucionarlo</button><button type="button" aria-pressed={showInaccessible} className="font-medium underline-offset-2 hover:underline" onClick={() => setShowInaccessible(v => !v)}>{showInaccessible ? 'Ocultar la lista' : 'Ver la lista'}</button></div>}
+   <InaccessibleHelpDialog open={helpOpen} onOpenChange={setHelpOpen}/>
    {error ? <p className="library-empty">{error}</p> : !docs ? <p className="library-empty">Cargando la biblioteca…</p> : !visible.length ? <p className="library-empty">No hay documentos que coincidan con estos filtros.</p> :
    <div className="library-table" role="table" aria-label="Documentos indexados">
     <div className="library-row library-row-head" role="row"><span role="columnheader">Título</span><span role="columnheader">Fuente</span><span role="columnheader">Tipo</span><span role="columnheader">Modificado en la fuente</span><span role="columnheader">Estado</span></div>
