@@ -34,7 +34,7 @@ export async function createConversation(id: string, title: string) {
 
 export async function saveMessage(conversationId: string, message: Message) {
  const citations: StoredCitation[] = message.citations.map(c => ({ document_id: c.document.id, chunk_id: c.chunkId }));
- const { error } = await supabase.from('messages').insert({ id: message.id, conversation_id: conversationId, role: message.role, content: message.content, citations: citations as unknown as Json });
+ const { error } = await supabase.from('messages').insert({ id: message.id, conversation_id: conversationId, role: message.role, content: message.content, citations: citations as unknown as NonNullable<Json> });
  if (error) throw new Error('No se ha podido guardar el mensaje.');
 }
 

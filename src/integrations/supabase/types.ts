@@ -20,6 +20,7 @@ export type Database = {
           started_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ends_at?: string
           started_at?: string
@@ -41,6 +42,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           connection_key_ciphertext: string
           connector_id: string
@@ -61,17 +63,18 @@ export type Database = {
       }
       chat_ai_access: {
         Row: {
-          denial: Json
+          denial: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          denial: Json
+          denial: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
         Update: {
-          denial?: Json
+          denial?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -91,6 +94,7 @@ export type Database = {
           status: Database["public"]["Enums"]["connection_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attention_message?: string | null
           created_at?: string
@@ -128,6 +132,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -168,6 +173,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string
           content_hash?: string | null
@@ -178,7 +184,7 @@ export type Database = {
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
-          search_vector?: unknown
+          search_vector?: never
           source: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
           status?: Database["public"]["Enums"]["document_status"]
@@ -199,7 +205,7 @@ export type Database = {
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
-          search_vector?: unknown
+          search_vector?: never
           source?: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
           status?: Database["public"]["Enums"]["document_status"]
@@ -218,6 +224,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attempted_at?: string
           id?: string
@@ -237,6 +244,7 @@ export type Database = {
           used_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           invite_code_id: string
@@ -268,6 +276,7 @@ export type Database = {
           user_id: string
           uses: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -288,8 +297,8 @@ export type Database = {
       }
       messages: {
         Row: {
-          answer_metadata: Json
-          citations: Json
+          answer_metadata: NonNullable<Json>
+          citations: NonNullable<Json>
           content: string
           conversation_id: string
           created_at: string
@@ -298,9 +307,10 @@ export type Database = {
           role: Database["public"]["Enums"]["message_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          answer_metadata?: Json
-          citations?: Json
+          answer_metadata?: NonNullable<Json>
+          citations?: NonNullable<Json>
           content: string
           conversation_id: string
           created_at?: string
@@ -310,8 +320,8 @@ export type Database = {
           user_id?: string
         }
         Update: {
-          answer_metadata?: Json
-          citations?: Json
+          answer_metadata?: NonNullable<Json>
+          citations?: NonNullable<Json>
           content?: string
           conversation_id?: string
           created_at?: string
@@ -346,6 +356,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean
           created_at?: string
@@ -388,13 +399,14 @@ export type Database = {
           is_sample: boolean
           lease_until: string | null
           new_documents: number
-          progress: Json
+          progress: NonNullable<Json>
           started_at: string
           status: Database["public"]["Enums"]["sync_status"]
           trigger: string
           updated_documents: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           connection_id: string
           error_message?: string | null
@@ -404,7 +416,7 @@ export type Database = {
           is_sample?: boolean
           lease_until?: string | null
           new_documents?: number
-          progress?: Json
+          progress?: NonNullable<Json>
           started_at?: string
           status?: Database["public"]["Enums"]["sync_status"]
           trigger?: string
@@ -420,7 +432,7 @@ export type Database = {
           is_sample?: boolean
           lease_until?: string | null
           new_documents?: number
-          progress?: Json
+          progress?: NonNullable<Json>
           started_at?: string
           status?: Database["public"]["Enums"]["sync_status"]
           trigger?: string
@@ -437,6 +449,50 @@ export type Database = {
           },
         ]
       }
+      test_account_resets: {
+        Row: {
+          admin_id: string
+          final_state: string
+          id: string
+          reset_at: string
+          target_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          final_state: string
+          id?: string
+          reset_at?: string
+          target_user_id: string
+        }
+        Update: {
+          admin_id?: string
+          final_state?: string
+          id?: string
+          reset_at?: string
+          target_user_id?: string
+        }
+        Relationships: []
+      }
+      test_accounts: {
+        Row: {
+          marked_at: string
+          marked_by: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          marked_at?: string
+          marked_by: string
+          user_id: string
+        }
+        Update: {
+          marked_at?: string
+          marked_by?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_approvals: {
         Row: {
           approved_at: string | null
@@ -445,6 +501,7 @@ export type Database = {
           status: Database["public"]["Enums"]["approval_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           decided_at?: string | null
@@ -466,6 +523,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           role?: Database["public"]["Enums"]["app_role"]
           user_id: string
@@ -496,9 +554,12 @@ export type Database = {
         }
         Returns: undefined
       }
-      delete_sample_data: { Args: never; Returns: undefined }
+      delete_sample_data: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       ensure_app_trial: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           ends_at: string
           started_at: string
@@ -531,7 +592,7 @@ export type Database = {
             }
             Returns: number
           }
-      has_app_access: { Args: never; Returns: boolean }
+      has_app_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -539,12 +600,16 @@ export type Database = {
         }
         Returns: boolean
       }
-      load_sample_data: { Args: never; Returns: undefined }
+      load_sample_data: { Args: Record<PropertyKey, never>; Returns: undefined }
       manage_invite_code: {
         Args: { action: string; expected_active_id?: string }
         Returns: undefined
       }
       redeem_invite_code: { Args: { code: string }; Returns: Json }
+      reset_test_account: {
+        Args: { final_state: string; target_user: string }
+        Returns: undefined
+      }
       search_chat_documents: {
         Args: { question: string }
         Returns: {
@@ -566,6 +631,10 @@ export type Database = {
           source: Database["public"]["Enums"]["document_source"]
           title: string
         }[]
+      }
+      set_test_account: {
+        Args: { is_test: boolean; target_user: string }
+        Returns: undefined
       }
     }
     Enums: {
