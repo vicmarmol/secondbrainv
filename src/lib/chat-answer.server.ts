@@ -81,7 +81,7 @@ export async function handleChatAnswer(request: Request) {
     answer = validateAnswer(await result.output, docs.map(d => d.document_id));
    }
      const metadata = { retrieved: docs, conflicts: answer.conflicts, difference: answer.difference, standalone_question: question, search_attempts: retrieval.attempts, run_id: run.getRunId() ?? null };
-   const { data: saved, error } = await db.from('messages').insert({ conversation_id: conversationId, role: 'assistant', content: answer.text, citations: answer.document_ids.map(document_id => ({ document_id })), answer_metadata: metadata as unknown as Json }).select('id').single();
+   const { data: saved, error } = await db.from('messages').insert({ conversation_id: conversationId, role: 'assistant', content: answer.text, citations: answer.document_ids.map(document_id => ({ document_id })), answer_metadata: metadata as unknown as NonNullable<Json> }).select('id').single();
    if (error || !saved) throw new Error('La respuesta no se ha podido guardar.');
    const { error: updateError } = await db.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
    if (updateError) throw new Error('No se ha podido actualizar la conversación.');

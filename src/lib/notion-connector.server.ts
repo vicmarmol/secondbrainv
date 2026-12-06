@@ -99,7 +99,7 @@ export const notionConnector: SourceConnector = {
   const inaccessibleDocuments = done
    ? checked(await db.rpc('finish_notion_sync', { sync_id: run.id, sync_progress: progress as unknown as Json, new_count: newDocuments, updated_count: updatedDocuments, owner: userId })) ?? 0
    : run.inaccessible_documents ?? 0;
-  if (!done) checked(await db.from('sync_runs').update({ progress: progress as unknown as Json, new_documents: newDocuments, updated_documents: updatedDocuments }).eq('id', run.id).eq('user_id', userId));
+  if (!done) checked(await db.from('sync_runs').update({ progress: progress as unknown as NonNullable<Json>, new_documents: newDocuments, updated_documents: updatedDocuments }).eq('id', run.id).eq('user_id', userId));
   return { done, processed: progress.processed, newDocuments, updatedDocuments, inaccessibleDocuments, hasMore: done && hasMore };
  },
 };
