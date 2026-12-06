@@ -9,6 +9,7 @@ import { extractSearchQuery, rewriteFollowUpQuestion } from './chat-search.serve
 import { dateIntent, periodBounds } from './chat-date';
 import { buildDocumentContext } from './chat-passages';
 import { retrieveWithFallback } from './chat-retrieval';
+import { conversationTitle } from './conversation';
 
 const inputSchema = z.object({ conversationId: z.string().uuid(), message: z.string().trim().min(1).max(20000), messageId: z.string().uuid() });
 export async function handleChatAnswer(request: Request) {
@@ -57,7 +58,7 @@ export async function handleChatAnswer(request: Request) {
  const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', conversationId);
  const { error: userError } = await db.from('messages').insert({ id: messageId, conversation_id: conversationId, role: 'user', content: message, citations: [] });
  if (userError) return Response.json({ error: 'No se ha podido guardar tu pregunta.' }, { status: 500 });
- if (count === 0) await db.from('conversations').update({ title: message.slice(0,120) }).eq('id', conversationId);
+ if (count === 0) await db.from('conversations').update({ title: conversationTitle(message) }).eq('id', conversationId);
  let upstreamError: { status: number; message: string; type?: string } | undefined;
  const run = createLovableAiGatewayRunIdFetch();
  const encoder = new TextEncoder();
