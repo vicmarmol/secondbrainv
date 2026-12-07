@@ -72,6 +72,7 @@
 - [x] Entender seguimientos con los últimos cuatro mensajes; «¿y qué más dice ese documento?» recupera Product Builder, conserva la pregunta original y la respuesta tras recarga; 22 pruebas pasan.
 - [x] Documentos cortos completos y pasajes relevantes de documentos largos, límites de 6000/documento y 15000 totales; Product Builder envía sus 2460 caracteres con funcionalidades y roadmap, y el contexto persiste tras recargar.
 - [x] Consultas recientes por fecha, tema opcional y periodos de Madrid; fechas en cada cita, cinco preguntas verificadas con documentos reales y respuesta persistida en móvil/escritorio claro/oscuro.
+- [x] Fragmentos de 1.500–2.000 caracteres por documento (generados para lo ya indexado), búsqueda por fragmentos agrupada por documento y documento completo hasta 40.000 caracteres; la pregunta del Módulo 1 del 9 de octubre cubre todas las secciones. Sin probar aún con un documento de más de 40.000 caracteres (no hay ninguno).
 - [x] Búsqueda española ponderada y fragmentos de 3000 caracteres.
 - [x] Extraer 3–6 temas con sinónimos, buscar con OR y ts_rank_cd, hasta ocho resultados; pregunta sobre Second Brain recupera Product Builder y persiste tras recarga.
 - [x] Respuestas de Lovable AI, citas, contradicciones y guardado por usuario.

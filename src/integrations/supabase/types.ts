@@ -202,6 +202,45 @@ export type Database = {
         }
         Relationships: []
       }
+      document_chunks: {
+        Row: {
+          chunk_index: number
+          content: string
+          document_id: string
+          id: string
+          overlap: number
+          search_vector: unknown
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chunk_index: number
+          content: string
+          document_id: string
+          id?: string
+          overlap?: number
+          search_vector: unknown
+          user_id: string
+        }
+        Update: {
+          chunk_index?: number
+          content?: string
+          document_id?: string
+          id?: string
+          overlap?: number
+          search_vector?: unknown
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_chunks_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           content: string
@@ -604,6 +643,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      chunk_text: {
+        Args: {
+          body: string
+          hard?: number
+          overlap_size?: number
+          target?: number
+        }
+        Returns: {
+          chunk: string
+          chunk_index: number
+          overlap: number
+        }[]
+      }
       decide_user_approval: {
         Args: {
           decision: Database["public"]["Enums"]["approval_status"]
@@ -680,6 +732,26 @@ export type Database = {
       reset_test_account: {
         Args: { final_state: string; target_user: string }
         Returns: undefined
+      }
+      search_chat_chunks: {
+        Args: {
+          max_chunks?: number
+          only_documents?: string[]
+          per_document?: number
+          question: string
+          require_match?: boolean
+        }
+        Returns: {
+          chunk_count: number
+          chunk_index: number
+          content: string
+          document_id: string
+          modified_at: string
+          overlap: number
+          rank: number
+          source: Database["public"]["Enums"]["document_source"]
+          title: string
+        }[]
       }
       search_chat_documents: {
         Args: { question: string }

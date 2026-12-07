@@ -41,7 +41,6 @@ use the editor.
 
 - Chat answers use the authenticated `/api/chat-answer` route with independent bilingual OR words and explicitly identified name phrases against the title-weighted Spanish invoker search; retry empty results with non-stopwords from the standalone question, preserving date bounds, and persist query/count attempts alongside exact context for auditing without exposing other users’ documents.
 - Temporal chat queries use a separate invoker RPC sorted by source_modified_at, optional topic OR filter and Europe/Madrid calendar periods (Monday weeks); leave ordinary document retrieval unchanged and include each cited document's source modification date.
-- After document retrieval, read full content with the authenticated RLS client; send short documents whole and select question-relevant approximately 800-character passages for long documents, capped at 6000 characters per document and 15000 total, preserving titles, dates and exact sent text in answer metadata.
 - Resolve follow-ups server-side from the last four persisted messages in the same authenticated conversation before topic/date retrieval; preserve the original user message and pass recent history to answering so references stay coherent without trusting browser-supplied history.
 
 - Billing uses approval-anchored per-user trials and server-owned Stripe subscription rows; restrictive RLS and server checks enforce access independently of the UI. Only live subscriptions grant paid access; test purchases never unlock production data.
