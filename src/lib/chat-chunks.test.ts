@@ -43,6 +43,7 @@ describe('document named in the question', () => {
   expect(pickFocusDocument({ name: 'Módulo 1 de Fundamentos de IA', date: '' }, docs)).toBeNull();
  });
  it('picks a document by name and ignores questions that name none', () => {
+  expect(pickFocusDocument({ name: 'transcripción del Módulo 1', date: '2026-10-09' }, [{ document_id: 'a', title: 'Transcripción · Módulo 1 · 9 oct 2026, 17:03' }, { document_id: 'b', title: 'Transcripción · Módulo 1 · 19 oct 2026, 17:00' }])).toBe('a');
   expect(pickFocusDocument({ name: 'documento Discovery', date: '' }, docs)).toBe('other');
   expect(pickFocusDocument({ name: '', date: '' }, docs)).toBeNull();
   expect(pickFocusDocument({ name: 'Product Builder', date: '' }, docs)).toBeNull();

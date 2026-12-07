@@ -4,12 +4,12 @@ import type { Document, DocumentType, Source } from '@/types/second-brain';
 
 type Row = Database['public']['Tables']['documents']['Row'];
 const sourceLabel: Record<Row['source'], Source> = { notion: 'Notion', drive: 'Drive', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail' };
-const typeLabel: Record<Row['type'], DocumentType> = { nota: 'nota', pdf: 'PDF', reunion: 'reunión', entreno: 'entreno', documento: 'documento', presentacion: 'presentación' };
+const typeLabel: Record<Row['type'], DocumentType> = { nota: 'nota', pdf: 'PDF', reunion: 'reunión', entreno: 'entreno', documento: 'documento', presentacion: 'presentación', transcripcion: 'transcripción' };
 const statusLabel: Record<Row['status'], Document['status']> = { indexado: 'Indexado', procesando: 'Procesando', error: 'Error', sin_texto: 'Sin texto' };
 
 export function toDocument(row: Row): Document {
  const modified = row.source_modified_at ?? row.updated_at;
- return { id: row.id, title: row.title, source: sourceLabel[row.source], type: typeLabel[row.type], status: row.inaccessible ? 'Sin acceso' : statusLabel[row.status], inaccessible: row.inaccessible, date: modified.slice(0, 10), summary: row.summary, tags: row.tags, content: row.content, externalUrl: row.external_url, folderPath: row.folder_path, excluded: row.excluded, createdAt: row.created_at, updatedAt: row.updated_at, chunks: [{ id: `chunk-${row.id}`, text: row.content }] };
+ return { id: row.id, title: row.title, source: sourceLabel[row.source], type: typeLabel[row.type], status: row.inaccessible ? 'Sin acceso' : statusLabel[row.status], inaccessible: row.inaccessible, date: modified.slice(0, 10), summary: row.summary, tags: row.tags, content: row.content, externalUrl: row.external_url, folderPath: row.folder_path, originalName: row.original_name, excluded: row.excluded, createdAt: row.created_at, updatedAt: row.updated_at, chunks: [{ id: `chunk-${row.id}`, text: row.content }] };
 }
 
 /** Snapshot kept in a message's citation when its document was removed from the index (see keep_removed_citations). */

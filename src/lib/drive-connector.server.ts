@@ -1,7 +1,8 @@
 import { DriveError, DriveReconnectError, REAUTH_MESSAGE, driveConfigured, driveRequest, requireDriveAllowed } from './drive.server';
 import { joinPath } from './drive-folders';
-import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, noteUnsupported, pdfText, slidesText, tooLargePdf, type DriveProgress, type PendingFile } from './drive-sync';
+import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, noteUnsupported, pdfText, slidesText, sourceVersion, tooLarge, type DriveProgress, type PendingFile } from './drive-sync';
 import { contentHash, SUMMARY_LENGTH } from './notion';
+import { MAX_VTT_BYTES, transcriptMeta, vttText } from './vtt';
 import type { Json } from '@/integrations/supabase/types';
 import type { Db, SourceConnector } from './sync/types';
 
@@ -34,6 +35,11 @@ async function readFile(db: Db, userId: string, file: PendingFile): Promise<Read
    return { content: cleanText(await (await exported('text/plain')).text()), status: 'indexado' };
   }
   const bytes = await (await driveRequest(db, userId, `/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, { timeoutMs: DOWNLOAD_TIMEOUT_MS })).arrayBuffer();
+  if (file.kind === 'transcripcion') {
+   if (bytes.byteLength > MAX_VTT_BYTES) return 'tooLarge';
+   const content = vttText(new TextDecoder().decode(bytes));
+   return { content, status: content ? 'indexado' : 'sin_texto' };
+  }
   if (bytes.byteLength > MAX_PDF_BYTES) return 'tooLarge';
   const content = pdfText(await pdfPages(bytes));
   return { content, status: content ? 'indexado' : 'sin_texto' };
@@ -60,11 +66,13 @@ export const driveConnector: SourceConnector = {
   const summary = progress.summary;
   let newDocuments = run.new_documents, updatedDocuments = run.updated_documents;
   const save = async () => { checked(await db.from('sync_runs').update({ progress: progress as unknown as NonNullable<Json>, new_documents: newDocuments, updated_documents: updatedDocuments }).eq('id', run.id).eq('user_id', userId)); };
-  const own = () => db.from('documents').select('id,external_id,source_modified_at,excluded,status,folder_path').eq('user_id', userId).eq('source', 'drive').eq('is_sample', false);
+  const own = () => db.from('documents').select('id,external_id,source_modified_at,source_version,excluded,status,folder_path').eq('user_id', userId).eq('source', 'drive').eq('is_sample', false);
 
   /** Stores one file exactly as read. Returns false when the text cannot be stored. */
   async function store(file: PendingFile, content: string, status: 'indexado' | 'sin_texto' | 'error') {
-   const values = { title: file.name, content, summary: content.slice(0, SUMMARY_LENGTH), content_hash: await contentHash(content), source_modified_at: file.modifiedTime, external_url: file.url, folder_path: file.path, type: file.kind, status, seen_sync_id: run.id };
+   // A transcript is titled and dated by its session; Drive's own modification time stays in source_version to detect changes.
+   const meta = file.kind === 'transcripcion' ? transcriptMeta(file.name, file.folder, file.modifiedTime) : { title: file.name, date: file.modifiedTime };
+   const values = { title: meta.title, original_name: file.kind === 'transcripcion' ? file.name : null, source_version: sourceVersion(file.kind, file.modifiedTime), content, summary: content.slice(0, SUMMARY_LENGTH), content_hash: await contentHash(content), source_modified_at: meta.date, external_url: file.url, folder_path: file.path, type: file.kind, status, seen_sync_id: run.id };
    const old = (await own().eq('external_id', file.id).maybeSingle()).data;
    if (old) {
     if (old.excluded) return true;
@@ -80,8 +88,8 @@ export const driveConnector: SourceConnector = {
   }
 
   if (!progress.started) {
-   const folders = checked(await db.from('connection_folders').select('folder_id,path').eq('connection_id', connection.id).eq('user_id', userId).order('path'));
-   progress.queue = (folders ?? []).map(folder => ({ id: folder.folder_id, path: folder.path, token: null }));
+   const folders = checked(await db.from('connection_folders').select('folder_id,path,name').eq('connection_id', connection.id).eq('user_id', userId).order('path'));
+   progress.queue = (folders ?? []).map(folder => ({ id: folder.folder_id, path: folder.path, name: folder.name, token: null }));
    progress.started = true;
   }
   // The previous step died while reading this file (too heavy to process): keep it visible as an error and move on.
@@ -118,15 +126,15 @@ export const driveConnector: SourceConnector = {
     const id = text(raw['id']), mimeType = text(raw['mimeType']) ?? '', name = text(raw['name']) ?? 'Sin nombre';
     if (!id) continue;
     if (isFolder(mimeType)) {
-     if (!progress.visited.includes(id) && !progress.queue.some(queued => queued.id === id)) progress.queue.push({ id, path: joinPath([task.path, name]), token: null });
+     if (!progress.visited.includes(id) && !progress.queue.some(queued => queued.id === id)) progress.queue.push({ id, path: joinPath([task.path, name]), name, token: null });
      continue;
     }
     summary.found++;
-    const kind = driveKind(mimeType);
+    const kind = driveKind(mimeType, name);
     if (!kind) { noteUnsupported(summary, name, mimeType); continue; }
     const size = Number(text(raw['size']) ?? NaN);
-    if (tooLargePdf(kind, Number.isFinite(size) ? size : null)) { summary.tooLarge++; continue; }
-    candidates.push({ id, name, kind, modifiedTime: text(raw['modifiedTime']) ?? new Date(0).toISOString(), url: text(raw['webViewLink']) ?? fallbackUrl(id), path: task.path });
+    if (tooLarge(kind, Number.isFinite(size) ? size : null)) { summary.tooLarge++; continue; }
+    candidates.push({ id, name, kind, modifiedTime: text(raw['modifiedTime']) ?? new Date(0).toISOString(), url: text(raw['webViewLink']) ?? fallbackUrl(id), path: task.path, folder: task.name });
    }
    if (candidates.length) {
     const ids = candidates.map(candidate => candidate.id);
@@ -135,9 +143,10 @@ export const driveConnector: SourceConnector = {
     if (existing.length) checked(await db.from('documents').update({ seen_sync_id: run.id }).eq('user_id', userId).eq('source', 'drive').eq('is_sample', false).in('external_id', existing.map(row => row.external_id)));
     for (const candidate of candidates) {
      const old = existing.find(row => row.external_id === candidate.id) ?? null;
-     const change = fileChange(old, candidate.modifiedTime);
+     const change = fileChange(old, candidate.modifiedTime, sourceVersion(candidate.kind, candidate.modifiedTime));
      if (change === 'skip') summary.excluded++;
-     else if (change === 'unchanged' && old) {
+     // A transcript's title carries its folder name, so a moved one is read again.
+     else if (change === 'unchanged' && old && !(candidate.kind === 'transcripcion' && old.folder_path !== candidate.path)) {
       if (old.status === 'error') summary.failed++; else countIndexed(summary, candidate.kind, old.status === 'sin_texto');
       if (old.folder_path !== candidate.path) checked(await db.from('documents').update({ folder_path: candidate.path }).eq('id', old.id).eq('user_id', userId));
      } else if (!progress.pending.some(pending => pending.id === candidate.id)) progress.pending.push(candidate);

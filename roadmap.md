@@ -6,6 +6,7 @@
 - [x] Paso 2: selector de carpetas (Mi unidad, Compartido conmigo, Unidades compartidas; por niveles, buscador, guardado por conexión). Sin probar contra Drive real: espera a que el titular lo pruebe como admin.
 - [x] Paso 3: sincronización de Docs, Slides y PDF de las carpetas elegidas en el motor compartido (inmediata al guardar, horaria, «Sincronizar ahora»), Biblioteca y citas. Probado con un Drive simulado; falta la primera sincronización real del titular como admin para conocer sus recuentos.
 - [x] Tarjeta y recorrido de conexión comunes para Notion y Drive (misma estructura, historial agrupado, selector automático tras autorizar, progreso de indexación, patrón documentado en connectors/README.md). Visto con datos simulados; falta verlo con las cuentas reales del titular (páginas compartidas de Notion y lista de no compatibles tras la próxima sincronización).
+- [x] Transcripciones .vtt de Zoom en la sincronización de Drive (limpieza, quién habla, marcas cada 5 min, título y fecha de la sesión, tipo Transcripción). Sincronizado con el Drive real: 2 transcripciones. Sin ver con un archivo real que lleve nombres de participantes (los dos reales no los llevan).
 - [ ] Cloudflare con Worker como proxy inverso: después del sábado 12 de diciembre de 2026.
 
 ## Páginas legales públicas

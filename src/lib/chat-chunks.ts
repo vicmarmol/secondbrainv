@@ -55,11 +55,15 @@ export function fitChunks(rows: ChunkRow[], budget = WHOLE_DOCUMENT_LIMIT) {
 const generic = new Set('documento documentos doc nota notas sesion sesiones reunion reuniones archivo fichero pdf pagina presentacion clase transcripcion resumen'.split(' '));
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 function titleHasDate(title: string, date: string) {
  const match = /(\d{2})-(\d{2})$/.exec(date);
  if (!match) return false;
  const [, month, day] = match;
- return new RegExp(`(?<!\\d)(?:${month}[-/._]${day}|${day}[-/._]${month})(?!\\d)`).test(title);
+ if (new RegExp(`(?<!\\d)(?:${month}[-/._]${day}|${day}[-/._]${month})(?!\\d)`).test(title)) return true;
+ // Transcript titles spell the session date: "9 oct 2026, 17:03".
+ const abbreviation = MONTHS[Number(month) - 1];
+ return !!abbreviation && new RegExp(`(?<!\\d)0?${Number(day)}\\s+(?:de\\s+)?${abbreviation}`).test(normalize(title));
 }
 
 /**

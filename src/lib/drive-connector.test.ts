@@ -77,6 +77,7 @@ function fakeDb(tables: Record<string, Row[]>) {
 const T1 = '2026-12-01T10:00:00.000Z', T2 = '2026-12-05T10:00:00.000Z';
 const doc = (o: Row): Row => ({ user_id: 'u1', source: 'drive', excluded: false, is_sample: false, status: 'indexado', folder_path: 'Mi unidad / F', seen_sync_id: 'old-run', source_modified_at: T1, ...o });
 let tables: Record<string, Row[]>;
+let vtt: DriveNode;
 async function sync(runId: string) {
  const { driveConnector } = await import('./drive-connector.server');
  const db = fakeDb(tables);
@@ -104,8 +105,9 @@ beforeEach(() => {
   { id: 'G', name: 'Sub', mimeType: 'application/vnd.google-apps.folder', parent: 'F' },
   { id: 'D2', name: 'Acta', mimeType: DOC_MIME, modifiedTime: T1, parent: 'G', body: 'acta' },
  ];
+ vtt = { id: 'V1', name: 'GMT20261009-150347_Recording.cc.vtt', mimeType: 'application/octet-stream', modifiedTime: T1, size: '900', parent: 'G', body: 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nRamón: Hola a todos.\n\n2\n00:00:03.000 --> 00:00:05.000\nRamón: Empezamos.\n\n3\n00:00:05.000 --> 00:00:07.000\nAna: Perfecto.\n' };
  tables = {
-  connection_folders: [{ connection_id: 'c1', user_id: 'u1', folder_id: 'F', path: 'Mi unidad / F' }],
+  connection_folders: [{ connection_id: 'c1', user_id: 'u1', folder_id: 'F', name: 'F', path: 'Mi unidad / F' }],
   sync_runs: [],
   documents: [
    doc({ id: 'a', external_id: 'D1', content: 'texto anterior', type: 'documento' }),
@@ -150,6 +152,19 @@ describe('conector de Google Drive', () => {
   tables['connection_folders'] = [{ connection_id: 'c1', user_id: 'u1', folder_id: 'G', path: 'Mi unidad / F / Sub' }];
   await sync('run-2');
   expect(tables['documents']!.filter(d => d['source'] === 'drive' && !d['is_sample']).map(d => d['external_id'])).toEqual(['D2']);
+ });
+ it('una transcripción .vtt se indexa con el título y la fecha de la sesión, y no cuenta como no compatible', async () => {
+  drive.nodes.push(vtt, { id: 'V2', name: 'Enorme.vtt', mimeType: 'text/vtt', modifiedTime: T1, size: String(6 * 1024 * 1024), parent: 'G' }, { id: 'V3', name: 'Reunión de equipo.VTT', mimeType: 'text/plain', modifiedTime: T2, size: '10', parent: 'F', body: 'WEBVTT\n\n00:00.000 --> 00:02.000\n<v Laura>Buenas</v>' });
+  const { run } = await sync('run-1');
+  expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 12, transcripts: 2, unsupported: 2, tooLarge: 2 });
+  expect(stored('V1')).toMatchObject({ type: 'transcripcion', title: 'Transcripción · Sub · 9 oct 2026, 17:03', original_name: 'GMT20261009-150347_Recording.cc.vtt', source_modified_at: '2026-10-09T15:03:47.000Z', source_version: `${T1}|vtt2`, content: 'Ramón: Hola a todos. Empezamos.\n\nAna: Perfecto.', folder_path: 'Mi unidad / F / Sub' });
+  expect(stored('V3')).toMatchObject({ type: 'transcripcion', title: 'Reunión de equipo', source_modified_at: T2, content: 'Laura: Buenas' });
+  expect(stored('V2')).toBeUndefined();
+  // The session date differs from Drive's modification time, yet an unchanged transcript is not downloaded again.
+  drive.calls = [];
+  const second = await sync('run-2');
+  expect(second.outcome).toMatchObject({ newDocuments: 0, updatedDocuments: 0 });
+  expect(drive.calls.some(path => path.includes('/files/V1'))).toBe(false);
  });
  it('si Drive rechaza el recorrido, no se borra nada', async () => {
   drive.refuseListing = true;

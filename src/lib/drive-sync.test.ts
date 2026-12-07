@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOC_MIME, PDF_MIME, SLIDES_MIME, MAX_PDF_BYTES, cleanText, driveKind, driveProgressSchema, driveSummaryLines, driveSummaryOf, driveSummarySchema, fileChange, fileListParams, pdfText, slidesText, tooLargePdf, unsupportedLabel, driveTypeLabel, noteUnsupported, MAX_UNSUPPORTED_LISTED } from './drive-sync';
+import { DOC_MIME, PDF_MIME, SLIDES_MIME, MAX_PDF_BYTES, cleanText, driveKind, driveProgressSchema, driveSummaryLines, driveSummaryOf, driveSummarySchema, fileChange, fileListParams, pdfText, slidesText, tooLarge, unsupportedLabel, driveTypeLabel, noteUnsupported, MAX_UNSUPPORTED_LISTED } from './drive-sync';
 
 describe('sincronización de Google Drive', () => {
  it('solo indexa Google Docs, Google Slides y PDF', () => {
@@ -11,9 +11,9 @@ describe('sincronización de Google Drive', () => {
  });
  it('los PDF tienen un límite de 25 MB', () => {
   expect(MAX_PDF_BYTES).toBe(25 * 1024 * 1024);
-  expect(tooLargePdf('pdf', MAX_PDF_BYTES)).toBe(false);
-  expect(tooLargePdf('pdf', MAX_PDF_BYTES + 1)).toBe(true);
-  expect(tooLargePdf('documento', MAX_PDF_BYTES + 1)).toBe(false);
+  expect(tooLarge('pdf', MAX_PDF_BYTES)).toBe(false);
+  expect(tooLarge('pdf', MAX_PDF_BYTES + 1)).toBe(true);
+  expect(tooLarge('documento', MAX_PDF_BYTES + 1)).toBe(false);
  });
  it('recorre la carpeta sin papelera, con archivos ajenos y unidades compartidas', () => {
   const params = fileListParams("abc'd", 'next');

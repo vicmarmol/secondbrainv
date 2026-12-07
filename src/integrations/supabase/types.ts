@@ -256,10 +256,12 @@ export type Database = {
           id: string
           inaccessible: boolean
           is_sample: boolean
+          original_name: string | null
           search_vector: unknown
           seen_sync_id: string | null
           source: Database["public"]["Enums"]["document_source"]
           source_modified_at: string | null
+          source_version: string | null
           status: Database["public"]["Enums"]["document_status"]
           summary: string
           tags: string[]
@@ -280,10 +282,12 @@ export type Database = {
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
+          original_name?: string | null
           search_vector?: never
           seen_sync_id?: string | null
           source: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
+          source_version?: string | null
           status?: Database["public"]["Enums"]["document_status"]
           summary?: string
           tags?: string[]
@@ -303,10 +307,12 @@ export type Database = {
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
+          original_name?: string | null
           search_vector?: never
           seen_sync_id?: string | null
           source?: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
+          source_version?: string | null
           status?: Database["public"]["Enums"]["document_status"]
           summary?: string
           tags?: string[]
@@ -803,6 +809,7 @@ export type Database = {
         | "entreno"
         | "documento"
         | "presentacion"
+        | "transcripcion"
       message_role: "user" | "assistant"
       sync_status: "en_curso" | "completada" | "error"
     }
@@ -951,6 +958,7 @@ export const Constants = {
         "entreno",
         "documento",
         "presentacion",
+        "transcripcion",
       ],
       message_role: ["user", "assistant"],
       sync_status: ["en_curso", "completada", "error"],
