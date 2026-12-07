@@ -2,8 +2,10 @@
 
 ## Google Drive
 - [x] Paso 1: conexión (autorizar, reautorizar, desconectar con confirmación), solo admin; permisos drive.readonly + drive.file + identidad.
-- [ ] Enlazar las credenciales de Google del titular (espera a que cree el cliente en Google Cloud) y probar la conexión real como admin.
-- [ ] Decidir cómo servir Drive desde Cloudflare Workers (espera respuesta del titular).
+- [x] Credenciales de Google enlazadas; el titular confirma que la conexión funciona.
+- [x] Paso 2: selector de carpetas (Mi unidad, Compartido conmigo, Unidades compartidas; por niveles, buscador, guardado por conexión). Sin probar contra Drive real: espera a que el titular lo pruebe como admin.
+- [ ] Paso 3: sincronizar y leer Google Docs y PDFs de las carpetas elegidas (espera a que el titular lo pida).
+- [ ] Cloudflare con Worker como proxy inverso: después del sábado 12 de diciembre de 2026.
 
 ## Páginas legales públicas
 - [x] Crear /privacidad y /condiciones con información del titular y servicios usados.
