@@ -1,2 +1,3 @@
-- Notion OAuth popup flow: notion-authorize.ts; reuse for every reauthorize entry point.
-- Connection history uses owner-scoped paginated reads in services/sync-history and groups before limiting to ten display rows; this keeps presentation independent of sync execution.
+- Provider consent popup: connectors/authorize.ts (notion-authorize.ts and drive-authorize.ts are thin wrappers); reuse for every connect/reauthorize entry point.
+- Connection history uses owner-scoped paginated reads in services/sync-history and groups before limiting to ten display rows; this keeps presentation independent of sync execution. It never shows per-source details per line.
+- Every source in Conexiones renders through connectors/SourceConnectionCard with a `SourceIntegration` hook registered in connectors/registry.ts (see connectors/README.md); never write a source-specific card or flow, so all integrations keep one structure and one order of steps.

@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { getConnections, setConnected, syncNow } from '@/services';
 import { timeAgo } from '@/lib/relative-time';
 import type { Connection, Source } from '@/types/second-brain';
-import { NotionConnection } from './notion-connection';
-import { DriveConnection } from './drive-connection';
+import { SourceConnectionCard } from './connectors/source-connection-card';
+import { sourceIntegrations } from './connectors/registry';
 import { driveAvailableFor } from '@/services/drive';
 import { DocumentCountLink } from './document-count-link';
 import { syncResultMessage, sourceParam } from '@/lib/library-links';
@@ -22,7 +22,7 @@ type ConnectionSource = {
 };
 
 const connectionSources: ConnectionSource[] = [
- { source: 'Notion', name: 'Notion', description: '', available: true },
+ { source: 'Notion', name: 'Notion', description: 'Tus notas y páginas', available: true },
  { source: 'Drive', name: 'Google Drive', description: 'Tus documentos y PDFs', available: false },
  { source: 'Granola', name: 'Granola', description: 'Notas de tus reuniones', available: false },
  { source: 'Dropbox', name: 'Dropbox', description: 'Tus archivos', available: false },
@@ -52,8 +52,8 @@ export function ConnectionsView({ admin = false }: { admin?: boolean }) {
  function availableCard(source: ConnectionSource) {
   const c = items?.find(item => item.source === source.source);
   if (!c) return null;
-  if (c.source === 'Drive') return <DriveConnection key={c.id} connection={c} onRefresh={async () => setItems(await getConnections())}/>;
-  if (c.source === 'Notion') return <NotionConnection key={c.id} connection={c} onRefresh={async () => setItems(await getConnections())}/>;
+  const useIntegration = sourceIntegrations[c.source];
+  if (useIntegration) return <SourceConnectionCard key={c.id} connection={c} useIntegration={useIntegration} onRefresh={async () => setItems(await getConnections())}/>;
   const on = c.status === 'Conectado';
   return <li key={c.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-4">
    <div className="min-w-0 flex-1">

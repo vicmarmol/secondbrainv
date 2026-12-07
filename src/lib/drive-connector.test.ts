@@ -122,6 +122,7 @@ describe('conector de Google Drive', () => {
   const { outcome, run } = await sync('run-1');
   expect(outcome).toMatchObject({ done: true, newDocuments: 4, updatedDocuments: 0 });
   expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 9, documents: 2, presentations: 1, pdfs: 2, noText: 1, unsupported: 2, tooLarge: 1, excluded: 1, removed: 1 });
+  expect(driveSummaryOf(run['progress'])?.unsupportedFiles).toEqual([{ name: 'Hoja', mimeType: 'application/vnd.google-apps.spreadsheet' }, { name: 'Foto.png', mimeType: 'image/png' }]);
   expect(stored('S1')).toMatchObject({ type: 'presentacion', content: 'Slide 1: a\n\nSlide 2: b', external_url: 'https://drive.test/S1' });
   expect(stored('P1')).toMatchObject({ type: 'pdf', status: 'indexado' });
   expect(stored('P1')?.['content']).toHaveLength(50_000);

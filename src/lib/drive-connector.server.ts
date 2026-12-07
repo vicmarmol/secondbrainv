@@ -1,6 +1,6 @@
 import { DriveError, DriveReconnectError, REAUTH_MESSAGE, driveConfigured, driveRequest, requireDriveAllowed } from './drive.server';
 import { joinPath } from './drive-folders';
-import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, pdfText, slidesText, tooLargePdf, type DriveProgress, type PendingFile } from './drive-sync';
+import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, noteUnsupported, pdfText, slidesText, tooLargePdf, type DriveProgress, type PendingFile } from './drive-sync';
 import { contentHash, SUMMARY_LENGTH } from './notion';
 import type { Json } from '@/integrations/supabase/types';
 import type { Db, SourceConnector } from './sync/types';
@@ -123,7 +123,7 @@ export const driveConnector: SourceConnector = {
     }
     summary.found++;
     const kind = driveKind(mimeType);
-    if (!kind) { summary.unsupported++; continue; }
+    if (!kind) { noteUnsupported(summary, name, mimeType); continue; }
     const size = Number(text(raw['size']) ?? NaN);
     if (tooLargePdf(kind, Number.isFinite(size) ? size : null)) { summary.tooLarge++; continue; }
     candidates.push({ id, name, kind, modifiedTime: text(raw['modifiedTime']) ?? new Date(0).toISOString(), url: text(raw['webViewLink']) ?? fallbackUrl(id), path: task.path });

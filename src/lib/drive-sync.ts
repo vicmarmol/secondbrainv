@@ -50,7 +50,30 @@ export const driveSummarySchema = z.object({
  /** PDFs without selectable text; a subset of `pdfs`. */
  noText: count,
  unsupported: count, tooLarge: count, failed: count, excluded: count, removed: count,
+ /** Names and types behind `unsupported`, capped so the saved progress stays small. */
+ unsupportedFiles: z.array(z.object({ name: z.string(), mimeType: z.string() })).default([]),
 });
+export const MAX_UNSUPPORTED_LISTED = 200;
+/** Remembers one unsupported file for "Ver cuáles"; the count is always exact, the list is capped. */
+export function noteUnsupported(summary: z.infer<typeof driveSummarySchema>, name: string, mimeType: string) {
+ summary.unsupported++;
+ if (summary.unsupportedFiles.length < MAX_UNSUPPORTED_LISTED) summary.unsupportedFiles.push({ name: name.slice(0, 200), mimeType: mimeType.slice(0, 120) });
+}
+const GOOGLE_TYPES: Record<string, string> = { spreadsheet: 'Hoja de cálculo de Google', form: 'Formulario de Google', drawing: 'Dibujo de Google', shortcut: 'Acceso directo', site: 'Sitio de Google', jam: 'Pizarra de Google', map: 'Mapa de Google', script: 'Apps Script', vid: 'Vídeo de Google Vids' };
+const FILE_TYPES: [RegExp, string][] = [
+ [/wordprocessingml|msword/, 'Word'], [/spreadsheetml|ms-excel/, 'Excel'], [/presentationml|ms-powerpoint/, 'PowerPoint'],
+ [/^image\//, 'Imagen'], [/^video\//, 'Vídeo'], [/^audio\//, 'Audio'], [/^text\/csv/, 'CSV'], [/^text\/markdown/, 'Markdown'], [/^text\/html/, 'HTML'], [/^text\//, 'Texto'],
+ [/zip|compressed|x-tar|x-rar/, 'Archivo comprimido'], [/json/, 'JSON'], [/epub/, 'EPUB'],
+];
+/** Plain-language type of a file that is not indexed, for the "Ver cuáles" list. */
+export function driveTypeLabel(mimeType: string, name = ''): string {
+ const google = /^application\/vnd\.google-apps\.(.+)$/.exec(mimeType)?.[1];
+ if (google) return GOOGLE_TYPES[google] ?? 'Archivo de Google';
+ const known = FILE_TYPES.find(([pattern]) => pattern.test(mimeType))?.[1];
+ if (known) return known;
+ const extension = /\.([A-Za-z0-9]{1,6})$/.exec(name)?.[1];
+ return extension ? `Archivo .${extension.toLowerCase()}` : 'Otro tipo de archivo';
+}
 export type DriveSummary = z.infer<typeof driveSummarySchema>;
 const pendingFile = z.object({ id: z.string(), name: z.string(), kind: z.enum(['documento', 'presentacion', 'pdf']), modifiedTime: z.string(), url: z.string(), path: z.string() });
 export type PendingFile = z.infer<typeof pendingFile>;

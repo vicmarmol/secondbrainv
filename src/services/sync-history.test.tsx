@@ -60,4 +60,13 @@ describe('Compact sync history rules', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   expect(retry).toHaveBeenCalledTimes(1);
  });
+ it('groups unchanged Drive syncs in one line and never repeats the unsupported count', () => {
+  const progress = { summary: { found: 5, pdfs: 2, unsupported: 3 } };
+  const lines = groupSyncHistory([run(0, { progress }), run(1, { progress }), run(2, { progress, new_documents: 2 })]);
+  expect(lines.map(line => line.count)).toEqual([2, 1]);
+  render(<SyncHistory lines={lines} busy={false} onRetry={vi.fn()}/>);
+  fireEvent.click(screen.getByRole('button', { name: 'Ver historial' }));
+  expect(screen.getByText(/2 sincronizaciones/)).toBeTruthy();
+  expect(screen.queryByText(/no compatibles/)).toBeNull();
+ });
 });

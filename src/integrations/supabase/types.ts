@@ -122,6 +122,7 @@ export type Database = {
       connections: {
         Row: {
           account_email: string | null
+          account_name: string | null
           attention_message: string | null
           connected_at: string | null
           created_at: string
@@ -140,6 +141,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           account_email?: string | null
+          account_name?: string | null
           attention_message?: string | null
           connected_at?: string | null
           created_at?: string
@@ -157,6 +159,7 @@ export type Database = {
         }
         Update: {
           account_email?: string | null
+          account_name?: string | null
           attention_message?: string | null
           connected_at?: string | null
           created_at?: string

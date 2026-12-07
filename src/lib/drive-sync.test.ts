@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOC_MIME, PDF_MIME, SLIDES_MIME, MAX_PDF_BYTES, cleanText, driveKind, driveProgressSchema, driveSummaryLines, driveSummaryOf, driveSummarySchema, fileChange, fileListParams, pdfText, slidesText, tooLargePdf, unsupportedLabel } from './drive-sync';
+import { DOC_MIME, PDF_MIME, SLIDES_MIME, MAX_PDF_BYTES, cleanText, driveKind, driveProgressSchema, driveSummaryLines, driveSummaryOf, driveSummarySchema, fileChange, fileListParams, pdfText, slidesText, tooLargePdf, unsupportedLabel, driveTypeLabel, noteUnsupported, MAX_UNSUPPORTED_LISTED } from './drive-sync';
 
 describe('sincronización de Google Drive', () => {
  it('solo indexa Google Docs, Google Slides y PDF', () => {
@@ -49,5 +49,19 @@ describe('sincronización de Google Drive', () => {
  });
  it('una sincronización nueva empieza sin carpetas recorridas', () => {
   expect(driveProgressSchema.parse({})).toMatchObject({ started: false, queue: [], pending: [], attempting: null });
+ });
+ it('guarda nombre y tipo de cada archivo no compatible, con recuento exacto y lista acotada', () => {
+  const summary = driveSummarySchema.parse({});
+  for (let i = 0; i < MAX_UNSUPPORTED_LISTED + 5; i++) noteUnsupported(summary, `Hoja ${i}`, 'application/vnd.google-apps.spreadsheet');
+  expect(summary.unsupported).toBe(MAX_UNSUPPORTED_LISTED + 5);
+  expect(summary.unsupportedFiles).toHaveLength(MAX_UNSUPPORTED_LISTED);
+  expect(summary.unsupportedFiles[0]).toEqual({ name: 'Hoja 0', mimeType: 'application/vnd.google-apps.spreadsheet' });
+ });
+ it('nombra el tipo de un archivo no compatible en lenguaje llano', () => {
+  expect(driveTypeLabel('application/vnd.google-apps.spreadsheet')).toBe('Hoja de cálculo de Google');
+  expect(driveTypeLabel('application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe('Word');
+  expect(driveTypeLabel('image/png', 'Foto.png')).toBe('Imagen');
+  expect(driveTypeLabel('application/octet-stream', 'datos.sqlite')).toBe('Archivo .sqlite');
+  expect(driveTypeLabel('application/octet-stream', 'sin extension')).toBe('Otro tipo de archivo');
  });
 });

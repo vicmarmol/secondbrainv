@@ -9,3 +9,7 @@ export function timeAgo(iso: string | null, now = Date.now()) {
  if (abs < 86400) return rtf.format(Math.round(s / 3600), 'hour');
  return rtf.format(Math.round(s / 86400), 'day');
 }
+/** "7 dic 2026": short calendar date in Madrid time. */
+export function shortDate(iso: string) {
+ return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso)).replace(/\./g, '');
+}
