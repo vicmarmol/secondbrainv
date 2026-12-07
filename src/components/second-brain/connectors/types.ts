@@ -51,12 +51,12 @@ export interface SourceIntegration {
  progressMax?: number;
  /** Lines shown after a sync started from the card. */
  resultLines(progress: SyncProgress): string[];
- disconnectDescription: string;
  authorize(mode: 'connect' | 'reauthorize'): Promise<void>;
  /** Opens the selection step ("Editar"). Must call the `onSelectionSaved` it was given once the choice is saved. */
  editSelection(): void | Promise<void>;
  begin: () => Promise<string>;
  step: (input: { data: { runId: string } }) => Promise<SyncProgress>;
+ /** Calls the source's server function, which must go through `disconnectSource` (src/lib/sync/disconnect.server.ts). */
  disconnect(): Promise<unknown>;
  reload(): Promise<void>;
  /** Own dialogs: pickers, help, lists. */

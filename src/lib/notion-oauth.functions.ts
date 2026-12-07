@@ -39,16 +39,6 @@ export const completeNotionConnect = createServerFn({ method: 'POST' }).middlewa
  return { ok: true };
 });
 export const disconnectNotion = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
- const { getConnectionKeyForUser, deleteConnectionKeyForUser } = await import('./appUserConnections.server');
- const { disconnectAppUser } = await import('@/integrations/lovable/appUserConnector');
- const connectionAPIKey = await getConnectionKeyForUser(context.userId, 'notion');
- if (connectionAPIKey) await disconnectAppUser({ gatewayBaseUrl, connectorId: 'notion', connectionAPIKey });
- await deleteConnectionKeyForUser(context.userId, 'notion');
- const { data: connection, error: readError } = await context.supabase.from('connections').select('id').eq('user_id', context.userId).eq('source', 'notion').single();
- if (readError || !connection) throw new Error('No se ha podido leer tu conexión.');
- const { error: runError } = await context.supabase.from('sync_runs').update({ status: 'error', error_message: 'Notion desconectado.', finished_at: new Date().toISOString() }).eq('user_id', context.userId).eq('connection_id', connection.id).eq('status', 'en_curso');
- if (runError) throw new Error('No se ha podido detener la sincronización.');
- const { error } = await context.supabase.from('connections').update({ status: 'desconectado', notion_cursor: null, notion_oauth_nonce: null, account_name: null, connected_at: null }).eq('id', connection.id).eq('user_id', context.userId);
- if (error) throw new Error('No se ha podido desconectar Notion.');
- return { ok: true };
+ const { disconnectSource } = await import('./sync/disconnect.server');
+ return disconnectSource(context.supabase, context.userId, { source: 'notion', connectorId: 'notion', gatewayBaseUrl, name: 'Notion' });
 });

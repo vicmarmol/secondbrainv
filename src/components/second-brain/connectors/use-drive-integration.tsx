@@ -43,7 +43,6 @@ export function useDriveIntegration({ lastRun, onSelectionSaved }: SourceIntegra
   progressLabel: progress => `${progress.processed} ${progress.processed === 1 ? 'archivo revisado' : 'archivos revisados'}`,
   // The per-type breakdown is saved with the run, which the card has reloaded by the time the sync ends.
   resultLines: progress => summary ? driveSummaryLines(summary) : [`${progress.newDocuments} documentos nuevos · ${progress.updatedDocuments} actualizados`],
-  disconnectDescription: `Se retirará el permiso de Second Brain en tu cuenta de Google${state?.email ? ` (${state.email})` : ''} y se borrará de aquí. Tus archivos de Drive no se modifican.`,
   authorize: () => authorizeDrive(startConnect, completeConnect),
   editSelection() { setPickerOpen(true); },
   begin, step, disconnect, reload,

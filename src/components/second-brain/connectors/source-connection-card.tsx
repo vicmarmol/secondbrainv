@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { runSourceSync, type SyncProgress } from '@/services/source-sync';
 import { getSyncHistory, type SyncHistoryLine } from '@/services/sync-history';
+import { countSourceDocuments } from '@/services/connections';
+import { disconnectWarning } from '@/lib/disconnect';
 import { syncResultMessage } from '@/lib/library-links';
 import { shortDate, timeAgo } from '@/lib/relative-time';
 import type { Connection } from '@/types/second-brain';
@@ -29,6 +31,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  const [first, setFirst] = useState(false);
  const [error, setError] = useState<string | null>(null);
  const [confirmOpen, setConfirmOpen] = useState(false);
+ /** Exact number of documents the disconnection removes, read when the confirmation opens. */
+ const [toRemove, setToRemove] = useState<{ visible: number; hidden: number } | 'error' | null>(null);
  const [showAll, setShowAll] = useState(false);
  const [history, setHistory] = useState<SyncHistoryLine[]>([]);
  const [historyError, setHistoryError] = useState(false);
@@ -81,6 +85,10 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   catch (e) { setError(`${e instanceof Error ? e.message : `No se ha podido cambiar qué se indexa en ${name}.`} Se mantiene la selección actual.`); }
   finally { setBusy(false); }
  }
+ function askDisconnect() {
+  setToRemove(null); setConfirmOpen(true);
+  countSourceDocuments(integration.libraryParam).then(setToRemove).catch(() => setToRemove('error'));
+ }
  async function unlink() {
   setConfirmOpen(false); setBusy(true); setError(null);
   try { await integration.disconnect(); setProgress(null); await refresh(); toast.success(`${name} desconectado`); }
@@ -108,7 +116,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
     {!connected && <Button size="sm" disabled={busy || !integration.loaded} onClick={() => { void connect('connect'); }}>{busy ? <Loader2 className="animate-spin"/> : <Plug/>}Conectar</Button>}
     {connected && integration.canSync && <Button variant="outline" size="sm" disabled={working || needsReauth} onClick={() => { void sync(); }}>{syncing ? <Loader2 className="animate-spin"/> : <RefreshCw/>}{resumable && !syncing ? 'Reanudar sincronización' : integration.syncLabel ?? 'Sincronizar ahora'}</Button>}
     {connected && <Button variant={needsReauth ? 'default' : 'outline'} size="sm" disabled={working} onClick={() => { void connect('reauthorize'); }}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}Reautorizar</Button>}
-    {(connected || integration.canDisconnect) && <Button variant="ghost" size="sm" disabled={working} onClick={() => setConfirmOpen(true)}><Unplug/>Desconectar</Button>}
+    {(connected || integration.canDisconnect) && <Button variant="ghost" size="sm" disabled={working} onClick={askDisconnect}><Unplug/>Desconectar</Button>}
    </div>
   </div>
   <div className="mt-2 min-w-0">
@@ -149,11 +157,11 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    <AlertDialogContent>
     <AlertDialogHeader>
      <AlertDialogTitle>¿Desconectar {name}?</AlertDialogTitle>
-     <AlertDialogDescription>{integration.disconnectDescription}</AlertDialogDescription>
+     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : disconnectWarning(name, toRemove.visible, toRemove.hidden)}</AlertDialogDescription>
     </AlertDialogHeader>
     <AlertDialogFooter>
      <AlertDialogCancel>Cancelar</AlertDialogCancel>
-     <AlertDialogAction onClick={() => { void unlink(); }}>Desconectar</AlertDialogAction>
+     <AlertDialogAction disabled={toRemove === null || toRemove === 'error'} onClick={() => { void unlink(); }}>Desconectar</AlertDialogAction>
     </AlertDialogFooter>
    </AlertDialogContent>
   </AlertDialog>

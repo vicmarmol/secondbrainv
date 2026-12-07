@@ -53,7 +53,6 @@ export function useNotionIntegration({ connection, onSelectionSaved }: SourceInt
   progressLabel: progress => `${progress.processed} de un máximo de ${MAX_NOTION_PAGES} páginas`,
   progressMax: MAX_NOTION_PAGES,
   resultLines: progress => [`${progress.newDocuments} documentos nuevos · ${progress.updatedDocuments} actualizados · ${progress.inaccessibleDocuments} sin acceso`],
-  disconnectDescription: 'Second Brain dejará de leer tu Notion y se retirará su permiso. Tus páginas de Notion no se modifican.',
   authorize: mode => authorizeNotion(startConnect, completeConnect, mode),
   async editSelection() { await authorizeNotion(startConnect, completeConnect, 'reauthorize'); await reload(); onSelectionSaved(); },
   begin, step, disconnect, reload,

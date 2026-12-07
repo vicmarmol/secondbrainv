@@ -169,6 +169,13 @@
       "when": 1796682555784,
       "tag": "0023_connection_account_name",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796684040610,
+      "tag": "0024_disconnect_source",
+      "breakpoints": true
     }
   ]
 }

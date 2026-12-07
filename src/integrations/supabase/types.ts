@@ -670,6 +670,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      disconnect_source: { Args: { _source: string }; Returns: number }
       ensure_app_trial: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -9,6 +9,7 @@ import type { SourceIntegration, UseSourceIntegration } from './types';
 const navigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, Link: ({ children }: { children: React.ReactNode }) => <a href="/biblioteca">{children}</a> }));
 vi.mock('@/services/sync-history', () => ({ getSyncHistory: async () => [], shortSyncDate: () => '', syncTimeRange: () => '' }));
+vi.mock('@/services/connections', () => ({ countSourceDocuments: async () => ({ visible: 6, hidden: 0 }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -30,7 +31,7 @@ function fakeIntegration(selection: 'provider' | 'picker', start: { connected: b
    notices: [{ id: 'n', text: '3 archivos no compatibles', action: { label: 'Ver cuáles', onClick: () => calls.push('notice') } }],
    indexed: chosen ? { summary: '1 carpeta seleccionada', items: [{ id: 'f', label: 'Mi unidad / Actas' }] } : { summary: null, items: [], prompt: { text: 'Elige qué carpetas quieres indexar', action: 'Elegir carpetas' } },
    selection, canSync: chosen,
-   progressLabel: p => `${p.processed} revisados`, resultLines: p => [`${p.newDocuments} nuevos`], disconnectDescription: 'Se retirará el permiso.',
+   progressLabel: p => `${p.processed} revisados`, resultLines: p => [`${p.newDocuments} nuevos`],
    async authorize(mode) { calls.push(`authorize:${mode}`); setConnected(true); if (selection === 'provider') setChosen(true); },
    editSelection() { calls.push('edit'); setPicker(true); },
    async begin() { calls.push('begin'); return 'run'; },
@@ -85,11 +86,12 @@ describe('Tarjeta y recorrido de conexión comunes', () => {
   fake.release();
   expect(await screen.findByText('4 nuevos')).toBeTruthy();
  });
- it('desconectar siempre pide confirmación', async () => {
+ it('desconectar siempre pide confirmación con el número exacto de documentos', async () => {
   const fake = fakeIntegration('picker', { connected: true, chosen: true });
   renderCard(fake.use, { status: 'Conectado', lastSync: '2026-12-07T21:00:00Z' });
   fireEvent.click(screen.getByRole('button', { name: 'Desconectar' }));
   expect(fake.calls).not.toContain('disconnect');
+  expect(await screen.findByText('Se quitarán 6 documentos de tu biblioteca. Tus archivos en Fuente no se tocan.')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
   await waitFor(() => expect(fake.calls).toContain('disconnect'));
  });

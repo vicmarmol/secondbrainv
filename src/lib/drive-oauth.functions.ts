@@ -58,25 +58,7 @@ export const completeDriveConnect = createServerFn({ method: 'POST' }).middlewar
 });
 
 export const disconnectDrive = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
- const { getConnectionKeyForUser, deleteConnectionKeyForUser } = await import('./appUserConnections.server');
- const { disconnectAppUser } = await import('@/integrations/lovable/appUserConnector');
  const { gatewayBaseUrl } = await import('./drive.server');
- const { data: row, error: readError } = await context.supabase.from('connections').select('id,needs_reauth').eq('user_id', context.userId).eq('source', 'drive').single();
- if (readError || !row) throw new Error('No se ha podido leer tu conexión.');
- const connectionAPIKey = await getConnectionKeyForUser(context.userId, DRIVE_CONNECTOR_ID);
- if (connectionAPIKey) {
-  try { await disconnectAppUser({ gatewayBaseUrl, connectorId: DRIVE_CONNECTOR_ID, connectionAPIKey }); }
-  catch (e) {
-   // A permission Google already cancelled cannot be revoked again; anything else must not leave a live grant behind.
-   if (!row.needs_reauth) { console.error('Drive disconnect failed', e instanceof Error ? e.message : ''); throw new Error('No se ha podido retirar el permiso en Google. Inténtalo de nuevo.'); }
-  }
- }
- await deleteConnectionKeyForUser(context.userId, DRIVE_CONNECTOR_ID);
- // A sync in progress cannot continue without the permission.
- await context.supabase.from('sync_runs').update({ status: 'error', error_message: 'Google Drive desconectado.', finished_at: new Date().toISOString(), lease_until: null }).eq('user_id', context.userId).eq('connection_id', row.id).eq('status', 'en_curso');
- // The chosen folders belong to the account being disconnected.
- await context.supabase.from('connection_folders').delete().eq('connection_id', row.id).eq('user_id', context.userId);
- const { error } = await context.supabase.from('connections').update({ status: 'desconectado', needs_reauth: false, attention_message: null, account_email: null, connected_at: null, oauth_nonce: null }).eq('id', row.id).eq('user_id', context.userId);
- if (error) throw new Error('No se ha podido desconectar Google Drive.');
- return { ok: true };
+ const { disconnectSource } = await import('./sync/disconnect.server');
+ return disconnectSource(context.supabase, context.userId, { source: 'drive', connectorId: DRIVE_CONNECTOR_ID, gatewayBaseUrl, name: 'Google Drive' });
 });
