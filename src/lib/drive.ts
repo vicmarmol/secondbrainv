@@ -4,6 +4,9 @@
  */
 export const DRIVE_ADMIN_ONLY = true;
 export const driveAvailableFor = (admin: boolean) => !DRIVE_ADMIN_ONLY || admin;
-/** Read-only Drive plus the identity scopes needed to show which Google account is connected. */
-export const DRIVE_SCOPES = ['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/drive.readonly'];
+/**
+ * Read-only Drive, the identity scopes that show which Google account is connected, and drive.file
+ * (only files this app creates) requested up front so later creation from chat needs no reauthorisation.
+ */
+export const DRIVE_SCOPES = ['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file'];
 export const DRIVE_CONNECTOR_ID = 'google_drive';

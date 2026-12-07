@@ -1,5 +1,10 @@
 # Second Brain
 
+## Google Drive
+- [x] Paso 1: conexión (autorizar, reautorizar, desconectar con confirmación), solo admin; permisos drive.readonly + drive.file + identidad.
+- [ ] Enlazar las credenciales de Google del titular (espera a que cree el cliente en Google Cloud) y probar la conexión real como admin.
+- [ ] Decidir cómo servir Drive desde Cloudflare Workers (espera respuesta del titular).
+
 ## Páginas legales públicas
 - [x] Crear /privacidad y /condiciones con información del titular y servicios usados.
 - [x] Enlazar desde el login; acceso sin sesión y navegación verificados en escritorio/móvil, 133 pruebas pasan.
