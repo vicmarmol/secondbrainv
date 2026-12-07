@@ -52,7 +52,7 @@ export function ConnectionsView({ admin = false }: { admin?: boolean }) {
  function availableCard(source: ConnectionSource) {
   const c = items?.find(item => item.source === source.source);
   if (!c) return null;
-  if (c.source === 'Drive') return <DriveConnection key={c.id} onRefresh={async () => setItems(await getConnections())}/>;
+  if (c.source === 'Drive') return <DriveConnection key={c.id} connection={c} onRefresh={async () => setItems(await getConnections())}/>;
   if (c.source === 'Notion') return <NotionConnection key={c.id} connection={c} onRefresh={async () => setItems(await getConnections())}/>;
   const on = c.status === 'Conectado';
   return <li key={c.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-4">

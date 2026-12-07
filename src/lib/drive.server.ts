@@ -20,10 +20,10 @@ export async function driveConfigured(userId: string) { return !!await getConnec
  * Every Drive call goes through here. Access tokens are renewed server-side behind the stored,
  * encrypted connection key; when renewal is no longer possible the connection is flagged for re-authorisation.
  */
-export async function driveRequest(db: Db, userId: string, path: string, options: { allowMissing?: boolean } = {}): Promise<Response> {
+export async function driveRequest(db: Db, userId: string, path: string, options: { allowMissing?: boolean; timeoutMs?: number } = {}): Promise<Response> {
  const key = await getConnectionKeyForUser(userId, DRIVE_CONNECTOR_ID);
  if (!key) throw new DriveError('Conecta tu cuenta de Google Drive.');
- const response = await callAsAppUser({ gatewayBaseUrl, connectorId: DRIVE_CONNECTOR_ID, connectionAPIKey: key, path, requiredScopes: DRIVE_SCOPES, init: { signal: AbortSignal.timeout(20000) } });
+ const response = await callAsAppUser({ gatewayBaseUrl, connectorId: DRIVE_CONNECTOR_ID, connectionAPIKey: key, path, requiredScopes: DRIVE_SCOPES, init: { signal: AbortSignal.timeout(options.timeoutMs ?? 20000) } });
  if (await appUserReconnectRequired(response)) {
   await db.from('connections').update({ needs_reauth: true, attention_message: REAUTH_MESSAGE }).eq('user_id', userId).eq('source', 'drive');
   throw new DriveReconnectError(REAUTH_MESSAGE);

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { driveSummaryOf, unsupportedLabel } from '@/lib/drive-sync';
 import { shortSyncDate, syncTimeRange, type SyncHistoryLine } from '@/services/sync-history';
 
 export function SyncHistory({ lines, busy, onRetry }: { lines: SyncHistoryLine[]; busy: boolean; onRetry: () => void }) {
@@ -24,6 +25,7 @@ export function SyncHistory({ lines, busy, onRetry }: { lines: SyncHistoryLine[]
     </> : run.status === 'en_curso' ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">En curso</span> : <>
      {run.new_documents > 0 && <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">+{run.new_documents} nuevos</span>}
      {run.updated_documents > 0 && <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{run.updated_documents} actualizados</span>}
+     {(driveSummaryOf(run.progress)?.unsupported ?? 0) > 0 && count === 1 && <span className="text-muted-foreground">{unsupportedLabel(driveSummaryOf(run.progress)?.unsupported ?? 0)}</span>}
      {run.new_documents === 0 && run.updated_documents === 0 && <span className="text-muted-foreground">Sin cambios{count > 1 && ` · ${count} sincronizaciones (${syncTimeRange({ run, count, oldest })})`}</span>}
     </>}
    </li>)}

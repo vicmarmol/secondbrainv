@@ -1,0 +1,155 @@
+import { DriveError, DriveReconnectError, REAUTH_MESSAGE, driveConfigured, driveRequest, requireDriveAllowed } from './drive.server';
+import { joinPath } from './drive-folders';
+import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, pdfText, slidesText, tooLargePdf, type DriveProgress, type PendingFile } from './drive-sync';
+import { contentHash, SUMMARY_LENGTH } from './notion';
+import type { Json } from '@/integrations/supabase/types';
+import type { Db, SourceConnector } from './sync/types';
+
+/** Work time per step; the run is saved and continues in the next step or the next scheduled slice. */
+const STEP_MS = 8000;
+const DOWNLOAD_TIMEOUT_MS = 45000;
+function checked<T>(result: { data: T; error: unknown }): T {
+ if (result.error) throw new Error('No se ha podido guardar la sincronización.');
+ return result.data;
+}
+const text = (value: unknown) => typeof value === 'string' && value ? value : null;
+
+async function pdfPages(bytes: ArrayBuffer): Promise<string[]> {
+ const { extractText, getDocumentProxy } = await import('unpdf');
+ const pdf = await getDocumentProxy(new Uint8Array(bytes));
+ return (await extractText(pdf, { mergePages: false })).text;
+}
+
+type ReadResult = { content: string; status: 'indexado' | 'sin_texto' } | 'tooLarge' | 'failed';
+/** Exports or downloads one file. A file Drive refuses to hand over is reported, never fatal; a lost permission stops the run. */
+async function readFile(db: Db, userId: string, file: PendingFile): Promise<ReadResult> {
+ const id = encodeURIComponent(file.id);
+ const exported = (mimeType: string) => driveRequest(db, userId, `/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(mimeType)}`, { timeoutMs: DOWNLOAD_TIMEOUT_MS });
+ try {
+  if (file.kind === 'documento') return { content: cleanText(await (await exported('text/plain')).text()), status: 'indexado' };
+  if (file.kind === 'presentacion') {
+   // One PDF page per slide keeps the slide order and boundaries; plain text is the fallback for decks too big to export that way.
+   try { return { content: slidesText(await pdfPages(await (await exported('application/pdf')).arrayBuffer())), status: 'indexado' }; }
+   catch (e) { if (e instanceof DriveReconnectError) throw e; }
+   return { content: cleanText(await (await exported('text/plain')).text()), status: 'indexado' };
+  }
+  const bytes = await (await driveRequest(db, userId, `/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, { timeoutMs: DOWNLOAD_TIMEOUT_MS })).arrayBuffer();
+  if (bytes.byteLength > MAX_PDF_BYTES) return 'tooLarge';
+  const content = pdfText(await pdfPages(bytes));
+  return { content, status: content ? 'indexado' : 'sin_texto' };
+ } catch (e) {
+  if (e instanceof DriveReconnectError) throw e;
+  console.error('Drive file could not be read', e instanceof Error ? e.name : '');
+  return 'failed';
+ }
+}
+
+export const driveConnector: SourceConnector = {
+ source: 'drive',
+ capabilities: { read: true, create: false },
+ isReady: driveConfigured,
+ initialProgress() { return driveProgressSchema.parse({}); },
+ describeError(error) {
+  // A lost permission keeps the connection and its "Reautorizar" button; it is never disconnected from here.
+  return { message: error instanceof DriveError ? error.message : 'La sincronización de Google Drive no ha podido completarse. Vuelve a intentarlo; tus documentos se conservan.', disconnect: false };
+ },
+ async step({ db, userId, run, connection }) {
+  await requireDriveAllowed(db, userId);
+  if (connection.needs_reauth) throw new DriveReconnectError(REAUTH_MESSAGE);
+  const progress: DriveProgress = driveProgressSchema.parse(run.progress ?? {});
+  const summary = progress.summary;
+  let newDocuments = run.new_documents, updatedDocuments = run.updated_documents;
+  const save = async () => { checked(await db.from('sync_runs').update({ progress: progress as unknown as NonNullable<Json>, new_documents: newDocuments, updated_documents: updatedDocuments }).eq('id', run.id).eq('user_id', userId)); };
+  const own = () => db.from('documents').select('id,external_id,source_modified_at,excluded,status,folder_path').eq('user_id', userId).eq('source', 'drive').eq('is_sample', false);
+
+  /** Stores one file exactly as read. Returns false when the text cannot be stored. */
+  async function store(file: PendingFile, content: string, status: 'indexado' | 'sin_texto' | 'error') {
+   const values = { title: file.name, content, summary: content.slice(0, SUMMARY_LENGTH), content_hash: await contentHash(content), source_modified_at: file.modifiedTime, external_url: file.url, folder_path: file.path, type: file.kind, status, seen_sync_id: run.id };
+   const old = (await own().eq('external_id', file.id).maybeSingle()).data;
+   if (old) {
+    if (old.excluded) return true;
+    const result = await db.from('documents').update(values).eq('id', old.id).eq('user_id', userId).eq('excluded', false).eq('is_sample', false).select('id');
+    if (result.error) return false;
+    updatedDocuments += result.data?.length ?? 0;
+    return true;
+   }
+   const result = await db.from('documents').upsert({ ...values, user_id: userId, source: 'drive', external_id: file.id }, { onConflict: 'user_id,source,external_id', ignoreDuplicates: true }).select('id');
+   if (result.error) return false;
+   newDocuments += result.data?.length ?? 0;
+   return true;
+  }
+
+  if (!progress.started) {
+   const folders = checked(await db.from('connection_folders').select('folder_id,path').eq('connection_id', connection.id).eq('user_id', userId).order('path'));
+   progress.queue = (folders ?? []).map(folder => ({ id: folder.folder_id, path: folder.path, token: null }));
+   progress.started = true;
+  }
+  // The previous step died while reading this file (too heavy to process): keep it visible as an error and move on.
+  if (progress.attempting) {
+   const head = progress.pending[0];
+   if (head?.id === progress.attempting) { progress.pending.shift(); await store(head, '', 'error'); summary.failed++; }
+   progress.attempting = null;
+  }
+
+  const deadline = Date.now() + STEP_MS;
+  while (Date.now() < deadline) {
+   const file = progress.pending[0];
+   if (file) {
+    progress.attempting = file.id;
+    await save();
+    const result = await readFile(db, userId, file);
+    if (result === 'tooLarge') summary.tooLarge++;
+    else if (result === 'failed') summary.failed++;
+    else if (await store(file, result.content, result.status)) countIndexed(summary, file.kind, result.status === 'sin_texto');
+    else { await store(file, '', 'error'); summary.failed++; }
+    progress.pending.shift(); progress.attempting = null;
+    continue;
+   }
+   const task = progress.queue[0];
+   if (!task) break;
+   if (!task.token && progress.visited.includes(task.id)) { progress.queue.shift(); continue; }
+   const response = await driveRequest(db, userId, `/drive/v3/files?${new URLSearchParams(fileListParams(task.id, task.token))}`, { allowMissing: true });
+   // Only "not found" means the folder is gone; a refusal could be a temporary limit and must not empty the index.
+   if (response.status === 404) { progress.queue.shift(); progress.visited.push(task.id); continue; }
+   if (!response.ok) throw new DriveError('Google Drive no ha respondido correctamente. Inténtalo de nuevo.');
+   const body = await response.json() as { files?: Record<string, unknown>[]; nextPageToken?: unknown };
+   const candidates: PendingFile[] = [];
+   for (const raw of body.files ?? []) {
+    const id = text(raw['id']), mimeType = text(raw['mimeType']) ?? '', name = text(raw['name']) ?? 'Sin nombre';
+    if (!id) continue;
+    if (isFolder(mimeType)) {
+     if (!progress.visited.includes(id) && !progress.queue.some(queued => queued.id === id)) progress.queue.push({ id, path: joinPath([task.path, name]), token: null });
+     continue;
+    }
+    summary.found++;
+    const kind = driveKind(mimeType);
+    if (!kind) { summary.unsupported++; continue; }
+    const size = Number(text(raw['size']) ?? NaN);
+    if (tooLargePdf(kind, Number.isFinite(size) ? size : null)) { summary.tooLarge++; continue; }
+    candidates.push({ id, name, kind, modifiedTime: text(raw['modifiedTime']) ?? new Date(0).toISOString(), url: text(raw['webViewLink']) ?? fallbackUrl(id), path: task.path });
+   }
+   if (candidates.length) {
+    const ids = candidates.map(candidate => candidate.id);
+    const existing = checked(await own().in('external_id', ids)) ?? [];
+    // Everything still inside the chosen folders is marked as seen; what is not seen leaves the index when the walk completes.
+    if (existing.length) checked(await db.from('documents').update({ seen_sync_id: run.id }).eq('user_id', userId).eq('source', 'drive').eq('is_sample', false).in('external_id', existing.map(row => row.external_id)));
+    for (const candidate of candidates) {
+     const old = existing.find(row => row.external_id === candidate.id) ?? null;
+     const change = fileChange(old, candidate.modifiedTime);
+     if (change === 'skip') summary.excluded++;
+     else if (change === 'unchanged' && old) {
+      if (old.status === 'error') summary.failed++; else countIndexed(summary, candidate.kind, old.status === 'sin_texto');
+      if (old.folder_path !== candidate.path) checked(await db.from('documents').update({ folder_path: candidate.path }).eq('id', old.id).eq('user_id', userId));
+     } else if (!progress.pending.some(pending => pending.id === candidate.id)) progress.pending.push(candidate);
+    }
+   }
+   const next = text(body.nextPageToken);
+   if (next) task.token = next; else { progress.queue.shift(); progress.visited.push(task.id); }
+  }
+
+  const done = !progress.pending.length && !progress.queue.length;
+  if (done) checked(await db.rpc('finish_drive_sync', { sync_id: run.id, sync_progress: progress as unknown as Json, new_count: newDocuments, updated_count: updatedDocuments, owner: userId }));
+  else await save();
+  return { done, processed: summary.found, newDocuments, updatedDocuments, inaccessibleDocuments: 0, hasMore: false };
+ },
+};

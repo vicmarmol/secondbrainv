@@ -210,10 +210,12 @@ export type Database = {
           excluded: boolean
           external_id: string
           external_url: string
+          folder_path: string | null
           id: string
           inaccessible: boolean
           is_sample: boolean
           search_vector: unknown
+          seen_sync_id: string | null
           source: Database["public"]["Enums"]["document_source"]
           source_modified_at: string | null
           status: Database["public"]["Enums"]["document_status"]
@@ -232,10 +234,12 @@ export type Database = {
           excluded?: boolean
           external_id: string
           external_url: string
+          folder_path?: string | null
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
           search_vector?: never
+          seen_sync_id?: string | null
           source: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
           status?: Database["public"]["Enums"]["document_status"]
@@ -253,10 +257,12 @@ export type Database = {
           excluded?: boolean
           external_id?: string
           external_url?: string
+          folder_path?: string | null
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
           search_vector?: never
+          seen_sync_id?: string | null
           source?: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
           status?: Database["public"]["Enums"]["document_status"]
@@ -623,6 +629,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      finish_drive_sync: {
+        Args: {
+          new_count: number
+          owner: string
+          sync_id: string
+          sync_progress: Json
+          updated_count: number
+        }
+        Returns: number
+      }
       finish_notion_sync:
         | {
             Args: {
@@ -703,8 +719,14 @@ export type Database = {
         | "granola"
         | "garmin"
         | "gmail"
-      document_status: "indexado" | "procesando" | "error"
-      document_type: "nota" | "pdf" | "reunion" | "entreno"
+      document_status: "indexado" | "procesando" | "error" | "sin_texto"
+      document_type:
+        | "nota"
+        | "pdf"
+        | "reunion"
+        | "entreno"
+        | "documento"
+        | "presentacion"
       message_role: "user" | "assistant"
       sync_status: "en_curso" | "completada" | "error"
     }
@@ -845,8 +867,15 @@ export const Constants = {
         "garmin",
         "gmail",
       ],
-      document_status: ["indexado", "procesando", "error"],
-      document_type: ["nota", "pdf", "reunion", "entreno"],
+      document_status: ["indexado", "procesando", "error", "sin_texto"],
+      document_type: [
+        "nota",
+        "pdf",
+        "reunion",
+        "entreno",
+        "documento",
+        "presentacion",
+      ],
       message_role: ["user", "assistant"],
       sync_status: ["en_curso", "completada", "error"],
     },

@@ -4,7 +4,7 @@
 - [x] Paso 1: conexión (autorizar, reautorizar, desconectar con confirmación), solo admin; permisos drive.readonly + drive.file + identidad.
 - [x] Credenciales de Google enlazadas; el titular confirma que la conexión funciona.
 - [x] Paso 2: selector de carpetas (Mi unidad, Compartido conmigo, Unidades compartidas; por niveles, buscador, guardado por conexión). Sin probar contra Drive real: espera a que el titular lo pruebe como admin.
-- [ ] Paso 3: sincronizar y leer Google Docs y PDFs de las carpetas elegidas (espera a que el titular lo pida).
+- [x] Paso 3: sincronización de Docs, Slides y PDF de las carpetas elegidas en el motor compartido (inmediata al guardar, horaria, «Sincronizar ahora»), Biblioteca y citas. Probado con un Drive simulado; falta la primera sincronización real del titular como admin para conocer sus recuentos.
 - [ ] Cloudflare con Worker como proxy inverso: después del sábado 12 de diciembre de 2026.
 
 ## Páginas legales públicas

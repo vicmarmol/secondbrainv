@@ -72,6 +72,8 @@ export const disconnectDrive = createServerFn({ method: 'POST' }).middleware([re
   }
  }
  await deleteConnectionKeyForUser(context.userId, DRIVE_CONNECTOR_ID);
+ // A sync in progress cannot continue without the permission.
+ await context.supabase.from('sync_runs').update({ status: 'error', error_message: 'Google Drive desconectado.', finished_at: new Date().toISOString(), lease_until: null }).eq('user_id', context.userId).eq('connection_id', row.id).eq('status', 'en_curso');
  // The chosen folders belong to the account being disconnected.
  await context.supabase.from('connection_folders').delete().eq('connection_id', row.id).eq('user_id', context.userId);
  const { error } = await context.supabase.from('connections').update({ status: 'desconectado', needs_reauth: false, attention_message: null, account_email: null, connected_at: null, oauth_nonce: null }).eq('id', row.id).eq('user_id', context.userId);
