@@ -82,13 +82,17 @@ export type Database = {
       }
       connections: {
         Row: {
+          account_email: string | null
           attention_message: string | null
+          connected_at: string | null
           created_at: string
           document_count: number
           id: string
           last_synced_at: string | null
+          needs_reauth: boolean
           notion_cursor: Json | null
           notion_oauth_nonce: string | null
+          oauth_nonce: string | null
           provider: string
           source: string
           status: Database["public"]["Enums"]["connection_status"]
@@ -96,26 +100,34 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_email?: string | null
           attention_message?: string | null
+          connected_at?: string | null
           created_at?: string
           document_count?: number
           id?: string
           last_synced_at?: string | null
+          needs_reauth?: boolean
           notion_cursor?: Json | null
           notion_oauth_nonce?: string | null
+          oauth_nonce?: string | null
           provider: string
           source?: string
           status?: Database["public"]["Enums"]["connection_status"]
           user_id?: string
         }
         Update: {
+          account_email?: string | null
           attention_message?: string | null
+          connected_at?: string | null
           created_at?: string
           document_count?: number
           id?: string
           last_synced_at?: string | null
+          needs_reauth?: boolean
           notion_cursor?: Json | null
           notion_oauth_nonce?: string | null
+          oauth_nonce?: string | null
           provider?: string
           source?: string
           status?: Database["public"]["Enums"]["connection_status"]

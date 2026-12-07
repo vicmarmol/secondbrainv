@@ -6,6 +6,8 @@ import { getConnections, setConnected, syncNow } from '@/services';
 import { timeAgo } from '@/lib/relative-time';
 import type { Connection, Source } from '@/types/second-brain';
 import { NotionConnection } from './notion-connection';
+import { DriveConnection } from './drive-connection';
+import { driveAvailableFor } from '@/services/drive';
 import { DocumentCountLink } from './document-count-link';
 import { syncResultMessage, sourceParam } from '@/lib/library-links';
 import { useNavigate } from '@tanstack/react-router';
@@ -29,7 +31,7 @@ const connectionSources: ConnectionSource[] = [
  { source: 'WhatsApp', name: 'WhatsApp', description: 'Tus mensajes', available: false },
 ];
 
-export function ConnectionsView() {
+export function ConnectionsView({ admin = false }: { admin?: boolean }) {
  const [items, setItems] = useState<Connection[] | null>(null);
  const [error, setError] = useState<string | null>(null);
  const [busy, setBusy] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function ConnectionsView() {
  function availableCard(source: ConnectionSource) {
   const c = items?.find(item => item.source === source.source);
   if (!c) return null;
+  if (c.source === 'Drive') return <DriveConnection key={c.id} onRefresh={async () => setItems(await getConnections())}/>;
   if (c.source === 'Notion') return <NotionConnection key={c.id} connection={c} onRefresh={async () => setItems(await getConnections())}/>;
   const on = c.status === 'Conectado';
   return <li key={c.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-4">
@@ -65,8 +68,10 @@ export function ConnectionsView() {
  }
  if (error) return <div className="future-page"><p>{error}</p></div>;
  if (!items) return <div className="future-page"><p>Cargando conexiones…</p></div>;
- const available = connectionSources.filter(source => source.available);
- const upcoming = connectionSources.filter(source => !source.available);
+ // Drive is temporarily admin-only (DRIVE_ADMIN_ONLY in src/lib/drive.ts); the same single flag still decides the group.
+ const sources = connectionSources.map(source => source.source === 'Drive' ? { ...source, available: driveAvailableFor(admin) } : source);
+ const available = sources.filter(source => source.available);
+ const upcoming = sources.filter(source => !source.available);
  return <div className="mx-auto w-full max-w-3xl overflow-y-auto p-6">
   <h1 className="text-2xl font-semibold">Conexiones</h1>
   <p className="mt-1 text-sm text-muted-foreground">Tus fuentes de información, en un solo lugar.</p>
