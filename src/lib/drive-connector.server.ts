@@ -1,8 +1,9 @@
 import { DriveError, DriveReconnectError, REAUTH_MESSAGE, driveConfigured, driveRequest, requireDriveAllowed } from './drive.server';
 import { joinPath } from './drive-folders';
-import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, noteUnsupported, pdfText, slidesText, sourceVersion, tooLarge, type DriveProgress, type PendingFile } from './drive-sync';
+import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, noteTooLarge, noteUnsupported, pdfText, slidesText, sourceVersion, tooLarge, type DriveProgress, type PendingFile } from './drive-sync';
 import { contentHash, SUMMARY_LENGTH } from './notion';
 import { MAX_VTT_BYTES, transcriptMeta, vttText } from './vtt';
+import { htmlDocuments, htmlTitle, isAuxiliary, MAX_HTML_BYTES, nameDate, originalName, presentationText, REVIEW_MIN_CHARS, reviewReason, type HtmlPage } from './html-slides';
 import type { Json } from '@/integrations/supabase/types';
 import type { Db, SourceConnector } from './sync/types';
 
@@ -21,7 +22,25 @@ async function pdfPages(bytes: ArrayBuffer): Promise<string[]> {
  return (await extractText(pdf, { mergePages: false })).text;
 }
 
-type ReadResult = { content: string; status: 'indexado' | 'sin_texto' } | 'tooLarge' | 'failed';
+type Status = 'indexado' | 'sin_texto' | 'revisar';
+type ReadResult = { content: string; status: Status; reason?: string; page?: HtmlPage | null } | 'tooLarge' | 'failed';
+const HTML_DOWNLOADS_AT_ONCE = 6;
+/** One HTML presentation: a single file, or the numbered files of a deck downloaded a few at a time and read in order. */
+async function readHtml(download: (id: string) => Promise<ArrayBuffer>, file: PendingFile): Promise<ReadResult> {
+ const { decodeHtml, htmlPage } = await import('./html-text');
+ const parts = file.parts.length ? file.parts : [{ id: file.id, name: file.name }];
+ const pages: (HtmlPage | null)[] = [];
+ for (let at = 0; at < parts.length; at += HTML_DOWNLOADS_AT_ONCE) {
+  pages.push(...await Promise.all(parts.slice(at, at + HTML_DOWNLOADS_AT_ONCE).map(async part => {
+   const bytes = await download(part.id);
+   return bytes.byteLength > MAX_HTML_BYTES ? null : htmlPage(decodeHtml(bytes));
+  })));
+ }
+ const read = pages.filter((page): page is HtmlPage => page !== null);
+ if (!read.length) return 'tooLarge';
+ const { content } = presentationText(read);
+ return content.length < REVIEW_MIN_CHARS ? { content, status: 'revisar', reason: reviewReason(content.length), page: read[0] ?? null } : { content, status: 'indexado', page: read[0] ?? null };
+}
 /** Exports or downloads one file. A file Drive refuses to hand over is reported, never fatal; a lost permission stops the run. */
 async function readFile(db: Db, userId: string, file: PendingFile): Promise<ReadResult> {
  const id = encodeURIComponent(file.id);
@@ -34,7 +53,9 @@ async function readFile(db: Db, userId: string, file: PendingFile): Promise<Read
    catch (e) { if (e instanceof DriveReconnectError) throw e; }
    return { content: cleanText(await (await exported('text/plain')).text()), status: 'indexado' };
   }
-  const bytes = await (await driveRequest(db, userId, `/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, { timeoutMs: DOWNLOAD_TIMEOUT_MS })).arrayBuffer();
+  const download = async (fileId: string) => (await driveRequest(db, userId, `/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { timeoutMs: DOWNLOAD_TIMEOUT_MS })).arrayBuffer();
+  if (file.kind === 'presentacion_html') return await readHtml(download, file);
+  const bytes = await download(file.id);
   if (file.kind === 'transcripcion') {
    if (bytes.byteLength > MAX_VTT_BYTES) return 'tooLarge';
    const content = vttText(new TextDecoder().decode(bytes));
@@ -69,10 +90,14 @@ export const driveConnector: SourceConnector = {
   const own = () => db.from('documents').select('id,external_id,source_modified_at,source_version,excluded,status,folder_path').eq('user_id', userId).eq('source', 'drive').eq('is_sample', false);
 
   /** Stores one file exactly as read. Returns false when the text cannot be stored. */
-  async function store(file: PendingFile, content: string, status: 'indexado' | 'sin_texto' | 'error') {
-   // A transcript is titled and dated by its session; Drive's own modification time stays in source_version to detect changes.
-   const meta = file.kind === 'transcripcion' ? transcriptMeta(file.name, file.folder, file.modifiedTime) : { title: file.name, date: file.modifiedTime };
-   const values = { title: meta.title, original_name: file.kind === 'transcripcion' ? file.name : null, source_version: sourceVersion(file.kind, file.modifiedTime), content, summary: content.slice(0, SUMMARY_LENGTH), content_hash: await contentHash(content), source_modified_at: meta.date, external_url: file.url, folder_path: file.path, type: file.kind, status, seen_sync_id: run.id };
+  async function store(file: PendingFile, content: string, status: Status | 'error', extra: { reason?: string; page?: HtmlPage | null } = {}) {
+   // A transcript is titled and dated by its session, an HTML deck by its own title and the date written in its file or folder names;
+   // Drive's own modification time stays in source_version to detect changes.
+   const html = file.kind === 'presentacion_html';
+   const meta = file.kind === 'transcripcion' ? transcriptMeta(file.name, file.folder, file.modifiedTime)
+    : html ? { title: htmlTitle(extra.page ?? null, file.folder, file.name), date: nameDate([file.name, ...file.path.split(' / ').reverse()]) ?? file.modifiedTime }
+    : { title: file.name, date: file.modifiedTime };
+   const values = { title: meta.title, original_name: file.kind === 'transcripcion' ? file.name : html ? originalName(file.name, file.parts) : null, status_reason: extra.reason ?? null, source_version: file.version || sourceVersion(file.kind, file.modifiedTime), content, summary: content.slice(0, SUMMARY_LENGTH), content_hash: await contentHash(content), source_modified_at: meta.date, external_url: file.url, folder_path: file.path, type: file.kind, status, seen_sync_id: run.id };
    const old = (await own().eq('external_id', file.id).maybeSingle()).data;
    if (old) {
     if (old.excluded) return true;
@@ -89,7 +114,7 @@ export const driveConnector: SourceConnector = {
 
   if (!progress.started) {
    const folders = checked(await db.from('connection_folders').select('folder_id,path,name').eq('connection_id', connection.id).eq('user_id', userId).order('path'));
-   progress.queue = (folders ?? []).map(folder => ({ id: folder.folder_id, path: folder.path, name: folder.name, token: null }));
+   progress.queue = (folders ?? []).map(folder => ({ id: folder.folder_id, path: folder.path, name: folder.name, token: null, html: [] }));
    progress.started = true;
   }
   // The previous step died while reading this file (too heavy to process): keep it visible as an error and move on.
@@ -106,9 +131,9 @@ export const driveConnector: SourceConnector = {
     progress.attempting = file.id;
     await save();
     const result = await readFile(db, userId, file);
-    if (result === 'tooLarge') summary.tooLarge++;
+    if (result === 'tooLarge') noteTooLarge(summary, file.name, null);
     else if (result === 'failed') summary.failed++;
-    else if (await store(file, result.content, result.status)) countIndexed(summary, file.kind, result.status === 'sin_texto');
+    else if (await store(file, result.content, result.status, result)) countIndexed(summary, file.kind, result.status);
     else { await store(file, '', 'error'); summary.failed++; }
     progress.pending.shift(); progress.attempting = null;
     continue;
@@ -126,16 +151,23 @@ export const driveConnector: SourceConnector = {
     const id = text(raw['id']), mimeType = text(raw['mimeType']) ?? '', name = text(raw['name']) ?? 'Sin nombre';
     if (!id) continue;
     if (isFolder(mimeType)) {
-     if (!progress.visited.includes(id) && !progress.queue.some(queued => queued.id === id)) progress.queue.push({ id, path: joinPath([task.path, name]), name, token: null });
+     if (!progress.visited.includes(id) && !progress.queue.some(queued => queued.id === id)) progress.queue.push({ id, path: joinPath([task.path, name]), name, token: null, html: [] });
      continue;
     }
+    // Images, styles, scripts and fonts unzipped next to a deck are not documents: not indexed, not reported.
+    if (isAuxiliary(name, mimeType)) continue;
     summary.found++;
     const kind = driveKind(mimeType, name);
     if (!kind) { noteUnsupported(summary, name, mimeType); continue; }
     const size = Number(text(raw['size']) ?? NaN);
-    if (tooLarge(kind, Number.isFinite(size) ? size : null)) { summary.tooLarge++; continue; }
-    candidates.push({ id, name, kind, modifiedTime: text(raw['modifiedTime']) ?? new Date(0).toISOString(), url: text(raw['webViewLink']) ?? fallbackUrl(id), path: task.path, folder: task.name });
+    if (tooLarge(kind, Number.isFinite(size) ? size : null)) { noteTooLarge(summary, name, size); continue; }
+    const modifiedTime = text(raw['modifiedTime']) ?? new Date(0).toISOString(), url = text(raw['webViewLink']) ?? fallbackUrl(id);
+    // HTML files wait until the whole folder is listed: numbered files of one deck become a single document.
+    if (kind === 'presentacion_html') { task.html.push({ id, name, modifiedTime, url }); continue; }
+    candidates.push({ id, name, kind, modifiedTime, url, path: task.path, folder: task.name, version: '', parts: [] });
    }
+   const next = text(body.nextPageToken);
+   if (!next) candidates.push(...htmlDocuments(task.html, task.id).map(deck => ({ ...deck, kind: 'presentacion_html' as const, path: task.path, folder: task.name })));
    if (candidates.length) {
     const ids = candidates.map(candidate => candidate.id);
     const existing = checked(await own().in('external_id', ids)) ?? [];
@@ -143,16 +175,15 @@ export const driveConnector: SourceConnector = {
     if (existing.length) checked(await db.from('documents').update({ seen_sync_id: run.id }).eq('user_id', userId).eq('source', 'drive').eq('is_sample', false).in('external_id', existing.map(row => row.external_id)));
     for (const candidate of candidates) {
      const old = existing.find(row => row.external_id === candidate.id) ?? null;
-     const change = fileChange(old, candidate.modifiedTime, sourceVersion(candidate.kind, candidate.modifiedTime));
+     const change = fileChange(old, candidate.modifiedTime, candidate.version || sourceVersion(candidate.kind, candidate.modifiedTime));
      if (change === 'skip') summary.excluded++;
-     // A transcript's title carries its folder name, so a moved one is read again.
-     else if (change === 'unchanged' && old && !(candidate.kind === 'transcripcion' && old.folder_path !== candidate.path)) {
-      if (old.status === 'error') summary.failed++; else countIndexed(summary, candidate.kind, old.status === 'sin_texto');
+     // A transcript's or HTML deck's title and date can come from its folder names, so a moved one is read again.
+     else if (change === 'unchanged' && old && !((candidate.kind === 'transcripcion' || candidate.kind === 'presentacion_html') && old.folder_path !== candidate.path)) {
+      if (old.status === 'error') summary.failed++; else countIndexed(summary, candidate.kind, old.status);
       if (old.folder_path !== candidate.path) checked(await db.from('documents').update({ folder_path: candidate.path }).eq('id', old.id).eq('user_id', userId));
      } else if (!progress.pending.some(pending => pending.id === candidate.id)) progress.pending.push(candidate);
     }
    }
-   const next = text(body.nextPageToken);
    if (next) task.token = next; else { progress.queue.shift(); progress.visited.push(task.id); }
   }
 

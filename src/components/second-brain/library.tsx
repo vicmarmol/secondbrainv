@@ -13,7 +13,7 @@ import { TypeIcon, formatDate } from './message';
 import { InaccessibleHelpDialog } from './inaccessible-help';
 
 const sources = LIBRARY_SOURCES;
-const types = [['nota', 'Nota'], ['PDF', 'PDF'], ['reunión', 'Reunión'], ['entreno', 'Entreno'], ['documento', 'Documento'], ['presentación', 'Presentación'], ['transcripción', 'Transcripción']] as const;
+const types = [['nota', 'Nota'], ['PDF', 'PDF'], ['reunión', 'Reunión'], ['entreno', 'Entreno'], ['documento', 'Documento'], ['presentación', 'Presentación'], ['transcripción', 'Transcripción'], ['presentación HTML', 'Presentación HTML']] as const;
 const ranges = [['all', 'Cualquier fecha'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['older', 'Hace más de 30 días']] as const;
 const DAY = 86_400_000;
 
@@ -80,6 +80,7 @@ export function LibraryView() {
 function DocumentStatus({ doc }: { doc: Document }) {
  const pill = <span className="status-pill" data-status={doc.status}>{doc.status}</span>;
  if (doc.status === 'Sin texto') return <TooltipProvider><Tooltip><TooltipTrigger asChild><span tabIndex={0}>{pill}</span></TooltipTrigger><TooltipContent className="max-w-72">Este PDF no tiene texto seleccionable (parece escaneado), así que no se puede buscar en su contenido.</TooltipContent></Tooltip></TooltipProvider>;
+ if (doc.status === 'Revisar') return <TooltipProvider><Tooltip><TooltipTrigger asChild><span tabIndex={0}>{pill}</span></TooltipTrigger><TooltipContent className="max-w-72">{doc.statusReason ?? 'Se ha extraído muy poco texto de este documento.'}</TooltipContent></Tooltip></TooltipProvider>;
  if (!doc.inaccessible) return pill;
  return <TooltipProvider><Tooltip><TooltipTrigger asChild><span tabIndex={0}>{pill}</span></TooltipTrigger><TooltipContent className="max-w-72">Esta página ya no está compartida con la integración. Compártela en Notion para mantenerla actualizada</TooltipContent></Tooltip></TooltipProvider>;
 }
@@ -100,7 +101,7 @@ export function DocumentPanel({ doc, onClose, onChange }: { doc: Document; onClo
   <div className="preview-header"><span>Ficha del índice</span><Button variant="ghost" size="icon" aria-label="Cerrar vista previa" onClick={onClose}><X/></Button></div>
   <div className="preview-content">
    <TypeIcon type={doc.type} className="text-primary"/><h2>{doc.title}</h2>
-   <div className="preview-metadata"><div><span>Fuente</span>{sourceDisplayName(doc.source)}</div><div><span>Tipo</span><span className="capitalize">{doc.type}</span></div>{doc.folderPath && <div><span>Carpeta</span><span className="break-words">{doc.folderPath}</span></div>}{doc.originalName && <div><span>Archivo original</span><span className="break-all">{doc.originalName}</span></div>}<div><span>{doc.type === 'transcripción' && doc.title.startsWith('Transcripción · ') ? 'Fecha de la sesión' : 'Modificado en la fuente'}</span>{formatDate(doc.date)}</div><div><span>Indexado</span>{doc.createdAt ? formatDate(doc.createdAt.slice(0, 10)) : '—'}</div><div><span>Estado</span><DocumentStatus doc={doc}/></div>{doc.updatedAt && <div><span>Última actualización</span>{formatDate(doc.updatedAt.slice(0, 10))}</div>}</div>
+   <div className="preview-metadata"><div><span>Fuente</span>{sourceDisplayName(doc.source)}</div><div><span>Tipo</span><span className="capitalize">{doc.type}</span></div>{doc.folderPath && <div><span>Carpeta</span><span className="break-words">{doc.folderPath}</span></div>}{doc.originalName && <div><span>Archivo original</span><span className="break-all">{doc.originalName}</span></div>}<div><span>{doc.sessionDate || (doc.type === 'transcripción' && doc.title.startsWith('Transcripción · ')) ? 'Fecha de la sesión' : 'Modificado en la fuente'}</span>{formatDate(doc.date)}</div><div><span>Indexado</span>{doc.createdAt ? formatDate(doc.createdAt.slice(0, 10)) : '—'}</div><div><span>Estado</span><DocumentStatus doc={doc}/></div>{doc.status === 'Revisar' && doc.statusReason && <div><span>Motivo</span><span className="break-words">{doc.statusReason}</span></div>}{doc.updatedAt && <div><span>Última actualización</span>{formatDate(doc.updatedAt.slice(0, 10))}</div>}</div>
    <h3>Resumen</h3><p className="text-muted-foreground">{doc.summary}</p>
    <h3>Etiquetas</h3>
    <div className="tag-list">{doc.tags.map(t => <span key={t} className="tag-chip">{t}{editable && <button type="button" aria-label={`Quitar etiqueta ${t}`} disabled={saving} onClick={() => run(() => updateDocumentTags(doc.id, doc.tags.filter(x => x !== t)))}><X size={11}/></button>}</span>)}{!doc.tags.length && <span className="text-xs text-muted-foreground">Sin etiquetas</span>}</div>

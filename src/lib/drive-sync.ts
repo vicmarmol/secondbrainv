@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { escapeQueryValue, FOLDER_MIME } from './drive-folders';
+import { isHtml, MAX_HTML_BYTES } from './html-slides';
 import { isVtt, MAX_VTT_BYTES, VTT_RULES_VERSION } from './vtt';
 
 /** Google Drive sync: pure rules shared by the connector, the card and the history. */
@@ -8,16 +9,17 @@ export const SLIDES_MIME = 'application/vnd.google-apps.presentation';
 export const PDF_MIME = 'application/pdf';
 export const MAX_PDF_BYTES = 25 * 1024 * 1024;
 export const DRIVE_FILE_PAGE_SIZE = 100;
-export type DriveKind = 'documento' | 'presentacion' | 'pdf' | 'transcripcion';
+export type DriveKind = 'documento' | 'presentacion' | 'pdf' | 'transcripcion' | 'presentacion_html';
 
-/** Only these types are indexed for now; everything else is counted, never stored. A .vtt name is a transcript whatever MIME type Drive reports. */
+/** Only these types are indexed for now; everything else is counted, never stored. A .vtt name is a transcript and a .html/.htm name an HTML presentation, whatever MIME type Drive reports. */
 export function driveKind(mimeType: string, name = ''): DriveKind | null {
  if (isVtt(name) && !mimeType.startsWith('application/vnd.google-apps.')) return 'transcripcion';
+ if (isHtml(name) && !mimeType.startsWith('application/vnd.google-apps.')) return 'presentacion_html';
  return mimeType === DOC_MIME ? 'documento' : mimeType === SLIDES_MIME ? 'presentacion' : mimeType === PDF_MIME ? 'pdf' : null;
 }
 export const isFolder = (mimeType: string) => mimeType === FOLDER_MIME;
-/** Size limits: PDF 25 MB, transcripts 5 MB. */
-export const tooLarge = (kind: DriveKind, size: number | null) => size !== null && ((kind === 'pdf' && size > MAX_PDF_BYTES) || (kind === 'transcripcion' && size > MAX_VTT_BYTES));
+/** Size limits: PDF 25 MB, transcripts and HTML presentations 5 MB. */
+export const tooLarge = (kind: DriveKind, size: number | null) => size !== null && ((kind === 'pdf' && size > MAX_PDF_BYTES) || (kind === 'transcripcion' && size > MAX_VTT_BYTES) || (kind === 'presentacion_html' && size > MAX_HTML_BYTES));
 
 /** One page of everything directly inside a folder (files and subfolders), never the bin, any owner, any drive. */
 export function fileListParams(folderId: string, pageToken: string | null): Record<string, string> {
@@ -53,18 +55,27 @@ export const driveSummarySchema = z.object({
  /** Every file seen inside the chosen folders, whatever its type. */
  found: count,
  /** Files of each type that are in the index after this run (new, updated or unchanged). */
- documents: count, presentations: count, pdfs: count, transcripts: count,
+ documents: count, presentations: count, pdfs: count, transcripts: count, htmls: count,
+ /** HTML presentations with too little text ("Revisar"); a subset of `htmls`. */
+ review: count,
  /** PDFs without selectable text; a subset of `pdfs`. */
  noText: count,
  unsupported: count, tooLarge: count, failed: count, excluded: count, removed: count,
  /** Names and types behind `unsupported`, capped so the saved progress stays small. */
  unsupportedFiles: z.array(z.object({ name: z.string(), mimeType: z.string() })).default([]),
+ /** Names and sizes behind `tooLarge`, capped like the list above. */
+ tooLargeFiles: z.array(z.object({ name: z.string(), size: z.number().nullable() })).default([]),
 });
 export const MAX_UNSUPPORTED_LISTED = 200;
 /** Remembers one unsupported file for "Ver cuáles"; the count is always exact, the list is capped. */
 export function noteUnsupported(summary: z.infer<typeof driveSummarySchema>, name: string, mimeType: string) {
  summary.unsupported++;
  if (summary.unsupportedFiles.length < MAX_UNSUPPORTED_LISTED) summary.unsupportedFiles.push({ name: name.slice(0, 200), mimeType: mimeType.slice(0, 120) });
+}
+/** Counts one file over its size limit and remembers its name. */
+export function noteTooLarge(summary: z.infer<typeof driveSummarySchema>, name: string, size: number | null) {
+ summary.tooLarge++;
+ if (summary.tooLargeFiles.length < MAX_UNSUPPORTED_LISTED) summary.tooLargeFiles.push({ name: name.slice(0, 200), size });
 }
 const GOOGLE_TYPES: Record<string, string> = { spreadsheet: 'Hoja de cálculo de Google', form: 'Formulario de Google', drawing: 'Dibujo de Google', shortcut: 'Acceso directo', site: 'Sitio de Google', jam: 'Pizarra de Google', map: 'Mapa de Google', script: 'Apps Script', vid: 'Vídeo de Google Vids' };
 const FILE_TYPES: [RegExp, string][] = [
@@ -82,12 +93,15 @@ export function driveTypeLabel(mimeType: string, name = ''): string {
  return extension ? `Archivo .${extension.toLowerCase()}` : 'Otro tipo de archivo';
 }
 export type DriveSummary = z.infer<typeof driveSummarySchema>;
-const pendingFile = z.object({ id: z.string(), name: z.string(), kind: z.enum(['documento', 'presentacion', 'pdf', 'transcripcion']), modifiedTime: z.string(), url: z.string(), path: z.string(), /** Name of the folder holding the file; part of a transcript's title. */ folder: z.string().default('') });
+const pendingFile = z.object({ id: z.string(), name: z.string(), kind: z.enum(['documento', 'presentacion', 'pdf', 'transcripcion', 'presentacion_html']), modifiedTime: z.string(), url: z.string(), path: z.string(), /** Name of the folder holding the file; part of a transcript's title. */ folder: z.string().default(''),
+ /** Change marker when it is more than Drive's modification time (HTML decks). */ version: z.string().default(''),
+ /** Files of a deck split into numbered HTML files, in order; empty for a single file. */ parts: z.array(z.object({ id: z.string(), name: z.string() })).default([]) });
 export type PendingFile = z.infer<typeof pendingFile>;
 export const driveProgressSchema = z.object({
  started: z.boolean().default(false),
  /** Folders still to list; `token` continues a folder with more than one page. */
- queue: z.array(z.object({ id: z.string(), path: z.string(), name: z.string().default(''), token: z.string().nullable().default(null) })).default([]),
+ queue: z.array(z.object({ id: z.string(), path: z.string(), name: z.string().default(''), token: z.string().nullable().default(null),
+  /** HTML files seen so far in this folder; grouped into documents once the folder is fully listed. */ html: z.array(z.object({ id: z.string(), name: z.string(), modifiedTime: z.string(), url: z.string() })).default([]) })).default([]),
  visited: z.array(z.string()).default([]),
  /** New or changed files waiting to be exported or downloaded. */
  pending: z.array(pendingFile).default([]),
@@ -97,9 +111,10 @@ export const driveProgressSchema = z.object({
 });
 export type DriveProgress = z.infer<typeof driveProgressSchema>;
 
-export function countIndexed(summary: DriveSummary, kind: DriveKind, noText: boolean) {
- if (kind === 'documento') summary.documents++; else if (kind === 'presentacion') summary.presentations++; else if (kind === 'transcripcion') summary.transcripts++; else summary.pdfs++;
- if (noText) summary.noText++;
+export function countIndexed(summary: DriveSummary, kind: DriveKind, status: string) {
+ if (kind === 'documento') summary.documents++; else if (kind === 'presentacion') summary.presentations++; else if (kind === 'transcripcion') summary.transcripts++; else if (kind === 'presentacion_html') summary.htmls++; else summary.pdfs++;
+ if (status === 'sin_texto') summary.noText++;
+ if (status === 'revisar') summary.review++;
 }
 
 /** Summary stored with a Drive run, or null for runs of other sources. */
@@ -114,7 +129,7 @@ export const unsupportedLabel = (n: number) => plural(n, 'archivo no compatible'
 export function driveSummaryLines(s: DriveSummary): string[] {
  const lines = [
   `${plural(s.found, 'archivo encontrado', 'archivos encontrados')}`,
-  `Indexados: ${plural(s.documents, 'documento', 'documentos')} · ${plural(s.presentations, 'presentación', 'presentaciones')} · ${plural(s.pdfs, 'PDF', 'PDF')}${s.noText ? ` (${s.noText} sin texto)` : ''}${s.transcripts ? ` · ${plural(s.transcripts, 'transcripción', 'transcripciones')}` : ''}`,
+  `Indexados: ${plural(s.documents, 'documento', 'documentos')} · ${plural(s.presentations, 'presentación', 'presentaciones')} · ${plural(s.pdfs, 'PDF', 'PDF')}${s.noText ? ` (${s.noText} sin texto)` : ''}${s.transcripts ? ` · ${plural(s.transcripts, 'transcripción', 'transcripciones')}` : ''}${s.htmls ? ` · ${plural(s.htmls, 'presentación HTML', 'presentaciones HTML')}${s.review ? ` (${s.review} para revisar)` : ''}` : ''}`,
   unsupportedLabel(s.unsupported),
  ];
  const extra: string[] = [];

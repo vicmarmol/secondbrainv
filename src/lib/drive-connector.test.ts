@@ -123,8 +123,8 @@ describe('conector de Google Drive', () => {
  it('recorre carpetas y subcarpetas, indexa por tipo y cuenta lo no compatible', async () => {
   const { outcome, run } = await sync('run-1');
   expect(outcome).toMatchObject({ done: true, newDocuments: 4, updatedDocuments: 0 });
-  expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 9, documents: 2, presentations: 1, pdfs: 2, noText: 1, unsupported: 2, tooLarge: 1, excluded: 1, removed: 1 });
-  expect(driveSummaryOf(run['progress'])?.unsupportedFiles).toEqual([{ name: 'Hoja', mimeType: 'application/vnd.google-apps.spreadsheet' }, { name: 'Foto.png', mimeType: 'image/png' }]);
+  expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 8, documents: 2, presentations: 1, pdfs: 2, noText: 1, unsupported: 1, tooLarge: 1, excluded: 1, removed: 1 });
+  expect(driveSummaryOf(run['progress'])?.unsupportedFiles).toEqual([{ name: 'Hoja', mimeType: 'application/vnd.google-apps.spreadsheet' }]);
   expect(stored('S1')).toMatchObject({ type: 'presentacion', content: 'Slide 1: a\n\nSlide 2: b', external_url: 'https://drive.test/S1' });
   expect(stored('P1')).toMatchObject({ type: 'pdf', status: 'indexado' });
   expect(stored('P1')?.['content']).toHaveLength(50_000);
@@ -156,7 +156,7 @@ describe('conector de Google Drive', () => {
  it('una transcripción .vtt se indexa con el título y la fecha de la sesión, y no cuenta como no compatible', async () => {
   drive.nodes.push(vtt, { id: 'V2', name: 'Enorme.vtt', mimeType: 'text/vtt', modifiedTime: T1, size: String(6 * 1024 * 1024), parent: 'G' }, { id: 'V3', name: 'Reunión de equipo.VTT', mimeType: 'text/plain', modifiedTime: T2, size: '10', parent: 'F', body: 'WEBVTT\n\n00:00.000 --> 00:02.000\n<v Laura>Buenas</v>' });
   const { run } = await sync('run-1');
-  expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 12, transcripts: 2, unsupported: 2, tooLarge: 2 });
+  expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 11, transcripts: 2, unsupported: 1, tooLarge: 2 });
   expect(stored('V1')).toMatchObject({ type: 'transcripcion', title: 'Transcripción · Sub · 9 oct 2026, 17:03', original_name: 'GMT20261009-150347_Recording.cc.vtt', source_modified_at: '2026-10-09T15:03:47.000Z', source_version: `${T1}|vtt2`, content: 'Ramón: Hola a todos. Empezamos.\n\nAna: Perfecto.', folder_path: 'Mi unidad / F / Sub' });
   expect(stored('V3')).toMatchObject({ type: 'transcripcion', title: 'Reunión de equipo', source_modified_at: T2, content: 'Laura: Buenas' });
   expect(stored('V2')).toBeUndefined();
@@ -165,6 +165,40 @@ describe('conector de Google Drive', () => {
   const second = await sync('run-2');
   expect(second.outcome).toMatchObject({ newDocuments: 0, updatedDocuments: 0 });
   expect(drive.calls.some(path => path.includes('/files/V1'))).toBe(false);
+ });
+ it('las presentaciones HTML se indexan (sueltas o agrupadas), sus archivos auxiliares se ignoran en silencio y el poco texto queda en «Revisar»', async () => {
+  const long = 'La inteligencia artificial estudia agentes que perciben su entorno y actúan. '.repeat(6);
+  const html = (id: string, name: string, parent: string, body: string, extra: Partial<DriveNode> = {}): DriveNode => ({ id, name, mimeType: 'text/html', modifiedTime: T1, size: '2000', parent, body, ...extra });
+  drive.nodes.push(
+   { id: 'H', name: 'Clase 2026-10-16', mimeType: 'application/vnd.google-apps.folder', parent: 'F' },
+   html('H1', 'index.html', 'H', `<title>index</title><section><h1>Agentes</h1><p>${long}</p></section><section><h2>Evals</h2><p>Cómo medir.</p><aside class="notes">Preguntar.</aside></section>`, { mimeType: 'application/octet-stream' }),
+   { id: 'HA', name: 'estilos.css', mimeType: 'text/css', modifiedTime: T1, parent: 'H' }, { id: 'HB', name: 'reveal.js', mimeType: 'text/javascript', modifiedTime: T1, parent: 'H' },
+   { id: 'HC', name: 'portada.jpg', mimeType: 'image/jpeg', modifiedTime: T1, parent: 'H' }, { id: 'HD', name: 'fuente.woff2', mimeType: 'font/woff2', modifiedTime: T1, parent: 'H' },
+   { id: 'K', name: 'Redes', mimeType: 'application/vnd.google-apps.folder', parent: 'F' },
+   html('K2', 'slide2.html', 'K', `<title>Slide 2</title><h1>Perceptrón</h1><p>${long}</p>`), html('K1', 'slide1.html', 'K', '<title>Slide 1</title><h1>Portada</h1><p>Redes neuronales</p>'), html('K3', 'slide3.htm', 'K', '<h2>Cierre</h2><ul><li>Dudas</li></ul>', { modifiedTime: T2 }),
+   html('R1', 'Tema corto.html', 'F', '<title>Tema corto</title><p>Solo una frase.</p>'),
+   html('BIG', 'Gigante.html', 'F', '', { size: String(6 * 1024 * 1024) }),
+  );
+  const { run } = await sync('run-1');
+  expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 14, htmls: 3, review: 1, unsupported: 1, tooLarge: 2 });
+  expect(stored('H1')).toMatchObject({ type: 'presentacion_html', status: 'indexado', status_reason: null, title: 'Agentes', original_name: 'index.html', source_modified_at: '2026-10-16T12:00:00.000Z', source_version: `${T1}|html2`, folder_path: 'Mi unidad / F / Clase 2026-10-16' });
+  expect(stored('H1')?.['content']).toBe(`Slide 1: Agentes\n${long.trim()}\n\nSlide 2: Evals\nCómo medir.\nNotas: Preguntar.`);
+  const deck = stored('html-group:K:slide');
+  expect(deck).toMatchObject({ type: 'presentacion_html', status: 'indexado', title: 'Portada', original_name: 'slide1.html … slide3.htm (3 archivos)', source_modified_at: T2, external_url: 'https://drive.google.com/drive/folders/K' });
+  expect(deck?.['content']).toBe(`Slide 1: Portada\nRedes neuronales\n\nSlide 2: Perceptrón\n${long.trim()}\n\nSlide 3: Cierre\n- Dudas`);
+  expect(stored('K1')).toBeUndefined();
+  expect(stored('R1')).toMatchObject({ status: 'revisar', title: 'Tema corto', content: 'Solo una frase.', status_reason: 'Solo se han podido extraer 15 caracteres de texto; puede que el contenido esté en imágenes o se cargue al abrirla.' });
+  for (const id of ['HA', 'HB', 'HC', 'HD', 'BIG']) expect(stored(id)).toBeUndefined();
+  // Nothing is downloaded again while no part changes; a changed part re-reads the whole deck.
+  drive.calls = [];
+  const second = await sync('run-2');
+  expect(second.outcome).toMatchObject({ newDocuments: 0, updatedDocuments: 0 });
+  expect(drive.calls.some(path => /\/files\/(H1|K1|K2|K3|R1)\?/.test(path))).toBe(false);
+  expect(driveSummaryOf(second.run['progress'])).toMatchObject({ htmls: 3, review: 1 });
+  drive.nodes.find(n => n.id === 'K1')!.body = '<h1>Portada nueva</h1><p>Redes neuronales</p>'; drive.nodes.find(n => n.id === 'K1')!.modifiedTime = '2026-12-06T10:00:00.000Z';
+  const third = await sync('run-3');
+  expect(third.outcome.updatedDocuments).toBe(1);
+  expect(stored('html-group:K:slide')?.['title']).toBe('Portada nueva');
  });
  it('si Drive rechaza el recorrido, no se borra nada', async () => {
   drive.refuseListing = true;

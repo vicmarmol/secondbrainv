@@ -53,7 +53,7 @@ export function useDriveIntegration({ lastRun, onSelectionSaved }: SourceIntegra
     onSelectionSaved();
    }}/>}
    <Dialog open={listOpen} onOpenChange={setListOpen}><DialogContent>
-    <DialogHeader><DialogTitle>Archivos no compatibles</DialogTitle><DialogDescription>Están en tus carpetas elegidas, pero de momento solo se indexan documentos y presentaciones de Google, PDF y transcripciones .vtt.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>Archivos no compatibles</DialogTitle><DialogDescription>Están en tus carpetas elegidas, pero de momento solo se indexan documentos y presentaciones de Google, PDF, transcripciones .vtt y presentaciones .html. Las imágenes, estilos, scripts y fuentes que acompañan a una presentación no aparecen aquí.</DialogDescription></DialogHeader>
     {listed.length === 0
      ? <p className="text-sm text-muted-foreground">La lista de nombres estará disponible después de la próxima sincronización.</p>
      : <ul className="max-h-80 space-y-1.5 overflow-y-auto text-sm">{listed.map((file, index) => <li key={`${index}-${file.name}`} className="flex items-baseline justify-between gap-3"><span className="min-w-0 break-words">{file.name}</span><span className="shrink-0 text-xs text-muted-foreground">{driveTypeLabel(file.mimeType, file.name)}</span></li>)}</ul>}
