@@ -5,11 +5,13 @@ const RUN_FRESH_MS = 30 * 60 * 1000;
 
 /** Solo lee el estado guardado (conexiones y sync_runs); no llama a ninguna fuente. */
 export async function getSyncHealthConnections(now = Date.now()): Promise<SyncHealthConnection[]> {
- const { data: conns, error } = await supabase.from('connections').select('id,provider,attention_message').eq('status', 'conectado').order('created_at');
+ const { data: conns, error } = await supabase.from('connections').select('id,provider,source,attention_message').eq('status', 'conectado').order('created_at');
  if (error) throw new Error('No se ha podido leer el estado de las conexiones.');
  if (!conns?.length) return [];
  const { data: runs } = await supabase.from('sync_runs').select('connection_id,status,trigger,started_at,finished_at,lease_until,error_message').eq('is_sample', false).in('connection_id', conns.map(c => c.id)).order('started_at', { ascending: false }).limit(200);
- return conns.map(c => {
+ // A source that works on chosen folders has nothing to sync until some are chosen: it is neither a problem nor in progress.
+ const withFolders = new Set(((await supabase.from('connection_folders').select('connection_id')).data ?? []).map(f => f.connection_id));
+ return conns.filter(c => c.source !== 'drive' || withFolders.has(c.id)).map(c => {
   const mine = (runs ?? []).filter(r => r.connection_id === c.id);
   const ok = mine.filter(r => r.status === 'completada' && r.finished_at).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0];
   const running = mine.some(r => r.status === 'en_curso' && (Date.parse(r.lease_until ?? '') > now || now - Date.parse(r.started_at) < RUN_FRESH_MS));

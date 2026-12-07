@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getSyncHealthConnections } from '@/services/sync-status';
-import { syncHealth } from '@/lib/sync-status';
+import { firstSyncPending, syncHealth } from '@/lib/sync-status';
 import { timeAgo } from '@/lib/relative-time';
 
 export function SyncIndicator() {
@@ -14,8 +14,8 @@ export function SyncIndicator() {
   <div className="sync-detail" id="sync-health-detail" role="tooltip">
    {conns.length ? conns.map(c => {
     const stale = syncHealth([c]).kind === 'stale';
-    const issue = c.attention || c.lastError || (c.failed ? 'La conexión requiere atención. Revisa su estado en Conexiones.' : stale ? c.lastOk ? 'Han pasado más de 2 horas desde la última sincronización correcta.' : 'Esta fuente todavía no ha completado una sincronización correcta.' : null);
-    return <div key={c.id} className="sync-detail-row"><strong>{c.name}</strong><span>Última sincronización: {c.lastOk ? timeAgo(c.lastOk) : 'sin sincronizaciones correctas'}</span>{issue && <span>{issue}</span>}</div>;
+    const issue = c.attention || c.lastError || (c.failed ? 'La conexión requiere atención. Revisa su estado en Conexiones.' : firstSyncPending(c) ? 'Primera sincronización en curso.' : stale ? 'Han pasado más de 2 horas desde la última sincronización correcta.' : null);
+    return <div key={c.id} className="sync-detail-row"><strong>{c.name}</strong><span>Última sincronización: {c.lastOk ? timeAgo(c.lastOk) : firstSyncPending(c) ? 'todavía ninguna' : 'sin sincronizaciones correctas'}</span>{issue && <span>{issue}</span>}</div>;
    }) : <div className="sync-detail-row"><span>No hay conexiones activas.</span></div>}
    <button type="button" className="sync-detail-link" onClick={() => navigate({ to: '/conexiones' })}>Ir a Conexiones →</button>
   </div>

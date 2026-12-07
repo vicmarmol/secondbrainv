@@ -1,5 +1,14 @@
 # Second Brain
 
+## Google Drive
+- [x] Paso 1: conexión (autorizar, reautorizar, desconectar con confirmación), solo admin; permisos drive.readonly + drive.file + identidad.
+- [x] Credenciales de Google enlazadas; el titular confirma que la conexión funciona.
+- [x] Paso 2: selector de carpetas (Mi unidad, Compartido conmigo, Unidades compartidas; por niveles, buscador, guardado por conexión). Sin probar contra Drive real: espera a que el titular lo pruebe como admin.
+- [x] Paso 3: sincronización de Docs, Slides y PDF de las carpetas elegidas en el motor compartido (inmediata al guardar, horaria, «Sincronizar ahora»), Biblioteca y citas. Probado con un Drive simulado; falta la primera sincronización real del titular como admin para conocer sus recuentos.
+- [x] Tarjeta y recorrido de conexión comunes para Notion y Drive (misma estructura, historial agrupado, selector automático tras autorizar, progreso de indexación, patrón documentado en connectors/README.md). Visto con datos simulados; falta verlo con las cuentas reales del titular (páginas compartidas de Notion y lista de no compatibles tras la próxima sincronización).
+- [x] Transcripciones .vtt de Zoom en la sincronización de Drive (limpieza, quién habla, marcas cada 5 min, título y fecha de la sesión, tipo Transcripción). Sincronizado con el Drive real: 2 transcripciones. Sin ver con un archivo real que lleve nombres de participantes (los dos reales no los llevan).
+- [ ] Cloudflare con Worker como proxy inverso: después del sábado 12 de diciembre de 2026.
+
 ## Páginas legales públicas
 - [x] Crear /privacidad y /condiciones con información del titular y servicios usados.
 - [x] Enlazar desde el login; acceso sin sesión y navegación verificados en escritorio/móvil, 133 pruebas pasan.
@@ -65,6 +74,7 @@
 - [x] Entender seguimientos con los últimos cuatro mensajes; «¿y qué más dice ese documento?» recupera Product Builder, conserva la pregunta original y la respuesta tras recarga; 22 pruebas pasan.
 - [x] Documentos cortos completos y pasajes relevantes de documentos largos, límites de 6000/documento y 15000 totales; Product Builder envía sus 2460 caracteres con funcionalidades y roadmap, y el contexto persiste tras recargar.
 - [x] Consultas recientes por fecha, tema opcional y periodos de Madrid; fechas en cada cita, cinco preguntas verificadas con documentos reales y respuesta persistida en móvil/escritorio claro/oscuro.
+- [x] Fragmentos de 1.500–2.000 caracteres por documento (generados para lo ya indexado), búsqueda por fragmentos agrupada por documento y documento completo hasta 40.000 caracteres; la pregunta del Módulo 1 del 9 de octubre cubre todas las secciones. Sin probar aún con un documento de más de 40.000 caracteres (no hay ninguno).
 - [x] Búsqueda española ponderada y fragmentos de 3000 caracteres.
 - [x] Extraer 3–6 temas con sinónimos, buscar con OR y ts_rank_cd, hasta ocho resultados; pregunta sobre Second Brain recupera Product Builder y persiste tras recarga.
 - [x] Respuestas de Lovable AI, citas, contradicciones y guardado por usuario.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, Brain, Check, CheckCircle2, Database, KeyRound, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { ArrowRight, Brain, Check, Database, KeyRound, Loader2, LogOut, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { loadSampleData, signOut } from '@/services';
 import { beginNotionSync, stepNotionSync, syncNotion, startNotionConnect, completeNotionConnect } from '@/services/notion';
@@ -10,6 +10,7 @@ import { connectWelcomeNotion } from '@/services/welcome';
 import { getIndexedDocuments } from '@/services/indexing';
 import { skipIndexingForSession } from '@/lib/onboarding';
 import { setViewAs } from '@/lib/view-as';
+import { IndexingDone, IndexingProgress } from './connectors/indexing-progress';
 
 type Phase = 'indexing' | 'done' | 'error';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -66,15 +67,11 @@ export function IndexingPage() {
    <div className="welcome-brand"><span className="brand-mark"><Brain size={21} aria-hidden="true"/></span>Second Brain</div>
    <ol className="welcome-steps" aria-label="Primeros pasos"><li className="welcome-step-done"><span><Check size={13} aria-hidden="true"/></span>Conecta</li><li aria-hidden="true"><ArrowRight size={14}/></li><li aria-current="step"><span>2</span>Pregunta</li></ol>
    {phase === 'indexing' && <section className="indexing-card" aria-live="polite">
-    <header className="welcome-heading"><h1>Estamos leyendo tus documentos</h1><p>Esto suele tardar menos de un minuto.</p></header>
-    <div className="indexing-bar" role="progressbar" aria-label="Indexando documentos"><span/></div>
-    <p className="indexing-count">{plural(indexed, 'documento indexado', 'documentos indexados')}</p>
+    <IndexingProgress indexed={indexed} variant="page"/>
     {slow && <Button variant="link" className="indexing-link" onClick={leaveEarly}>Ir al chat mientras termina</Button>}
    </section>}
    {phase === 'done' && indexed > 0 && <section className="indexing-card">
-    <CheckCircle2 className="indexing-icon" aria-hidden="true"/>
-    <header className="welcome-heading"><h1>Listo: {plural(indexed, 'documento indexado', 'documentos indexados')}</h1><p>Ya puedes preguntarle a tu Second Brain.</p></header>
-    <Button size="lg" onClick={goChat}>Empezar a preguntar<ArrowRight aria-hidden="true"/></Button>
+    <IndexingDone indexed={indexed} onChat={() => { void goChat(); }} variant="page"/>
     {blocked > 0 && <p className="indexing-note">{plural(blocked, 'página no se ha podido leer porque no está compartida', 'páginas no se han podido leer porque no están compartidas')} con la integración en Notion.</p>}
    </section>}
    {phase === 'done' && indexed === 0 && <section className="indexing-card">

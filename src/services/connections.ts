@@ -24,3 +24,11 @@ async function update(id: string, values: Partial<Pick<Row, 'status' | 'last_syn
 }
 export const setConnected = (id: string, connected: boolean) => update(id, { status: connected ? 'conectado' : 'desconectado' });
 export const syncNow = (id: string) => update(id, { last_synced_at: new Date().toISOString() });
+
+/** What disconnecting a source removes: documents the Library shows by default, and the hidden ones (excluded or without access). */
+export async function countSourceDocuments(source: string): Promise<{ visible: number; hidden: number }> {
+ const base = () => supabase.from('documents').select('id', { count: 'exact', head: true }).eq('source', source as Database['public']['Enums']['document_source']).eq('is_sample', false);
+ const [all, visible] = await Promise.all([base(), base().eq('excluded', false).eq('inaccessible', false)]);
+ if (all.error || visible.error || all.count === null || visible.count === null) throw new Error('No se ha podido contar los documentos de esta fuente.');
+ return { visible: visible.count, hidden: all.count - visible.count };
+}

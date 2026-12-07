@@ -1,0 +1,73 @@
+import type { ReactNode } from 'react';
+import type { SyncProgress } from '@/services/source-sync';
+import type { SyncHistoryRun } from '@/services/sync-history';
+import type { Connection } from '@/types/second-brain';
+
+/** Line 3 of the card: shown only when there is something to tell the user. */
+export interface SourceNotice { id: string; text: string; tone?: 'muted' | 'danger'; action?: { label: string; onClick: () => void } }
+
+/** Box "Qué se indexa": what the user chose in this source and how to change it. */
+export interface SourceIndexed {
+ /** "3 carpetas seleccionadas", "12 páginas compartidas"; null while it loads or when nothing is chosen. */
+ summary: string | null;
+ items: { id: string; label: string }[];
+ /** Longer lists are cut and get "Ver todas". */
+ maxItems?: number;
+ loading?: boolean;
+ error?: string | null;
+ /** Connected with nothing chosen yet: the box becomes a call to choose. */
+ prompt?: { text: string; action: string } | null;
+}
+
+/**
+ * Everything one integration contributes to the shared card and connection flow.
+ * Only data and its own calls: layout, order of steps, history, progress and dialogs live in SourceConnectionCard.
+ */
+export interface SourceIntegration {
+ /** Display name ("Google Drive") and the Library filter value ("drive"). */
+ name: string;
+ libraryParam: string;
+ /** Shown instead of the account while disconnected. */
+ tagline: string;
+ /** False until the connection state has been read. */
+ loaded: boolean;
+ loadError: string | null;
+ connected: boolean;
+ /** A connection that looks connected but lost its credentials can still be disconnected. */
+ canDisconnect: boolean;
+ /** Line 1: who is connected (workspace name, email…) and since when. */
+ account: string | null;
+ connectedAt: string | null;
+ needsReauth: boolean;
+ notices: SourceNotice[];
+ indexed: SourceIndexed;
+ /** Where "elegir qué indexar" happens: in the provider's own window during authorisation, or in a picker of ours. */
+ selection: 'provider' | 'picker';
+ /** False while there is nothing to sync yet (for example, no folders chosen). */
+ canSync: boolean;
+ syncLabel?: string;
+ pendingNote?: string | null;
+ progressLabel(progress: SyncProgress): string;
+ progressMax?: number;
+ /** Lines shown after a sync started from the card. */
+ resultLines(progress: SyncProgress): string[];
+ authorize(mode: 'connect' | 'reauthorize'): Promise<void>;
+ /** Opens the selection step ("Editar"). Must call the `onSelectionSaved` it was given once the choice is saved. */
+ editSelection(): void | Promise<void>;
+ begin: () => Promise<string>;
+ step: (input: { data: { runId: string } }) => Promise<SyncProgress>;
+ /** Calls the source's server function, which must go through `disconnectSource` (src/lib/sync/disconnect.server.ts). */
+ disconnect(): Promise<unknown>;
+ reload(): Promise<void>;
+ /** Own dialogs: pickers, help, lists. */
+ extras?: ReactNode;
+}
+
+export interface SourceIntegrationInput {
+ connection: Connection;
+ /** Latest completed run, for integrations that keep per-run details. */
+ lastRun: SyncHistoryRun | null;
+ /** Continues the shared flow after the selection step: starts indexing. */
+ onSelectionSaved: () => void;
+}
+export type UseSourceIntegration = (input: SourceIntegrationInput) => SourceIntegration;

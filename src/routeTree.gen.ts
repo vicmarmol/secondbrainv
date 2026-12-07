@@ -27,6 +27,7 @@ import { Route as ApiChatAnswerRouteImport } from './routes/api/chat-answer'
 import { Route as AuthenticatedBienvenidaIndexandoRouteImport } from './routes/_authenticated/bienvenida_.indexando'
 import { Route as ApiPublicJobsSyncConnectionsRouteImport } from './routes/api/public/jobs/sync-connections'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicOauthDriveReturnRouteImport } from './routes/api/public/oauth/drive/return'
 import { Route as ApiPublicOauthNotionReturnRouteImport } from './routes/api/public/oauth/notion/return'
 
 const IndexRoute = IndexRouteImport.update({
@@ -122,6 +123,12 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOauthDriveReturnRoute =
+  ApiPublicOauthDriveReturnRouteImport.update({
+    id: '/api/public/oauth/drive/return',
+    path: '/api/public/oauth/drive/return',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicOauthNotionReturnRoute =
   ApiPublicOauthNotionReturnRouteImport.update({
     id: '/api/public/oauth/notion/return',
@@ -147,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/bienvenida/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
   '/api/public/jobs/sync-connections': typeof ApiPublicJobsSyncConnectionsRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/oauth/drive/return': typeof ApiPublicOauthDriveReturnRoute
   '/api/public/oauth/notion/return': typeof ApiPublicOauthNotionReturnRoute
 }
 export interface FileRoutesByTo {
@@ -167,6 +175,7 @@ export interface FileRoutesByTo {
   '/bienvenida/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
   '/api/public/jobs/sync-connections': typeof ApiPublicJobsSyncConnectionsRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/oauth/drive/return': typeof ApiPublicOauthDriveReturnRoute
   '/api/public/oauth/notion/return': typeof ApiPublicOauthNotionReturnRoute
 }
 export interface FileRoutesById {
@@ -189,6 +198,7 @@ export interface FileRoutesById {
   '/_authenticated/bienvenida_/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
   '/api/public/jobs/sync-connections': typeof ApiPublicJobsSyncConnectionsRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/oauth/drive/return': typeof ApiPublicOauthDriveReturnRoute
   '/api/public/oauth/notion/return': typeof ApiPublicOauthNotionReturnRoute
 }
 export interface FileRouteTypes {
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/bienvenida/indexando'
     | '/api/public/jobs/sync-connections'
     | '/api/public/payments/webhook'
+    | '/api/public/oauth/drive/return'
     | '/api/public/oauth/notion/return'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/bienvenida/indexando'
     | '/api/public/jobs/sync-connections'
     | '/api/public/payments/webhook'
+    | '/api/public/oauth/drive/return'
     | '/api/public/oauth/notion/return'
   id:
     | '__root__'
@@ -252,6 +264,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bienvenida_/indexando'
     | '/api/public/jobs/sync-connections'
     | '/api/public/payments/webhook'
+    | '/api/public/oauth/drive/return'
     | '/api/public/oauth/notion/return'
   fileRoutesById: FileRoutesById
 }
@@ -266,6 +279,7 @@ export interface RootRouteChildren {
   ApiChatAnswerRoute: typeof ApiChatAnswerRoute
   ApiPublicJobsSyncConnectionsRoute: typeof ApiPublicJobsSyncConnectionsRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicOauthDriveReturnRoute: typeof ApiPublicOauthDriveReturnRoute
   ApiPublicOauthNotionReturnRoute: typeof ApiPublicOauthNotionReturnRoute
 }
 
@@ -397,6 +411,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/oauth/drive/return': {
+      id: '/api/public/oauth/drive/return'
+      path: '/api/public/oauth/drive/return'
+      fullPath: '/api/public/oauth/drive/return'
+      preLoaderRoute: typeof ApiPublicOauthDriveReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/oauth/notion/return': {
       id: '/api/public/oauth/notion/return'
       path: '/api/public/oauth/notion/return'
@@ -443,6 +464,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatAnswerRoute: ApiChatAnswerRoute,
   ApiPublicJobsSyncConnectionsRoute: ApiPublicJobsSyncConnectionsRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicOauthDriveReturnRoute: ApiPublicOauthDriveReturnRoute,
   ApiPublicOauthNotionReturnRoute: ApiPublicOauthNotionReturnRoute,
 }
 export const routeTree = rootRouteImport

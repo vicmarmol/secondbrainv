@@ -80,15 +80,59 @@ export type Database = {
         }
         Relationships: []
       }
+      connection_folders: {
+        Row: {
+          connection_id: string
+          created_at: string
+          folder_id: string
+          id: string
+          name: string
+          path: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          created_at?: string
+          folder_id: string
+          id?: string
+          name: string
+          path: string
+          user_id?: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          folder_id?: string
+          id?: string
+          name?: string
+          path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "connection_folders_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       connections: {
         Row: {
+          account_email: string | null
+          account_name: string | null
           attention_message: string | null
+          connected_at: string | null
           created_at: string
           document_count: number
           id: string
           last_synced_at: string | null
+          needs_reauth: boolean
           notion_cursor: Json | null
           notion_oauth_nonce: string | null
+          oauth_nonce: string | null
           provider: string
           source: string
           status: Database["public"]["Enums"]["connection_status"]
@@ -96,26 +140,36 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_email?: string | null
+          account_name?: string | null
           attention_message?: string | null
+          connected_at?: string | null
           created_at?: string
           document_count?: number
           id?: string
           last_synced_at?: string | null
+          needs_reauth?: boolean
           notion_cursor?: Json | null
           notion_oauth_nonce?: string | null
+          oauth_nonce?: string | null
           provider: string
           source?: string
           status?: Database["public"]["Enums"]["connection_status"]
           user_id?: string
         }
         Update: {
+          account_email?: string | null
+          account_name?: string | null
           attention_message?: string | null
+          connected_at?: string | null
           created_at?: string
           document_count?: number
           id?: string
           last_synced_at?: string | null
+          needs_reauth?: boolean
           notion_cursor?: Json | null
           notion_oauth_nonce?: string | null
+          oauth_nonce?: string | null
           provider?: string
           source?: string
           status?: Database["public"]["Enums"]["connection_status"]
@@ -151,6 +205,45 @@ export type Database = {
         }
         Relationships: []
       }
+      document_chunks: {
+        Row: {
+          chunk_index: number
+          content: string
+          document_id: string
+          id: string
+          overlap: number
+          search_vector: unknown
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chunk_index: number
+          content: string
+          document_id: string
+          id?: string
+          overlap?: number
+          search_vector: unknown
+          user_id: string
+        }
+        Update: {
+          chunk_index?: number
+          content?: string
+          document_id?: string
+          id?: string
+          overlap?: number
+          search_vector?: unknown
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_chunks_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           content: string
@@ -159,12 +252,16 @@ export type Database = {
           excluded: boolean
           external_id: string
           external_url: string
+          folder_path: string | null
           id: string
           inaccessible: boolean
           is_sample: boolean
+          original_name: string | null
           search_vector: unknown
+          seen_sync_id: string | null
           source: Database["public"]["Enums"]["document_source"]
           source_modified_at: string | null
+          source_version: string | null
           status: Database["public"]["Enums"]["document_status"]
           summary: string
           tags: string[]
@@ -181,12 +278,16 @@ export type Database = {
           excluded?: boolean
           external_id: string
           external_url: string
+          folder_path?: string | null
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
+          original_name?: string | null
           search_vector?: never
+          seen_sync_id?: string | null
           source: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
+          source_version?: string | null
           status?: Database["public"]["Enums"]["document_status"]
           summary?: string
           tags?: string[]
@@ -202,12 +303,16 @@ export type Database = {
           excluded?: boolean
           external_id?: string
           external_url?: string
+          folder_path?: string | null
           id?: string
           inaccessible?: boolean
           is_sample?: boolean
+          original_name?: string | null
           search_vector?: never
+          seen_sync_id?: string | null
           source?: Database["public"]["Enums"]["document_source"]
           source_modified_at?: string | null
+          source_version?: string | null
           status?: Database["public"]["Enums"]["document_status"]
           summary?: string
           tags?: string[]
@@ -547,6 +652,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      chunk_text: {
+        Args: {
+          body: string
+          hard?: number
+          overlap_size?: number
+          target?: number
+        }
+        Returns: {
+          chunk: string
+          chunk_index: number
+          overlap: number
+        }[]
+      }
       decide_user_approval: {
         Args: {
           decision: Database["public"]["Enums"]["approval_status"]
@@ -558,6 +676,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      disconnect_source: { Args: { _source: string }; Returns: number }
       ensure_app_trial: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -571,6 +690,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      finish_drive_sync: {
+        Args: {
+          new_count: number
+          owner: string
+          sync_id: string
+          sync_progress: Json
+          updated_count: number
+        }
+        Returns: number
       }
       finish_notion_sync:
         | {
@@ -606,9 +735,33 @@ export type Database = {
         Returns: undefined
       }
       redeem_invite_code: { Args: { code: string }; Returns: Json }
+      replace_connection_folders: {
+        Args: { _connection_id: string; _folders: Json }
+        Returns: number
+      }
       reset_test_account: {
         Args: { final_state: string; target_user: string }
         Returns: undefined
+      }
+      search_chat_chunks: {
+        Args: {
+          max_chunks?: number
+          only_documents?: string[]
+          per_document?: number
+          question: string
+          require_match?: boolean
+        }
+        Returns: {
+          chunk_count: number
+          chunk_index: number
+          content: string
+          document_id: string
+          modified_at: string
+          overlap: number
+          rank: number
+          source: Database["public"]["Enums"]["document_source"]
+          title: string
+        }[]
       }
       search_chat_documents: {
         Args: { question: string }
@@ -648,8 +801,15 @@ export type Database = {
         | "granola"
         | "garmin"
         | "gmail"
-      document_status: "indexado" | "procesando" | "error"
-      document_type: "nota" | "pdf" | "reunion" | "entreno"
+      document_status: "indexado" | "procesando" | "error" | "sin_texto"
+      document_type:
+        | "nota"
+        | "pdf"
+        | "reunion"
+        | "entreno"
+        | "documento"
+        | "presentacion"
+        | "transcripcion"
       message_role: "user" | "assistant"
       sync_status: "en_curso" | "completada" | "error"
     }
@@ -790,8 +950,16 @@ export const Constants = {
         "garmin",
         "gmail",
       ],
-      document_status: ["indexado", "procesando", "error"],
-      document_type: ["nota", "pdf", "reunion", "entreno"],
+      document_status: ["indexado", "procesando", "error", "sin_texto"],
+      document_type: [
+        "nota",
+        "pdf",
+        "reunion",
+        "entreno",
+        "documento",
+        "presentacion",
+        "transcripcion",
+      ],
       message_role: ["user", "assistant"],
       sync_status: ["en_curso", "completada", "error"],
     },

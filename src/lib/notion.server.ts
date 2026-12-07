@@ -31,3 +31,8 @@ export async function notionRequest(userId: string, path: string, body?: object,
  }
  throw new NotionError('No se ha podido acceder a Notion.');
 }
+/** Name of the Notion workspace behind the user's connection, shown as the connected account. */
+export async function notionWorkspaceName(userId: string): Promise<string | null> {
+ const me = await notionRequest(userId, '/users/me') as unknown as { bot?: { workspace_name?: unknown } };
+ return typeof me.bot?.workspace_name === 'string' && me.bot.workspace_name ? me.bot.workspace_name : null;
+}

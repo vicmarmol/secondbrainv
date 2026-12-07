@@ -134,6 +134,55 @@
       "when": 1796578750192,
       "tag": "0018_test_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796669199905,
+      "tag": "0019_connections_account_and_reauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796672379704,
+      "tag": "0020_connection_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796673794696,
+      "tag": "0021_drive_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796675540096,
+      "tag": "0022_document_chunks",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796682555784,
+      "tag": "0023_connection_account_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796684040610,
+      "tag": "0024_disconnect_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796684966075,
+      "tag": "0025_drive_transcripts",
+      "breakpoints": true
     }
   ]
 }

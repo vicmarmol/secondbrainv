@@ -1,8 +1,9 @@
 import type { SourceConnector } from './types';
 import { notionConnector } from '../notion-connector.server';
+import { driveConnector } from '../drive-connector.server';
 
 // Add a new source by writing its connector and listing it here. Nothing else changes.
-const connectors: SourceConnector[] = [notionConnector];
+const connectors: SourceConnector[] = [notionConnector, driveConnector];
 
 export const registeredConnectors: readonly SourceConnector[] = connectors;
 export const registeredSources = connectors.map(c => c.source);
