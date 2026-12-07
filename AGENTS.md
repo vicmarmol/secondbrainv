@@ -59,4 +59,3 @@ use the editor.
 - Public landing styles are scoped under .landing-page in the shared stylesheet so app presentation stays unchanged.
 - Consume invitations before access reads; notices stay in the root. Welcome uses owner counts and existing OAuth/sample services, not new auth.
 - /bienvenida/indexando: only for new spaces (src/lib/onboarding.ts); reuses the Notion sync loop.
-- Google Drive uses the google_drive App User Connector like Notion (encrypted per-user key, user-bound nonce, public return relay); every Drive call goes through driveRequest in src/lib/drive.server.ts so a failed renewal flags needs_reauth in one place. Temporary admin-only rollout is one flag (DRIVE_ADMIN_ONLY in src/lib/drive.ts) enforced in server functions and UI.

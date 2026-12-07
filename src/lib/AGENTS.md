@@ -1,0 +1,1 @@
+- Google Drive uses the google_drive App User Connector like Notion (encrypted per-user key, user-bound nonce, public return relay); every Drive call goes through driveRequest in src/lib/drive.server.ts so a failed renewal flags needs_reauth in one place. Temporary admin-only rollout is one flag (DRIVE_ADMIN_ONLY in src/lib/drive.ts) enforced in server functions and UI.
