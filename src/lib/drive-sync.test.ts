@@ -9,7 +9,8 @@ describe('sincronización de Google Drive', () => {
   expect(driveKind('application/vnd.google-apps.spreadsheet')).toBeNull();
   expect(driveKind('image/png')).toBeNull();
   expect(driveKind('application/octet-stream', 'Clase.HTM')).toBe('presentacion_html');
-  expect(tooLarge('presentacion_html', 5 * 1024 * 1024 + 1)).toBe(true);
+  expect(tooLarge('presentacion_html', 25 * 1024 * 1024)).toBe(false);
+  expect(tooLarge('presentacion_html', 25 * 1024 * 1024 + 1)).toBe(true);
   expect(driveSummaryLines(driveSummarySchema.parse({ htmls: 2, review: 1 }))[1]).toContain('2 presentaciones HTML (1 para revisar)');
  });
  it('los PDF tienen un límite de 25 MB', () => {

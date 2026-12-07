@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { htmlPage, readable, scriptStrings } from './html-text';
+import { discardEmbeddedImages, htmlPage, readable, scriptStrings } from './html-text';
 import { genericTitle, htmlDocuments, htmlTitle, isAuxiliary, isHtml, MAX_HTML_BYTES, nameDate, originalName, presentationText, REVIEW_MIN_CHARS } from './html-slides';
 
 const T1 = '2026-12-01T10:00:00.000Z', T2 = '2026-12-05T10:00:00.000Z';
@@ -7,9 +7,9 @@ const file = (id: string, name: string, modifiedTime = T1) => ({ id, name, modif
 const text = (html: string) => presentationText([htmlPage(html)]);
 
 describe('presentaciones HTML: detección', () => {
- it('.html y .htm se detectan por la extensión; límite de 5 MB y aviso por debajo de 300 caracteres', () => {
+ it('.html y .htm se detectan por la extensión; límite de 25 MB y aviso por debajo de 300 caracteres', () => {
   expect(isHtml('Clase 3.HTML')).toBe(true); expect(isHtml('index.htm')).toBe(true); expect(isHtml('notas.html.txt')).toBe(false);
-  expect(MAX_HTML_BYTES).toBe(5 * 1024 * 1024); expect(REVIEW_MIN_CHARS).toBe(300);
+  expect(MAX_HTML_BYTES).toBe(25 * 1024 * 1024); expect(REVIEW_MIN_CHARS).toBe(300);
  });
  it('imágenes, CSS, JS y fuentes son auxiliares; el resto no', () => {
   for (const [name, mime] of [['foto.PNG', 'image/png'], ['estilos.css', 'text/css'], ['reveal.js', 'text/javascript'], ['fuente.woff2', 'application/octet-stream'], ['logo', 'image/svg+xml']] as const) expect(isAuxiliary(name, mime)).toBe(true);
@@ -18,6 +18,14 @@ describe('presentaciones HTML: detección', () => {
 });
 
 describe('presentaciones HTML: texto', () => {
+ it('descarta las imágenes incrustadas en base64 antes de procesar y conserva su texto alternativo', () => {
+  const payload = 'A+/='.repeat(25_000);
+  const raw = `<img src="data:image/png;base64,${payload}" alt="Mapa conceptual"><p>Contenido de la diapositiva.</p>`;
+  const clean = discardEmbeddedImages(raw);
+  expect(clean).toBe('<img src="" alt="Mapa conceptual"><p>Contenido de la diapositiva.</p>');
+  expect(clean).not.toContain(payload);
+  expect(htmlPage(raw).loose).toBe('[Imagen: Mapa conceptual]\nContenido de la diapositiva.');
+ });
  it('separa las diapositivas como «Slide N: título» con texto, listas, tablas, notas y texto alternativo, sin menús, botones, scripts ni estilos', () => {
   const html = `<html><head><title>Fundamentos</title><style>.a{color:red}</style></head><body>
    <nav><a href="#">Inicio</a><a href="#">Temario</a></nav>

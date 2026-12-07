@@ -18,7 +18,7 @@ export function driveKind(mimeType: string, name = ''): DriveKind | null {
  return mimeType === DOC_MIME ? 'documento' : mimeType === SLIDES_MIME ? 'presentacion' : mimeType === PDF_MIME ? 'pdf' : null;
 }
 export const isFolder = (mimeType: string) => mimeType === FOLDER_MIME;
-/** Size limits: PDF 25 MB, transcripts and HTML presentations 5 MB. */
+/** Size limits: PDF and HTML presentations 25 MB, transcripts 5 MB. */
 export const tooLarge = (kind: DriveKind, size: number | null) => size !== null && ((kind === 'pdf' && size > MAX_PDF_BYTES) || (kind === 'transcripcion' && size > MAX_VTT_BYTES) || (kind === 'presentacion_html' && size > MAX_HTML_BYTES));
 
 /** One page of everything directly inside a folder (files and subfolders), never the bin, any owner, any drive. */

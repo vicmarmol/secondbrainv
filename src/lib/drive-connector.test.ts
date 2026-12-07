@@ -3,14 +3,14 @@ import { DOC_MIME, PDF_MIME, SLIDES_MIME, driveSummaryOf } from './drive-sync';
 
 type Row = Record<string, any>;
 interface DriveNode { id: string; name: string; mimeType: string; modifiedTime?: string; size?: string; parent: string; body?: string }
-const drive = { nodes: [] as DriveNode[], calls: [] as string[], refuseListing: false };
+const drive = { nodes: [] as DriveNode[], calls: [] as string[], refuseListing: false, bodyFailures: {} as Record<string, number> };
 
 vi.mock('./drive.server', () => {
  class DriveError extends Error {}
  class DriveReconnectError extends DriveError {}
  return {
   DriveError, DriveReconnectError, REAUTH_MESSAGE: 'Reautoriza', driveConfigured: async () => true, requireDriveAllowed: async () => undefined,
-  driveRequest: async (_db: unknown, _user: string, path: string, options: { allowMissing?: boolean } = {}) => {
+  driveRequest: async (_db: unknown, _user: string, path: string, options: { allowMissing?: boolean; headers?: HeadersInit } = {}) => {
    drive.calls.push(path);
    const url = new URL(path, 'https://drive.test');
    const file = /^\/drive\/v3\/files\/([^/]+)/.exec(url.pathname)?.[1];
@@ -26,7 +26,15 @@ vi.mock('./drive.server', () => {
    }
    const node = drive.nodes.find(n => n.id === file);
    if (!node) throw new DriveError('missing');
-   return new Response(node.body ?? '');
+   if ((drive.bodyFailures[file] ?? 0) > 0) {
+    drive.bodyFailures[file]!--;
+    return new Response(new ReadableStream({ start(controller) { controller.error(new TypeError('error reading a body from connection')); } }));
+   }
+   const body = new TextEncoder().encode(node.body ?? '');
+   const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(options.headers).get('range') ?? '');
+   if (!range) return new Response(body);
+   const start = Number(range[1]), end = Math.min(Number(range[2]), body.length - 1);
+   return new Response(body.slice(start, end + 1), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${body.length}` } });
   },
  };
 });
@@ -92,7 +100,7 @@ async function sync(runId: string) {
 const stored = (externalId: string) => tables['documents']!.find(d => d['external_id'] === externalId);
 
 beforeEach(() => {
- drive.calls = []; drive.refuseListing = false;
+ drive.calls = []; drive.refuseListing = false; drive.bodyFailures = {};
  drive.nodes = [
   { id: 'D1', name: 'Plan', mimeType: DOC_MIME, modifiedTime: T1, parent: 'F', body: 'texto nuevo' },
   { id: 'S1', name: 'Deck', mimeType: SLIDES_MIME, modifiedTime: T1, parent: 'F', body: 'a\fb' },
@@ -177,12 +185,14 @@ describe('conector de Google Drive', () => {
    { id: 'K', name: 'Redes', mimeType: 'application/vnd.google-apps.folder', parent: 'F' },
    html('K2', 'slide2.html', 'K', `<title>Slide 2</title><h1>Perceptrón</h1><p>${long}</p>`), html('K1', 'slide1.html', 'K', '<title>Slide 1</title><h1>Portada</h1><p>Redes neuronales</p>'), html('K3', 'slide3.htm', 'K', '<h2>Cierre</h2><ul><li>Dudas</li></ul>', { modifiedTime: T2 }),
    html('R1', 'Tema corto.html', 'F', '<title>Tema corto</title><p>Solo una frase.</p>'),
-   html('BIG', 'Gigante.html', 'F', '', { size: String(6 * 1024 * 1024) }),
+   html('BIG', 'Gigante.html', 'F', '', { size: String(26 * 1024 * 1024) }),
   );
+  drive.bodyFailures['H1'] = 1;
   const { run } = await sync('run-1');
   expect(driveSummaryOf(run['progress'])).toMatchObject({ found: 14, htmls: 3, review: 1, unsupported: 1, tooLarge: 2 });
-  expect(stored('H1')).toMatchObject({ type: 'presentacion_html', status: 'indexado', status_reason: null, title: 'Agentes', original_name: 'index.html', source_modified_at: '2026-10-16T12:00:00.000Z', source_version: `${T1}|html2`, folder_path: 'Mi unidad / F / Clase 2026-10-16' });
+  expect(stored('H1')).toMatchObject({ type: 'presentacion_html', status: 'indexado', status_reason: null, title: 'Agentes', original_name: 'index.html', source_modified_at: '2026-10-16T12:00:00.000Z', source_version: `${T1}|html3`, folder_path: 'Mi unidad / F / Clase 2026-10-16' });
   expect(stored('H1')?.['content']).toBe(`Slide 1: Agentes\n${long.trim()}\n\nSlide 2: Evals\nCómo medir.\nNotas: Preguntar.`);
+  expect(drive.calls.filter(path => path.includes('/files/H1?'))).toHaveLength(2);
   const deck = stored('html-group:K:slide');
   expect(deck).toMatchObject({ type: 'presentacion_html', status: 'indexado', title: 'Portada', original_name: 'slide1.html … slide3.htm (3 archivos)', source_modified_at: T2, external_url: 'https://drive.google.com/drive/folders/K' });
   expect(deck?.['content']).toBe(`Slide 1: Portada\nRedes neuronales\n\nSlide 2: Perceptrón\n${long.trim()}\n\nSlide 3: Cierre\n- Dudas`);
@@ -199,6 +209,14 @@ describe('conector de Google Drive', () => {
   const third = await sync('run-3');
   expect(third.outcome.updatedDocuments).toBe(1);
   expect(stored('html-group:K:slide')?.['title']).toBe('Portada nueva');
+ });
+ it('descarga una presentación de más de 4 MB por bloques y la guarda completa', async () => {
+  const body = 'a'.repeat(4 * 1024 * 1024 + 100);
+  drive.nodes = [{ id: 'H', name: 'Clase grande.html', mimeType: 'text/html', modifiedTime: T1, size: String(body.length + 7), parent: 'F', body: `<p>${body}</p>` }];
+  const { run } = await sync('run-1');
+  expect(driveSummaryOf(run['progress'])).toMatchObject({ htmls: 1, failed: 0 });
+  expect(stored('H')?.['content']).toBe(body);
+  expect(drive.calls.filter(path => path.includes('/files/H?'))).toHaveLength(2);
  });
  it('si Drive rechaza el recorrido, no se borra nada', async () => {
   drive.refuseListing = true;

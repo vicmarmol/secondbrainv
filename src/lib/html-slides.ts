@@ -1,7 +1,7 @@
 /** HTML class slides (unzipped decks) in Drive: pure rules for detection, grouping, title, date and the stored text. No parser here, so the client can import it. */
-export const MAX_HTML_BYTES = 5 * 1024 * 1024;
+export const MAX_HTML_BYTES = 25 * 1024 * 1024;
 /** Bump when the extraction rules change, so stored HTML presentations are read again on the next sync. */
-export const HTML_RULES_VERSION = 2;
+export const HTML_RULES_VERSION = 3;
 /** Below this much extracted text the document is flagged "Revisar" instead of "Indexado". */
 export const REVIEW_MIN_CHARS = 300;
 /** The extension decides: Drive labels unzipped .html files with assorted MIME types. */

@@ -9,7 +9,9 @@ import type { Db, SourceConnector } from './sync/types';
 
 /** Work time per step; the run is saved and continues in the next step or the next scheduled slice. */
 const STEP_MS = 8000;
-const DOWNLOAD_TIMEOUT_MS = 45000;
+const DOWNLOAD_TIMEOUT_MS = 120000;
+const DOWNLOAD_ATTEMPTS = 3;
+const HTML_DOWNLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
 function checked<T>(result: { data: T; error: unknown }): T {
  if (result.error) throw new Error('No se ha podido guardar la sincronización.');
  return result.data;
@@ -53,8 +55,46 @@ async function readFile(db: Db, userId: string, file: PendingFile): Promise<Read
    catch (e) { if (e instanceof DriveReconnectError) throw e; }
    return { content: cleanText(await (await exported('text/plain')).text()), status: 'indexado' };
   }
-  const download = async (fileId: string) => (await driveRequest(db, userId, `/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { timeoutMs: DOWNLOAD_TIMEOUT_MS })).arrayBuffer();
-  if (file.kind === 'presentacion_html') return await readHtml(download, file);
+  const downloadResponse = async (fileId: string, range?: string) => {
+   let lastError: unknown;
+   for (let attempt = 0; attempt < DOWNLOAD_ATTEMPTS; attempt++) {
+    try {
+    const response = await driveRequest(db, userId, `/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { timeoutMs: DOWNLOAD_TIMEOUT_MS, ...(range ? { headers: { Range: range } } : {}) });
+    return { response, bytes: new Uint8Array(await response.arrayBuffer()) };
+    } catch (e) {
+    if (e instanceof DriveReconnectError) throw e;
+    lastError = e;
+    // A large response can be interrupted while its body is being read; a fresh request is safe because downloads are read-only.
+    if (!(e instanceof TypeError)) throw e;
+    }
+   }
+   throw lastError;
+  };
+  const download = async (fileId: string) => (await downloadResponse(fileId)).bytes.buffer as ArrayBuffer;
+  /** Drive accepts byte ranges: smaller responses avoid the connection drops seen with multi-megabyte HTML decks. */
+  const downloadHtml = async (fileId: string) => {
+   const chunks: Uint8Array[] = [];
+   let start = 0, total = Number.POSITIVE_INFINITY;
+   while (start < total) {
+    const end = start + HTML_DOWNLOAD_CHUNK_BYTES - 1;
+    const { response, bytes } = await downloadResponse(fileId, `bytes=${start}-${end}`);
+    // If a proxy does not pass the range through, this is already the complete file.
+    if (response.status === 200) return bytes.buffer as ArrayBuffer;
+    const contentRange = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') ?? '');
+    if (response.status !== 206 || !contentRange || Number(contentRange[1]) !== start) throw new DriveError('Google Drive no ha podido descargar la presentación por partes.');
+    const actualEnd = Number(contentRange[2]);
+    if (actualEnd < start || bytes.byteLength !== actualEnd - start + 1) throw new DriveError('Google Drive no ha podido descargar la presentación por partes.');
+    total = Number(contentRange[3]);
+    if (total > MAX_HTML_BYTES) return new Uint8Array(MAX_HTML_BYTES + 1).buffer;
+    chunks.push(bytes);
+    start = actualEnd + 1;
+   }
+   const joined = new Uint8Array(total);
+   let offset = 0;
+   for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
+   return joined.buffer as ArrayBuffer;
+  };
+  if (file.kind === 'presentacion_html') return await readHtml(downloadHtml, file);
   const bytes = await download(file.id);
   if (file.kind === 'transcripcion') {
    if (bytes.byteLength > MAX_VTT_BYTES) return 'tooLarge';
@@ -66,7 +106,7 @@ async function readFile(db: Db, userId: string, file: PendingFile): Promise<Read
   return { content, status: content ? 'indexado' : 'sin_texto' };
  } catch (e) {
   if (e instanceof DriveReconnectError) throw e;
-  console.error('Drive file could not be read', e instanceof Error ? e.name : '');
+  console.error('Drive file could not be read', e instanceof Error ? `${e.name}: ${e.message}` : '');
   return 'failed';
  }
 }

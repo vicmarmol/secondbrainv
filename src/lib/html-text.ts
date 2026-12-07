@@ -165,9 +165,13 @@ function scriptTexts(code: string): Found[] {
  return share >= MIN_TEXT_SHARE ? found : [];
 }
 
+/** Embedded base64 images are binary weight, not slide content; discard their payloads before parsing while preserving tags and alt text. */
+const EMBEDDED_IMAGE = /data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=\t\r\n ]*/gi;
+export const discardEmbeddedImages = (raw: string) => raw.replace(EMBEDDED_IMAGE, '');
+
 /** Parses one HTML file. Never throws on broken markup: the parser is forgiving and whatever text exists is returned. */
 export function htmlPage(raw: string): HtmlPage {
- const document = parseDocument(raw.replace(/\u0000/g, '').replace(/^\uFEFF/, ''));
+ const document = parseDocument(discardEmbeddedImages(raw.replace(/\u0000/g, '').replace(/^\uFEFF/, '')));
  const roots = document.children as Node[];
  const titleElement = find(roots, el => el.name === 'title')[0];
  const title = titleElement && !find(roots, el => el.name === 'svg' && find(kids(el), inner => inner === titleElement).length > 0).length ? collapse(rawText(titleElement)) || null : null;
