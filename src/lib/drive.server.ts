@@ -20,7 +20,7 @@ export async function driveConfigured(userId: string) { return !!await getConnec
  * Every Drive call goes through here. Access tokens are renewed server-side behind the stored,
  * encrypted connection key; when renewal is no longer possible the connection is flagged for re-authorisation.
  */
-export async function driveRequest(db: Db, userId: string, path: string): Promise<Response> {
+export async function driveRequest(db: Db, userId: string, path: string, options: { allowMissing?: boolean } = {}): Promise<Response> {
  const key = await getConnectionKeyForUser(userId, DRIVE_CONNECTOR_ID);
  if (!key) throw new DriveError('Conecta tu cuenta de Google Drive.');
  const response = await callAsAppUser({ gatewayBaseUrl, connectorId: DRIVE_CONNECTOR_ID, connectionAPIKey: key, path, requiredScopes: DRIVE_SCOPES, init: { signal: AbortSignal.timeout(20000) } });
@@ -28,6 +28,8 @@ export async function driveRequest(db: Db, userId: string, path: string): Promis
   await db.from('connections').update({ needs_reauth: true, attention_message: REAUTH_MESSAGE }).eq('user_id', userId).eq('source', 'drive');
   throw new DriveReconnectError(REAUTH_MESSAGE);
  }
+ // A folder the user cannot see (or that no longer exists) is an answer, not a failure, when the caller asks for it.
+ if (options.allowMissing && (response.status === 404 || response.status === 403)) return response;
  if (!response.ok) {
   // Never log provider bodies: they may contain private content.
   console.error(`Drive request failed [${response.status}]`);

@@ -80,6 +80,45 @@ export type Database = {
         }
         Relationships: []
       }
+      connection_folders: {
+        Row: {
+          connection_id: string
+          created_at: string
+          folder_id: string
+          id: string
+          name: string
+          path: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          created_at?: string
+          folder_id: string
+          id?: string
+          name: string
+          path: string
+          user_id?: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          folder_id?: string
+          id?: string
+          name?: string
+          path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "connection_folders_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       connections: {
         Row: {
           account_email: string | null
@@ -618,6 +657,10 @@ export type Database = {
         Returns: undefined
       }
       redeem_invite_code: { Args: { code: string }; Returns: Json }
+      replace_connection_folders: {
+        Args: { _connection_id: string; _folders: Json }
+        Returns: number
+      }
       reset_test_account: {
         Args: { final_state: string; target_user: string }
         Returns: undefined

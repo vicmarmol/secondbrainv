@@ -6,7 +6,7 @@ import { DRIVE_CONNECTOR_ID, DRIVE_SCOPES } from './drive';
 
 export const getDriveState = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
  const { driveConfigured, driveAccountEmail, DriveReconnectError } = await import('./drive.server');
- const { data: row, error } = await context.supabase.from('connections').select('status,account_email,connected_at,needs_reauth').eq('user_id', context.userId).eq('source', 'drive').single();
+ const { data: row, error } = await context.supabase.from('connections').select('id,status,account_email,connected_at,needs_reauth').eq('user_id', context.userId).eq('source', 'drive').single();
  if (error || !row) throw new Error('No se ha encontrado tu conexión de Google Drive.');
  const connected = row.status === 'conectado' && await driveConfigured(context.userId);
  let needsReauth = row.needs_reauth;
@@ -15,7 +15,8 @@ export const getDriveState = createServerFn({ method: 'POST' }).middleware([requ
   try { await driveAccountEmail(context.supabase, context.userId); }
   catch (e) { if (e instanceof DriveReconnectError) needsReauth = true; }
  }
- return { connected, email: row.account_email, connectedAt: row.connected_at, needsReauth: connected && needsReauth };
+ const chosen = connected ? await context.supabase.from('connection_folders').select('folder_id,name,path').eq('connection_id', row.id).order('path') : null;
+ return { connected, email: row.account_email, connectedAt: row.connected_at, needsReauth: connected && needsReauth, folders: (chosen?.data ?? []).map(f => ({ id: f.folder_id, name: f.name, path: f.path })) };
 });
 
 export const startDriveConnect = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
@@ -71,6 +72,8 @@ export const disconnectDrive = createServerFn({ method: 'POST' }).middleware([re
   }
  }
  await deleteConnectionKeyForUser(context.userId, DRIVE_CONNECTOR_ID);
+ // The chosen folders belong to the account being disconnected.
+ await context.supabase.from('connection_folders').delete().eq('connection_id', row.id).eq('user_id', context.userId);
  const { error } = await context.supabase.from('connections').update({ status: 'desconectado', needs_reauth: false, attention_message: null, account_email: null, connected_at: null, oauth_nonce: null }).eq('id', row.id).eq('user_id', context.userId);
  if (error) throw new Error('No se ha podido desconectar Google Drive.');
  return { ok: true };
