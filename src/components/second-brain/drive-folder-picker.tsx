@@ -28,9 +28,11 @@ export function DriveFolderPicker({ open, onOpenChange, initial, onSaved }: { op
  const [resolving, setResolving] = useState<string | null>(null);
  const [saving, setSaving] = useState(false);
  const request = useRef(0);
+ // A folder opened from a search result has no known route here, so choosing it asks the server.
+ const [viaSearch, setViaSearch] = useState(false);
 
  // Each opening starts from the saved selection at the top of "Mi unidad".
- useEffect(() => { if (open) { setSelection(initial); setSection('mine'); setStack([]); setSearch(''); setTerm(''); setError(null); } }, [open, initial]);
+ useEffect(() => { if (open) { setSelection(initial); setSection('mine'); setStack([]); setViaSearch(false); setSearch(''); setTerm(''); setError(null); } }, [open, initial]);
  useEffect(() => { const timer = window.setTimeout(() => setTerm(search.trim().length >= 2 ? search.trim() : ''), 350); return () => window.clearTimeout(timer); }, [search]);
 
  const current = stack[stack.length - 1];
@@ -64,18 +66,32 @@ export function DriveFolderPicker({ open, onOpenChange, initial, onSaved }: { op
   setError(null);
   if (chosen(item.id)) { setSelection(s => removeChoice(s, item.id)); return; }
   if (selection.length >= MAX_DRIVE_FOLDERS) { setError(`Puedes elegir hasta ${MAX_DRIVE_FOLDERS} carpetas.`); return; }
-  if (!searching) { setSelection(s => addChoice(s, { id: item.id, name: item.name, path: joinPath([DRIVE_SECTIONS[section], ...stack.map(f => f.name), item.name]), ancestors })); return; }
+  if (!searching && !viaSearch) { setSelection(s => addChoice(s, { id: item.id, name: item.name, path: joinPath([DRIVE_SECTIONS[section], ...stack.map(f => f.name), item.name]), ancestors })); return; }
   // A search result does not say where the folder lives; ask before adding it.
   setResolving(item.id);
   try { const found = await resolve({ data: { id: item.id } }); setSelection(s => addChoice(s, found)); }
   catch (e) { setError(message(e, 'No se ha podido añadir la carpeta.')); }
   finally { setResolving(null); }
  }
+ // The folder being browsed can be chosen too, not only the ones listed inside it.
+ const parents = ancestors.slice(0, -1);
+ const currentCovering = current && !searching ? coveringChoice(selection, current.id, parents) : null;
+ async function toggleCurrent() {
+  if (!current) return;
+  setError(null);
+  if (chosen(current.id)) { setSelection(s => removeChoice(s, current.id)); return; }
+  if (selection.length >= MAX_DRIVE_FOLDERS) { setError(`Puedes elegir hasta ${MAX_DRIVE_FOLDERS} carpetas.`); return; }
+  if (!viaSearch) { setSelection(s => addChoice(s, { id: current.id, name: current.name, path: joinPath([DRIVE_SECTIONS[section], ...stack.map(f => f.name)]), ancestors: parents })); return; }
+  setResolving(current.id);
+  try { const found = await resolve({ data: { id: current.id } }); setSelection(s => addChoice(s, found)); }
+  catch (e) { setError(message(e, 'No se ha podido añadir la carpeta.')); }
+  finally { setResolving(null); }
+ }
  function openFolder(item: DriveFolderItem) {
-  if (searching) { setSearch(''); setTerm(''); setSection(item.driveId ? 'drives' : 'mine'); setStack([item]); }
+  if (searching) { setSearch(''); setTerm(''); setSection(item.driveId ? 'drives' : 'mine'); setStack([item]); setViaSearch(true); }
   else setStack(s => [...s, item]);
  }
- function changeSection(next: DriveSection) { setSearch(''); setTerm(''); setSection(next); setStack([]); }
+ function changeSection(next: DriveSection) { setSearch(''); setTerm(''); setSection(next); setStack([]); setViaSearch(false); }
  async function confirm() {
   setSaving(true); setError(null);
   try { const result = await save({ data: { folders: selection.map(({ id, name, path }) => ({ id, name, path })) } }); onSaved(result.folders); onOpenChange(false); }
@@ -87,7 +103,7 @@ export function DriveFolderPicker({ open, onOpenChange, initial, onSaved }: { op
   <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
    <SheetHeader className="border-b border-border p-4 text-left">
     <SheetTitle>Elegir carpetas</SheetTitle>
-    <SheetDescription>Al elegir una carpeta se incluyen todas sus subcarpetas.</SheetDescription>
+    <SheetDescription>Marca la casilla para elegir una carpeta con todo su contenido. Pulsa el nombre para abrirla.</SheetDescription>
    </SheetHeader>
    <div className="space-y-3 border-b border-border p-4">
     <div className="relative">
@@ -99,11 +115,17 @@ export function DriveFolderPicker({ open, onOpenChange, initial, onSaved }: { op
     </div>}
     <nav aria-label="Ruta" className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
      {searching ? <span>Resultados de «{term}» en todo tu Drive</span> : <>
-      <button type="button" className="hover:text-foreground hover:underline" onClick={() => setStack([])}>{DRIVE_SECTIONS[section]}</button>
+      <button type="button" className="hover:text-foreground hover:underline" onClick={() => { setStack([]); setViaSearch(false); }}>{DRIVE_SECTIONS[section]}</button>
       {stack.map((folder, index) => <span key={folder.id} className="flex min-w-0 items-center gap-1"><ChevronRight className="size-3 shrink-0"/>
        <button type="button" className="max-w-40 truncate hover:text-foreground hover:underline" onClick={() => setStack(s => s.slice(0, index + 1))}>{folder.name}</button></span>)}
      </>}
     </nav>
+    {current && !searching && <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-2 text-sm">
+     {resolving === current.id ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground"/>
+      : <Checkbox checked={!!currentCovering || chosen(current.id)} disabled={!!currentCovering || resolving !== null} onCheckedChange={() => { void toggleCurrent(); }}/>}
+     <span className="min-w-0 flex-1">Elegir esta carpeta (incluye todo su contenido)</span>
+     {currentCovering && <span className="shrink-0 text-[11px] text-muted-foreground">Incluida en «{currentCovering.name}»</span>}
+    </label>}
    </div>
    <div className="min-h-0 flex-1 overflow-y-auto p-2">
     <ul>
@@ -112,17 +134,17 @@ export function DriveFolderPicker({ open, onOpenChange, initial, onSaved }: { op
       return <li key={item.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60">
        {resolving === item.id ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground"/>
         : <Checkbox checked={!!covering || chosen(item.id)} disabled={!!covering || resolving !== null} onCheckedChange={() => { void toggle(item); }} aria-label={`Elegir ${item.name}`}/>}
-       <button type="button" onClick={() => openFolder(item)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm" title={`Abrir ${item.name}`}>
+       <button type="button" onClick={() => openFolder(item)} className="group flex min-w-0 flex-1 items-center gap-2 text-left text-sm" title={`Abrir ${item.name}`} aria-label={`Abrir ${item.name}`}>
         <Folder className="size-4 shrink-0 text-muted-foreground"/>
-        <span className="min-w-0 flex-1 truncate">{item.name}</span>
+        <span className="min-w-0 flex-1 truncate group-hover:underline">{item.name}</span>
         {covering && <span className="shrink-0 text-[11px] text-muted-foreground">Incluida en «{covering.name}»</span>}
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground"/>
+        <span className="flex shrink-0 items-center gap-0.5 rounded-md border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground group-hover:border-primary/40 group-hover:text-primary">Abrir<ChevronRight className="size-3.5"/></span>
        </button>
       </li>;
      })}
     </ul>
     {loading && <p className="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin"/>Cargando carpetas…</p>}
-    {!loading && !error && items.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{searching ? 'No hay carpetas con ese nombre.' : 'Aquí no hay carpetas.'}</p>}
+    {!loading && !error && items.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{searching ? 'No hay carpetas con ese nombre.' : current ? 'Esta carpeta no tiene subcarpetas.' : 'Aquí no hay carpetas.'}</p>}
     {!loading && nextPage && <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => { void load(nextPage); }}>Cargar más</Button>}
    </div>
    <div className="space-y-3 border-t border-border p-4">
