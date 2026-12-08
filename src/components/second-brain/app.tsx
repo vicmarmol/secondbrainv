@@ -52,6 +52,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  const [conversations, setConversations] = useState<Conversation[]>([]);
  const [loading, setLoading] = useState(true);
  const [active, setActive] = useState<string | null>(null);
+ const sentTurnVersion = useRef(0);
  const [input, setInput] = useState('');
  const [pending, setPending] = useState<string | null>(null);
  const [animatedIds] = useState<string[]>([]);
@@ -85,8 +86,14 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  useEffect(() => {
   let alive = true;
   if (view === 'billing') { setLoading(false); return; }
+  const versionAtLoad = sentTurnVersion.current;
   getConversations().then(data => {
    if (!alive) return;
+   // A snapshot requested before a send must not replace that turn or its selection.
+   if (sentTurnVersion.current !== versionAtLoad) {
+    setConversations(current => [...current, ...data.filter(c => !current.some(existing => existing.id === c.id))]);
+    return;
+   }
    setConversations(data);
    if (view === 'chat') {
     const destination: ChatDestination = pendingChatDestination ?? { kind: 'last' };
@@ -136,6 +143,8 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
   }
   const isNew = !active;
   const id = active ?? crypto.randomUUID();
+  sentTurnVersion.current += 1;
+  pendingChatDestination = null;
   const user: Message = { id: crypto.randomUUID(), role: 'user', content: text.trim(), citations: [] };
   if (isNew) setConversations(prev => [{ id, title: conversationTitle(text), group: 'Hoy', updatedAt: new Date().toISOString(), messages: [user] }, ...prev]); else touch(id, user);
   setActive(id); rememberLastConversation(id); setInput(''); setPending(id); setCitation(null);
