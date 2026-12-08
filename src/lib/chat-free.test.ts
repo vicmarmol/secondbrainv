@@ -127,7 +127,8 @@ describe('free-time answer', () => {
   const meeting = event('Taller', at('2026-12-09', '15:00'), at('2026-12-09', '19:30'));
   const answer = freeAnswer({ ...base, label: 'el miércoles, 9 de diciembre de 2026', request, days: freeDays(day, request, [meeting], null) });
   expect(answer.text).toContain('No tienes ningún hueco libre de al menos 1 h el miércoles, 9 de diciembre de 2026, por la tarde (16:00–20:00).');
-  expect(answer.text).toContain('Ocupado por «Taller» (15:00–19:30).');
+  expect(answer.text).toContain('Sin huecos de al menos 1 h. Ocupado por «Taller» (15:00–19:30). Solo queda 19:30–20:00 (30 min), menos de lo que pides (1 h).');
+  expect(answer.text).toContain('Solo tengo en cuenta los calendarios conectados (Personal). Si tienes eventos en otros calendarios, no los veo.');
   expect(answer.cited.map(e => e.title)).toEqual(['Taller']);
   expect(answer.slots).toBe(0);
  });
@@ -138,6 +139,16 @@ describe('free-time answer', () => {
   expect(answer.text.indexOf('miércoles, 9 de diciembre')).toBeLessThan(answer.text.indexOf('jueves, 10 de diciembre'));
   expect(answer.text).toContain('- **08:00–22:00** (14 h) · sin eventos en esa franja');
   expect(answer.text).toContain('- **16:00–22:00** (6 h) · después de «Comida» (termina a las 16:00)');
+ });
+ it('explains what takes the rest of the day and cites every event that bounds or rules out a gap', () => {
+  const friday = { from: '2026-12-11', to: '2026-12-11' };
+  const request = freeRequest('¿Tengo dos horas libres el viernes?');
+  const events = [event('Sesión 6', at('2026-12-11', '15:45'), at('2026-12-11', '16:45')), event('Módulo 4', at('2026-12-11', '17:00'), at('2026-12-11', '21:00'))];
+  const answer = freeAnswer({ ...base, label: 'el viernes', request, days: freeDays(friday, request, events, null) });
+  expect(answer.text).toContain('- **08:00–15:45** (7 h 45 min) · hasta «Sesión 6» (empieza a las 15:45)');
+  expect(answer.text).toContain('El resto del día está ocupado: «Sesión 6» (15:45–16:45) y «Módulo 4» (17:00–21:00). Entre ellos solo quedan 16:45–17:00 (15 min) y 21:00–22:00 (1 h), menos de lo que pides (2 h).');
+  expect(answer.cited.map(e => e.title)).toEqual(['Sesión 6', 'Módulo 4']);
+  expect(answer.slots).toBe(1);
  });
  it('formats durations', () => {
   expect([45, 60, 90].map(durationLabel)).toEqual(['45 min', '1 h', '1 h 30 min']);

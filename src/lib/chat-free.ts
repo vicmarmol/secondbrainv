@@ -1,5 +1,5 @@
 import { TIME_ZONE, madridDate, type EventDetails } from './calendar-events';
-import { DEFAULT_DAYS_AHEAD, LIVE_NOTE, addDays, calendarsNote, dayLabel, eventTime, staleNote, type AgendaEvent, type AgendaPlan, type AgendaRange } from './chat-agenda';
+import { DEFAULT_DAYS_AHEAD, LIVE_NOTE, addDays, dayLabel, eventTime, staleNote, type AgendaEvent, type AgendaPlan, type AgendaRange } from './chat-agenda';
 
 /** Free time in the agenda ("¿tengo hueco mañana por la tarde?"): pure rules. The app works the gaps out; the model never does. */
 
@@ -19,12 +19,16 @@ export const MAX_FREE_DAYS = 14;
 /** Gaps listed in one answer. */
 export const MAX_FREE_SLOTS = 40;
 const MAX_NAMED_PER_DAY = 6;
+/** Events named per day to explain what takes the rest of the hours. */
+const MAX_BUSY_PER_DAY = 12;
 
 export interface DayWindow { from: number; to: number }
 export interface FreeRequest { windows: DayWindow[]; label: string; /** Shortest gap asked for ("una hora libre"), or null. */ minutes: number | null }
 export interface FreeSlot { start: number; end: number; minutes: number; /** Event that ends where the gap starts. */ after: AgendaEvent | null; /** Event that starts where the gap ends. */ before: AgendaEvent | null }
 export interface FreeDay {
  day: string; slots: FreeSlot[];
+ /** Gaps left between events that are too short to offer: they explain why there are no more. */
+ discarded: FreeSlot[];
  /** Events that take time inside the hours looked at. */
  busy: AgendaEvent[];
  /** All-day events of that day (also those spanning several days): they never block and are always named. */
@@ -145,13 +149,13 @@ export function freeDays(range: Pick<AgendaRange, 'from' | 'to'>, request: FreeR
  const blocking = events.filter(event => blocksTime(event.details)).map(event => ({ event, ...interval(event.details) })).filter(item => item.end > item.start).sort((a, b) => a.start - b.start || a.end - b.end);
  const days: FreeDay[] = [];
  for (let day = range.from; day <= range.to; day = addDays(day, 1)) {
-  const slots: FreeSlot[] = []; const busy = new Map<AgendaEvent, true>(); let open = false;
+  const slots: FreeSlot[] = []; const discarded: FreeSlot[] = []; const busy = new Map<AgendaEvent, true>(); let open = false;
   for (const window of request.windows) {
    const from = Math.max(madridInstant(day, window.from), earliest), to = madridInstant(day, window.to);
    if (from >= to) continue;
    open = true;
    let cursor = from; let after: AgendaEvent | null = null;
-   const add = (end: number, before: AgendaEvent | null) => { const minutes = Math.round((end - cursor) / 60_000); if (minutes >= shortest) slots.push({ start: cursor, end, minutes, after, before }); };
+   const add = (end: number, before: AgendaEvent | null) => { const minutes = Math.round((end - cursor) / 60_000); if (minutes >= shortest) slots.push({ start: cursor, end, minutes, after, before }); else if (minutes >= 1) discarded.push({ start: cursor, end, minutes, after, before }); };
    for (const item of blocking) {
     if (item.start >= to || item.end <= from) continue;
     busy.set(item.event, true);
@@ -161,7 +165,7 @@ export function freeDays(range: Pick<AgendaRange, 'from' | 'to'>, request: FreeR
    if (cursor < to) add(to, null);
   }
   const passive = events.filter(event => event.details.allDay && !blocksTime(event.details) && event.details.start <= day && event.details.end >= day);
-  days.push({ day, slots, busy: [...busy.keys()], passive, elapsed: !open });
+  days.push({ day, slots, discarded, busy: [...busy.keys()], passive, elapsed: !open });
  }
  return days;
 }
@@ -179,11 +183,18 @@ function slotLine(slot: FreeSlot): string {
  const edges = slot.after && slot.before ? `entre ${ends(slot.after)} y ${starts(slot.before)}` : slot.after ? `después de ${ends(slot.after)}` : slot.before ? `hasta ${starts(slot.before)}` : 'sin eventos en esa franja';
  return `- **${time(slot.start)}–${time(slot.end)}** (${durationLabel(slot.minutes)}) · ${edges}`;
 }
-function listed(events: AgendaEvent[], withTime: boolean): { text: string; events: AgendaEvent[] } {
- const shown = events.slice(0, MAX_NAMED_PER_DAY);
- return { text: shown.map(event => withTime ? `${name(event)} (${eventTime(event.details)})` : name(event)).join(', ') + (events.length > shown.length ? ` y ${events.length - shown.length} más` : ''), events: shown };
+const joined = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}` : items.join('');
+/** Why the day has no more gaps: every event that takes time in the hours asked about, and the short gaps left between them. */
+function restOfDay(day: FreeDay, request: FreeRequest, whole: boolean): { text: string; events: AgendaEvent[] } {
+ const events = day.busy.slice(0, MAX_BUSY_PER_DAY);
+ const names = joined([...events.map(event => `${name(event)} (${eventTime(event.details)})`), ...(day.busy.length > events.length ? [`${day.busy.length - events.length} más`] : [])]);
+ const where = whole ? 'del día' : 'de esa franja';
+ const occupied = !events.length ? '' : day.slots.length ? `El resto ${where} está ocupado: ${names}.` : `Ocupado por ${names}.`;
+ const short = day.discarded.map(slot => `${time(slot.start)}–${time(slot.end)} (${durationLabel(slot.minutes)})`);
+ const limit = request.minutes ? `menos de lo que pides (${durationLabel(request.minutes)})` : `menos del mínimo de ${MIN_FREE_MINUTES} min`;
+ const left = short.length ? `${events.length > 1 ? 'Entre ellos solo' : 'Solo'} ${short.length === 1 ? 'queda' : 'quedan'} ${joined(short)}, ${limit}.` : '';
+ return { text: [occupied, left].filter(Boolean).join(' '), events };
 }
-
 const allDayLabel = (event: AgendaEvent) => event.details.start === event.details.end ? `${name(event)} (todo el día)` : `${name(event)} (todo el día, del ${dayLabel(event.details.start)} al ${dayLabel(event.details.end)})`;
 /** The whole answer, written by the app: gaps in order, each with the events that bound it. `cited` are the events it names. */
 export function freeAnswer(options: { label: string; request: FreeRequest; days: FreeDay[]; calendars: string[]; live: boolean; stale: boolean; syncedAt: string | null; shortened: boolean }): { text: string; cited: AgendaEvent[]; slots: number } {
@@ -192,6 +203,7 @@ export function freeAnswer(options: { label: string; request: FreeRequest; days:
  const total = days.reduce((sum, day) => sum + day.slots.length, 0);
  const atLeast = request.minutes ? ` de al menos ${durationLabel(request.minutes)}` : '';
  const several = days.length > 1;
+ const whole = request.windows.length === 1 && request.windows[0]?.from === DEFAULT_WINDOW.from && request.windows[0]?.to === DEFAULT_WINDOW.to;
  const lines: string[] = []; let shown = 0;
  for (const day of days) {
   if (shown >= MAX_FREE_SLOTS) break;
@@ -199,14 +211,10 @@ export function freeAnswer(options: { label: string; request: FreeRequest; days:
   const slots = day.slots.slice(0, MAX_FREE_SLOTS - shown);
   shown += slots.length;
   for (const slot of slots) { lines.push(slotLine(slot)); if (slot.after) cited.add(slot.after); if (slot.before) cited.add(slot.before); }
-  if (!day.slots.length) {
-   if (day.elapsed) lines.push(several ? '- Sin huecos: esa franja ya ha pasado.' : 'Esa franja ya ha pasado.');
-   else if (!day.busy.length) lines.push(`${several ? '- ' : ''}Sin huecos${atLeast} en esa franja.`);
-   else {
-    const busy = listed(day.busy, true); busy.events.forEach(event => cited.add(event));
-    lines.push(`${several ? `- Sin huecos${atLeast}: ocupado` : 'Ocupado'} por ${busy.text}.`);
-   }
-  }
+  const rest = restOfDay(day, request, whole); rest.events.forEach(event => cited.add(event));
+  if (!day.slots.length && day.elapsed) lines.push(several ? '- Sin huecos: esa franja ya ha pasado.' : 'Esa franja ya ha pasado.');
+  else if (!day.slots.length) lines.push(`${several ? '- ' : ''}Sin huecos${atLeast}${rest.text ? `. ${rest.text}` : ' en esa franja.'}`);
+  else if (rest.text) lines.push(`${several ? '- ' : '\n'}${rest.text}`);
   if (day.passive.length) {
    const shown = day.passive.slice(0, MAX_NAMED_PER_DAY); shown.forEach(event => cited.add(event));
    lines.push(`${several ? '- ' : '\n'}Ese día también tienes: ${shown.map(allDayLabel).join(', ')}${day.passive.length > shown.length ? ` y ${day.passive.length - shown.length} más` : ''}.`);
@@ -219,7 +227,7 @@ export function freeAnswer(options: { label: string; request: FreeRequest; days:
   [head, ...(several ? lines : ['', ...lines])].join('\n').trim(),
   total > shown ? `Hay más huecos: te muestro los primeros ${MAX_FREE_SLOTS}.` : '',
   options.shortened ? `Solo he mirado ${MAX_FREE_DAYS} días. Pregúntame por un periodo más corto para ver el resto.` : '',
-  `Cuento como ocupado solo los eventos con hora; los de todo el día no bloquean y los menciono aparte.${calendarsNote(options.calendars)}`,
+  `Cuento como ocupado solo los eventos con hora; los de todo el día no bloquean y los menciono aparte.${options.calendars.length ? ` Solo tengo en cuenta los calendarios conectados (${options.calendars.join(', ')}). Si tienes eventos en otros calendarios, no los veo.` : ''}`,
   options.stale ? staleNote(options.syncedAt) : '',
  ].filter(Boolean).join('\n\n');
  return { text, cited: [...cited], slots: total };
