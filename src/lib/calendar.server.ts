@@ -1,6 +1,7 @@
 import { appUserReconnectRequired, callAsAppUser } from '@/integrations/lovable/appUserConnector';
 import { getConnectionKeyForUser } from './appUserConnections.server';
 import { CALENDAR_CONNECTOR_ID, CALENDAR_SCOPES, calendarCallAllowed } from './calendar';
+import { toCalendarItems, type CalendarItem, type RawCalendar } from './calendar-calendars';
 import type { Db } from './sync/types';
 
 export const gatewayBaseUrl = 'https://connector-gateway.lovable.dev';
@@ -38,4 +39,19 @@ export async function calendarAccountEmail(db: Db, userId: string): Promise<stri
  const body = await response.json() as { items?: { id?: unknown; primary?: unknown }[] };
  const primary = body.items?.find(item => item.primary === true);
  return typeof primary?.id === 'string' ? primary.id : null;
+}
+/** Every calendar of the connected account (own, shared and generated ones such as holidays). Never reads events. */
+export async function calendarList(db: Db, userId: string): Promise<CalendarItem[]> {
+ const raw: RawCalendar[] = [];
+ let pageToken: string | null = null;
+ for (let page = 0; page < 5; page++) {
+  const params = new URLSearchParams({ maxResults: '250', fields: 'nextPageToken,items(id,summary,summaryOverride,backgroundColor,accessRole,primary,deleted)' });
+  if (pageToken) params.set('pageToken', pageToken);
+  const response = await calendarRequest(db, userId, `/calendar/v3/users/me/calendarList?${params}`);
+  const body = await response.json() as { nextPageToken?: unknown; items?: RawCalendar[] };
+  if (Array.isArray(body.items)) raw.push(...body.items);
+  pageToken = typeof body.nextPageToken === 'string' ? body.nextPageToken : null;
+  if (!pageToken) break;
+ }
+ return toCalendarItems(raw);
 }

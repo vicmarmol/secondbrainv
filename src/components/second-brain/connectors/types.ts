@@ -51,6 +51,8 @@ export interface SourceIntegration {
   * 'none' is a source that is only connected so far: the card shows no documents, selection or history, and nothing is synced.
   */
  selection: 'provider' | 'picker' | 'none';
+ /** False for a source built in stages whose reading is not built yet: the selection is saved, but nothing is synced and the card shows no documents or history. */
+ syncReady?: boolean;
  /** False while there is nothing to sync yet (for example, no folders chosen). */
  canSync: boolean;
  syncLabel?: string;

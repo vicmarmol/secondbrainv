@@ -14,9 +14,9 @@ same card and the same steps. A new integration never copies the card or writes 
 
 "Editar" in the box "Qué se indexa" re-enters at step 3 and continues with a sync.
 
-A source built in stages can stop after step 2 with `selection: 'none'` (Google Calendar today): the card shows only the
-account, Reautorizar and Desconectar, hides documents, "Qué se indexa" and history, and nothing is synced. It moves to
-`'provider'` or `'picker'` when its selection and sync exist.
+A source built in stages can stop early. With `selection: 'none'` it stops after step 2: the card shows only the account,
+Reautorizar and Desconectar. With a real selection and `syncReady: false` (Google Calendar today) it stops after step 3:
+the box "Qué se indexa" works as in every source, but documents and history are hidden and saving starts no sync.
 
 ## The card (`source-connection-card.tsx`)
 

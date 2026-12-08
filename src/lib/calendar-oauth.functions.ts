@@ -6,7 +6,7 @@ import { CALENDAR_CONNECTOR_ID, CALENDAR_SCOPES } from './calendar';
 
 export const getCalendarState = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
  const { calendarConfigured, calendarAccountEmail, CalendarReconnectError } = await import('./calendar.server');
- const { data: row, error } = await context.supabase.from('connections').select('status,account_email,connected_at,needs_reauth').eq('user_id', context.userId).eq('source', 'calendar').single();
+ const { data: row, error } = await context.supabase.from('connections').select('id,status,account_email,connected_at,needs_reauth').eq('user_id', context.userId).eq('source', 'calendar').single();
  if (error || !row) throw new Error('No se ha encontrado tu conexión de Google Calendar.');
  const connected = row.status === 'conectado' && await calendarConfigured(context.userId);
  let needsReauth = row.needs_reauth;
@@ -15,7 +15,8 @@ export const getCalendarState = createServerFn({ method: 'POST' }).middleware([r
   try { await calendarAccountEmail(context.supabase, context.userId); }
   catch (e) { if (e instanceof CalendarReconnectError) needsReauth = true; }
  }
- return { connected, email: row.account_email, connectedAt: row.connected_at, needsReauth: connected && needsReauth };
+ const chosen = connected ? await context.supabase.from('connection_folders').select('folder_id,name').eq('connection_id', row.id).order('name') : null;
+ return { connected, email: row.account_email, connectedAt: row.connected_at, needsReauth: connected && needsReauth, calendars: (chosen?.data ?? []).map(c => ({ id: c.folder_id, name: c.name })) };
 });
 
 export const startCalendarConnect = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {

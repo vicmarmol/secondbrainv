@@ -125,4 +125,16 @@ describe('Tarjeta y recorrido de conexión comunes', () => {
   expect(screen.queryByRole('button', { name: 'Sincronizar ahora' })).toBeNull();
   expect(screen.getAllByRole('button').map(b => b.textContent).filter(label => ['Reautorizar', 'Desconectar'].includes(label ?? ''))).toEqual(['Reautorizar', 'Desconectar']);
  });
+ it('fuente que aún no se lee: se elige qué indexar igual, pero guardar no sincroniza', async () => {
+  const fake = fakeIntegration('picker', { connected: false, chosen: false });
+  renderCard(input => ({ ...fake.use(input), syncReady: false, pendingNote: 'La lectura todavía no está activa.' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Guardar selección' }));
+  expect(await screen.findByText('1 carpeta seleccionada')).toBeTruthy();
+  expect(screen.getByText('Qué se indexa')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
+  expect(screen.getByText('La lectura todavía no está activa.')).toBeTruthy();
+  expect(fake.calls).not.toContain('begin');
+  expect(screen.queryByText(/Última sincronización/)).toBeNull();
+ });
 });

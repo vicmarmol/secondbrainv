@@ -67,7 +67,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   }
  }
  // Step "elegir qué indexar" finished (in the provider's window or in the integration's picker): indexing starts by itself.
- useEffect(() => { saved.current = () => { void sync(); }; });
+ useEffect(() => { saved.current = () => { if (integration.syncReady !== false) void sync(); }; });
 
  async function connect(mode: 'connect' | 'reauthorize') {
   setBusy(true); setError(null);
@@ -80,7 +80,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    setError(mode === 'reauthorize' ? `${message} Se mantiene el permiso actual.` : message);
   } finally { setBusy(false); }
   if (!authorized || mode !== 'connect') return;
-  if (integration.selection === 'picker') void integration.editSelection(); else if (integration.selection === 'provider') void sync();
+  if (integration.selection === 'picker') void integration.editSelection(); else if (integration.selection === 'provider' && integration.syncReady !== false) void sync();
  }
  /** Step "autorizar": through the integration's notice first, when it has one. */
  function startConnect(mode: 'connect' | 'reauthorize') { if (integration.authorizeNotice) setNoticeFor(mode); else void connect(mode); }
@@ -103,8 +103,9 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
 
  const { connected, needsReauth, indexed } = integration;
  const working = busy || syncing;
- /** A source that is only connected so far has no documents, selection or history to show. */
- const indexes = integration.selection !== 'none';
+ /** A source that is only connected so far has no selection to show; one that is not read yet has no documents or history. */
+ const selects = integration.selection !== 'none';
+ const indexes = selects && integration.syncReady !== false;
  const resumable = history[0]?.run.status === 'en_curso';
  const notices: SourceNotice[] = [
   ...(connected ? integration.notices : []),
@@ -133,7 +134,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
     {connected && indexes && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
     {notices.map(notice => <div key={notice.id} className={`mt-1 text-xs ${notice.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{notice.text}{notice.action && <> · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={notice.action.onClick}>{notice.action.label}</button></>}</div>)}
   </div>
-  {connected && indexes && <section aria-label="Qué se indexa" className="mt-3 rounded-md border border-border p-3">
+  {connected && selects && <section aria-label="Qué se indexa" className="mt-3 rounded-md border border-border p-3">
    <div className="flex items-center justify-between gap-3">
     <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Qué se indexa</h3>
     {!indexed.prompt && <button type="button" disabled={working || needsReauth} onClick={() => { void edit(); }} className="text-xs text-primary underline-offset-2 hover:underline disabled:opacity-50">Editar</button>}
