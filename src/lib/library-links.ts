@@ -1,7 +1,11 @@
 /** Name shown to the user for a source; the stored label stays short. */
-export const sourceDisplayName = (source: string) => source === 'Drive' ? 'Google Drive' : source;
+export const sourceDisplayName = (source: string) => source === 'Drive' ? 'Google Drive' : source === 'Calendar' ? 'Google Calendar' : source;
 /** Library source filter carried in the URL (?fuente=notion). */
 export const sourceParam = (source: string) => source.toLowerCase();
+
+/** Calendar events never show in the normal Library; they have their own view, opened with ?fuente=calendar (the card's "N eventos →"). */
+export const EVENTS_SOURCE = 'Calendar';
+export const isEventsView = (param: unknown) => typeof param === 'string' && param.toLowerCase() === sourceParam(EVENTS_SOURCE);
 
 export interface FilterOption { value: string; label: string; count: number }
 const typeLabel = (type: string) => type.charAt(0).toLocaleUpperCase('es') + type.slice(1);

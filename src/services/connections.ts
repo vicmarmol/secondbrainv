@@ -4,7 +4,7 @@ import type { Connection, Source } from '@/types/second-brain';
 
 type Row = Database['public']['Tables']['connections']['Row'];
 const statusLabel: Record<Row['status'], Connection['status']> = { conectado: 'Conectado', desconectado: 'Desconectado', proximamente: 'Próximamente' };
-const sourceById: Record<string, Source> = { notion: 'Notion', drive: 'Drive', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail', whatsapp: 'WhatsApp' };
+const sourceById: Record<string, Source> = { notion: 'Notion', drive: 'Drive', calendar: 'Calendar', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail', whatsapp: 'WhatsApp' };
 
 export function toConnection(row: Row): Connection {
  return { id: row.id, name: row.provider, source: sourceById[row.source] ?? 'Subidos manualmente', status: statusLabel[row.status], lastSync: row.last_synced_at, documentCount: row.document_count, attention: row.attention_message };

@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import type { ChatAction } from './chat-action';
 import { draftSchema, sourceFromName, sourceNames, verbatimContent, verbatimTitle, type SourceId } from './source-write';
 
 export type SaveIntent =
@@ -38,9 +39,18 @@ export const interpretSaveRequest = createServerFn({ method: 'POST' }).middlewar
  return { kind: 'draft', title: verbatimTitle(data.message, o.title, content), content, source, destinationId, options: writable.map(w => ({ source: w.source, name: sourceNames[w.source], destinations: w.destinations })) };
 });
 
-export const saveToSource = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(draftSchema).handler(async ({ context, data }) => {
+/** Saves the note the user confirmed in the draft message of their conversation, which becomes the confirmation or the error. */
+export const saveToSource = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ messageId: z.string().min(1).max(100), note: draftSchema })).handler(async ({ context, data }): Promise<{ action: ChatAction }> => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
  const { createInSource, WriteError } = await import('./source-write.server');
- try { return await createInSource(context.supabase, context.userId, data); }
- catch (error) { throw new Error(error instanceof WriteError ? error.message : 'No se ha podido guardar. No se ha guardado nada.'); }
+ const { runAction, ActionError } = await import('./chat-action.server');
+ const fallback = 'No se ha podido guardar. No se ha guardado nada.';
+ try {
+  return { action: await runAction(context.supabase, data.messageId, 'note', fallback, async stored => {
+   let created;
+   try { created = await createInSource(context.supabase, context.userId, data.note); }
+   catch (error) { throw new ActionError(error instanceof WriteError ? error.message : fallback); }
+   return { type: 'note', status: 'done', draft: stored.draft, result: { url: created.url, source: sourceNames[data.note.source], title: data.note.title } };
+  }) };
+ } catch (error) { throw new Error(error instanceof ActionError ? error.message : fallback); }
 });

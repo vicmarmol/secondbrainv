@@ -1,15 +1,18 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import type { Document, DocumentType, Source } from '@/types/second-brain';
+import { eventDay, eventDetailsOf } from '@/lib/calendar-events';
 
 type Row = Database['public']['Tables']['documents']['Row'];
-const sourceLabel: Record<Row['source'], Source> = { notion: 'Notion', drive: 'Drive', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail' };
-const typeLabel: Record<Row['type'], DocumentType> = { nota: 'nota', pdf: 'PDF', reunion: 'reunión', entreno: 'entreno', documento: 'documento', presentacion: 'presentación', transcripcion: 'transcripción', presentacion_html: 'presentación HTML' };
+const sourceLabel: Record<Row['source'], Source> = { notion: 'Notion', drive: 'Drive', calendar: 'Calendar', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail' };
+const typeLabel: Record<Row['type'], DocumentType> = { nota: 'nota', pdf: 'PDF', reunion: 'reunión', entreno: 'entreno', documento: 'documento', presentacion: 'presentación', transcripcion: 'transcripción', presentacion_html: 'presentación HTML', evento: 'evento' };
 const statusLabel: Record<Row['status'], Document['status']> = { indexado: 'Indexado', procesando: 'Procesando', error: 'Error', sin_texto: 'Sin texto', revisar: 'Revisar' };
 
 export function toDocument(row: Row): Document {
  const modified = row.source_modified_at ?? row.updated_at;
- return { id: row.id, title: row.title, source: sourceLabel[row.source], type: typeLabel[row.type], status: row.inaccessible ? 'Sin acceso' : statusLabel[row.status], inaccessible: row.inaccessible, date: modified.slice(0, 10), summary: row.summary, tags: row.tags, content: row.content, externalUrl: row.external_url, folderPath: row.folder_path, originalName: row.original_name, statusReason: row.status_reason, sessionDate: row.type === 'presentacion_html' && row.source_modified_at !== null && Date.parse(row.source_modified_at) !== Date.parse((row.source_version ?? '').split('|')[0] ?? ''), excluded: row.excluded, createdAt: row.created_at, updatedAt: row.updated_at, chunks: [{ id: `chunk-${row.id}`, text: row.content }] };
+ // An event's date is the day it starts (as written for all-day events, in Spain's time otherwise).
+ const event = row.type === 'evento' ? eventDetailsOf(row.event) : null;
+ return { ...(event ? { event } : {}), id: row.id, title: row.title, source: sourceLabel[row.source], type: typeLabel[row.type], status: row.inaccessible ? 'Sin acceso' : statusLabel[row.status], inaccessible: row.inaccessible, date: event ? eventDay(event) : modified.slice(0, 10), summary: row.summary, tags: row.tags, content: row.content, externalUrl: row.external_url, folderPath: row.folder_path, originalName: row.original_name, statusReason: row.status_reason, sessionDate: row.type === 'presentacion_html' && row.source_modified_at !== null && Date.parse(row.source_modified_at) !== Date.parse((row.source_version ?? '').split('|')[0] ?? ''), excluded: row.excluded, createdAt: row.created_at, updatedAt: row.updated_at, chunks: [{ id: `chunk-${row.id}`, text: row.content }] };
 }
 
 /** Snapshot kept in a message's citation when its document was removed from the index (see keep_removed_citations). */
@@ -18,14 +21,24 @@ export function removedDocument(id: string, snapshot: RemovedSnapshot): Document
  return { id, title: snapshot.title || 'Documento eliminado', source: sourceLabel[snapshot.source as Row['source']] ?? 'Subidos manualmente', type: typeLabel[snapshot.type as Row['type']] ?? 'nota', status: 'Indexado', date: (snapshot.date ?? '').slice(0, 10), summary: '', tags: [], chunks: [], ...(snapshot.url ? { externalUrl: snapshot.url } : {}) };
 }
 
-/** Index entries; excluded ones are left out unless requested. */
-export async function getDocuments(options: { includeExcluded?: boolean; includeInaccessible?: boolean } = {}): Promise<Document[]> {
- let query = supabase.from('documents').select('*').order('source_modified_at', { ascending: false });
- if (!options.includeExcluded) query = query.eq('excluded', false);
- if (!options.includeInaccessible) query = query.eq('inaccessible', false);
- const { data, error } = await query;
- if (error) throw new Error('No se ha podido cargar la biblioteca.');
- return (data ?? []).map(toDocument);
+const PAGE = 1000;
+/**
+ * Index entries; excluded ones are left out unless requested. Calendar events are a separate view (`events: true`)
+ * and never part of the normal one, so hundreds of events cannot crowd documents out. Read in pages, so nothing is cut off.
+ */
+export async function getDocuments(options: { includeExcluded?: boolean; includeInaccessible?: boolean; events?: boolean } = {}): Promise<Document[]> {
+ const rows: Row[] = [];
+ for (let from = 0; ; from += PAGE) {
+  let query = supabase.from('documents').select('*').order('source_modified_at', { ascending: false }).order('id').range(from, from + PAGE - 1);
+  query = options.events ? query.eq('source', 'calendar') : query.neq('source', 'calendar');
+  if (!options.includeExcluded) query = query.eq('excluded', false);
+  if (!options.includeInaccessible) query = query.eq('inaccessible', false);
+  const { data, error } = await query;
+  if (error) throw new Error('No se ha podido cargar la biblioteca.');
+  rows.push(...(data ?? []));
+  if ((data?.length ?? 0) < PAGE) break;
+ }
+ return rows.map(toDocument);
 }
 
 export async function searchDocuments(text: string, options: { includeExcluded?: boolean; includeInaccessible?: boolean } = {}) {

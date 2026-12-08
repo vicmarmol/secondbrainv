@@ -27,6 +27,7 @@ import { Route as ApiChatAnswerRouteImport } from './routes/api/chat-answer'
 import { Route as AuthenticatedBienvenidaIndexandoRouteImport } from './routes/_authenticated/bienvenida_.indexando'
 import { Route as ApiPublicJobsSyncConnectionsRouteImport } from './routes/api/public/jobs/sync-connections'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicOauthCalendarReturnRouteImport } from './routes/api/public/oauth/calendar/return'
 import { Route as ApiPublicOauthDriveReturnRouteImport } from './routes/api/public/oauth/drive/return'
 import { Route as ApiPublicOauthNotionReturnRouteImport } from './routes/api/public/oauth/notion/return'
 
@@ -123,6 +124,12 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOauthCalendarReturnRoute =
+  ApiPublicOauthCalendarReturnRouteImport.update({
+    id: '/api/public/oauth/calendar/return',
+    path: '/api/public/oauth/calendar/return',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicOauthDriveReturnRoute =
   ApiPublicOauthDriveReturnRouteImport.update({
     id: '/api/public/oauth/drive/return',
@@ -154,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/bienvenida/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
   '/api/public/jobs/sync-connections': typeof ApiPublicJobsSyncConnectionsRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/oauth/calendar/return': typeof ApiPublicOauthCalendarReturnRoute
   '/api/public/oauth/drive/return': typeof ApiPublicOauthDriveReturnRoute
   '/api/public/oauth/notion/return': typeof ApiPublicOauthNotionReturnRoute
 }
@@ -175,6 +183,7 @@ export interface FileRoutesByTo {
   '/bienvenida/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
   '/api/public/jobs/sync-connections': typeof ApiPublicJobsSyncConnectionsRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/oauth/calendar/return': typeof ApiPublicOauthCalendarReturnRoute
   '/api/public/oauth/drive/return': typeof ApiPublicOauthDriveReturnRoute
   '/api/public/oauth/notion/return': typeof ApiPublicOauthNotionReturnRoute
 }
@@ -198,6 +207,7 @@ export interface FileRoutesById {
   '/_authenticated/bienvenida_/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
   '/api/public/jobs/sync-connections': typeof ApiPublicJobsSyncConnectionsRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/oauth/calendar/return': typeof ApiPublicOauthCalendarReturnRoute
   '/api/public/oauth/drive/return': typeof ApiPublicOauthDriveReturnRoute
   '/api/public/oauth/notion/return': typeof ApiPublicOauthNotionReturnRoute
 }
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/bienvenida/indexando'
     | '/api/public/jobs/sync-connections'
     | '/api/public/payments/webhook'
+    | '/api/public/oauth/calendar/return'
     | '/api/public/oauth/drive/return'
     | '/api/public/oauth/notion/return'
   fileRoutesByTo: FileRoutesByTo
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/bienvenida/indexando'
     | '/api/public/jobs/sync-connections'
     | '/api/public/payments/webhook'
+    | '/api/public/oauth/calendar/return'
     | '/api/public/oauth/drive/return'
     | '/api/public/oauth/notion/return'
   id:
@@ -264,6 +276,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bienvenida_/indexando'
     | '/api/public/jobs/sync-connections'
     | '/api/public/payments/webhook'
+    | '/api/public/oauth/calendar/return'
     | '/api/public/oauth/drive/return'
     | '/api/public/oauth/notion/return'
   fileRoutesById: FileRoutesById
@@ -279,6 +292,7 @@ export interface RootRouteChildren {
   ApiChatAnswerRoute: typeof ApiChatAnswerRoute
   ApiPublicJobsSyncConnectionsRoute: typeof ApiPublicJobsSyncConnectionsRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicOauthCalendarReturnRoute: typeof ApiPublicOauthCalendarReturnRoute
   ApiPublicOauthDriveReturnRoute: typeof ApiPublicOauthDriveReturnRoute
   ApiPublicOauthNotionReturnRoute: typeof ApiPublicOauthNotionReturnRoute
 }
@@ -411,6 +425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/oauth/calendar/return': {
+      id: '/api/public/oauth/calendar/return'
+      path: '/api/public/oauth/calendar/return'
+      fullPath: '/api/public/oauth/calendar/return'
+      preLoaderRoute: typeof ApiPublicOauthCalendarReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/oauth/drive/return': {
       id: '/api/public/oauth/drive/return'
       path: '/api/public/oauth/drive/return'
@@ -464,6 +485,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatAnswerRoute: ApiChatAnswerRoute,
   ApiPublicJobsSyncConnectionsRoute: ApiPublicJobsSyncConnectionsRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicOauthCalendarReturnRoute: ApiPublicOauthCalendarReturnRoute,
   ApiPublicOauthDriveReturnRoute: ApiPublicOauthDriveReturnRoute,
   ApiPublicOauthNotionReturnRoute: ApiPublicOauthNotionReturnRoute,
 }
