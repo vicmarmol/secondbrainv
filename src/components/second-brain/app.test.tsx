@@ -69,14 +69,14 @@ describe('chat while initial conversation history is pending', () => {
    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
   }
   await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledOnce());
-  expect(screen.getByText(question)).toBeVisible();
+  expect(screen.getByText(question, { selector: '.user-message' })).toBeVisible();
   if (entry === 'after-answer') {
    await act(async () => generation.resolve());
    expect(await screen.findByText(answer)).toBeVisible();
   }
   // This snapshot predates creation of the conversation, even if it arrives after generation.
   await act(async () => history.resolve([oldConversation]));
-  expect(screen.getByText(question)).toBeVisible();
+  expect(screen.getByText(question, { selector: '.user-message' })).toBeVisible();
   if (entry !== 'after-answer') {
    expect(screen.getByText('Mañana tienes')).toBeVisible();
    await act(async () => generation.resolve());
