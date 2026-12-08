@@ -184,6 +184,14 @@ export function isNear(asked: Pick<AgendaRange, 'from' | 'to'>, now: Date): bool
 export const needsRefresh = (syncedAt: string | null, now: Date) => !syncedAt || now.getTime() - Date.parse(syncedAt) > REFRESH_AFTER_MS;
 
 const startMs = (details: EventDetails) => Date.parse(details.allDay ? madridMidnight(details.start) : details.start);
+/** Shared by indexed and live retrieval. Stored all-day ends are inclusive; timed ends are exclusive. */
+export function overlapsRange(details: EventDetails, bounds: { start: string; end: string }): boolean {
+ const start = startMs(details);
+ const end = Date.parse(details.allDay ? madridMidnight(addDays(details.end, 1)) : details.end);
+ const from = Date.parse(bounds.start), to = Date.parse(bounds.end);
+ // Keep zero-duration appointments on their start day.
+ return start < to && (end === start ? start >= from : end > from);
+}
 /** By start; within a day, all-day events first. */
 export function sortEvents<T extends { title: string; details: EventDetails }>(events: T[]): T[] {
  return [...events].sort((a, b) => eventDay(a.details).localeCompare(eventDay(b.details)) || Number(b.details.allDay) - Number(a.details.allDay) || startMs(a.details) - startMs(b.details) || a.title.localeCompare(b.title, 'es'));
@@ -224,16 +232,16 @@ export function pickEvents(events: AgendaEvent[], kind: 'last' | 'next' | 'searc
 const clock = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false });
 /** "10:00–11:00", or "todo el día". */
 export function eventTime(details: EventDetails): string {
- if (details.allDay) return details.start === details.end ? 'todo el día' : `todo el día, hasta el ${dayLabel(details.end)}`;
+ if (details.allDay) return details.start === details.end ? 'todo el día' : `evento de varios días, del ${dayLabel(details.start)} al ${dayLabel(details.end)} (todo el día)`;
  const start = new Date(details.start), end = new Date(details.end);
  if (details.start === details.end) return clock.format(start);
- return madridDate(start) === madridDate(end) ? `${clock.format(start)}–${clock.format(end)}` : `${clock.format(start)} – termina el ${dayLabel(madridDate(end))} a las ${clock.format(end)}`;
+ return madridDate(start) === madridDate(end) ? `${clock.format(start)}–${clock.format(end)}` : `evento de varios días, del ${dayLabel(madridDate(start))} a las ${clock.format(start)} al ${dayLabel(madridDate(end))} a las ${clock.format(end)}`;
 }
-/** Every day of a short period with how many events start on it, so empty days can be named. */
+/** Every day of a short period with how many events overlap it, so empty days can be named. */
 export function agendaDays(asked: Pick<AgendaRange, 'from' | 'to'>, events: { details: EventDetails }[]): { day: string; events: number }[] | null {
  const length = daysBetween(asked.from, asked.to) + 1;
  if (length > MAX_LISTED_DAYS) return null;
- return Array.from({ length }, (_, index) => { const day = addDays(asked.from, index); return { day: dayLabel(day), events: events.filter(event => eventDay(event.details) === day).length }; });
+ return Array.from({ length }, (_, index) => { const day = addDays(asked.from, index); const bounds = rangeBounds({ from: day, to: day }); return { day: dayLabel(day), events: events.filter(event => overlapsRange(event.details, bounds)).length }; });
 }
 /** What the model receives for each event, already in order. */
 export function promptEvent(event: AgendaEvent) {
@@ -256,7 +264,7 @@ export function emptyAgendaAnswer(asked: AgendaRange, calendars: string[], optio
 export function agendaInstructions(options: { kind: AgendaPlan['kind']; label: string | null; listsDays: boolean; live: boolean; truncated: boolean; stale: boolean; syncedAt: string | null }): string {
  return [
   'Pregunta de agenda. Los documentos son eventos de Google Calendar del usuario, sin duplicados y ya ordenados por inicio (hora de España); cada uno trae day, time (inicio–fin o «todo el día»), calendar y, si los tiene, location, attendees y description. `agenda.now` es la fecha y hora actuales. Usa esas fechas y horas tal cual: no las recalcules ni inventes eventos. No hay roles ni contradicciones entre eventos: relation «ninguna», conflicts y difference vacíos. Devuelve en document_ids solo los eventos que menciones.',
-  options.kind === 'range' ? `Los eventos son los que empiezan ${options.label}. Responde primero a lo que se pregunta y enumera los eventos en el orden recibido, cada uno con su hora de inicio y de fin, o «todo el día». Si hay varios días, agrúpalos por día.` : '',
+  options.kind === 'range' ? `Los eventos son los que se solapan con el periodo preguntado (${options.label}), aunque hayan empezado antes. Responde primero a lo que se pregunta y enumera los eventos en el orden recibido, cada uno con su hora de inicio y de fin, o «todo el día». Identifica los eventos de varios días como tales e indica siempre su rango completo, tal como viene en time, sin recortarlo al periodo preguntado. Si hay varios días, agrupa los eventos de un día por día y muestra los de varios días una sola vez con su rango completo; no digas que están fuera del periodo por haber empezado antes.` : '',
   options.kind === 'range' && options.listsDays ? '`agenda.days` enumera cada día del periodo con su número de eventos: nombra también los días con 0 eventos y di claramente que no hay nada ese día.' : '',
   options.kind === 'last' ? 'Se pide el evento pasado más reciente. Los eventos van del más reciente al más antiguo: responde con el primero que encaje con la pregunta, con su fecha y hora, y no enumeres el resto.' : '',
   options.kind === 'next' ? 'Se pide el evento futuro más cercano. Los eventos van del más cercano al más lejano: responde con el primero que encaje con la pregunta, con su fecha y hora, y no enumeres el resto.' : '',

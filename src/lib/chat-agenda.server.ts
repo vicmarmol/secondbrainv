@@ -5,7 +5,7 @@ import { calendarRequest } from './calendar.server';
 import { eventDetailsOf, eventListParams, madridDate, readEvent, TIME_ZONE, type IndexedEvent, type RawEvent } from './calendar-events';
 import {
  MAX_AGENDA_EVENTS, MAX_PICKED_EVENTS, agendaDays, agendaInstructions, agendaSchema, dedupeEvents, emptyAgendaAnswer, insideIndexedWindow, isNear,
- matchesTerms, needsRefresh, pickEvents, promptEvent, rangeBounds, sortEvents, type AgendaClass, type AgendaEvent, type AgendaPlan,
+ addDays, matchesTerms, needsRefresh, overlapsRange, pickEvents, promptEvent, rangeBounds, sortEvents, type AgendaClass, type AgendaEvent, type AgendaPlan,
 } from './chat-agenda';
 import type { ContextDocument } from './chat-chunks';
 import { startSync, stepSync } from './sync/engine.server';
@@ -79,12 +79,20 @@ function fromRow(row: EventRow): AgendaEvent[] {
 }
 const fromLive = (event: IndexedEvent): AgendaEvent => ({ id: '', title: event.title, details: event.details, text: event.content, url: event.url, calendars: [event.details.calendar] });
 
-/** Indexed events that start inside the bounds. */
+/** Indexed candidates by end and start, then the same exact overlap rule as live retrieval. */
 async function indexedRange(db: Db, bounds: { start: string; end: string }): Promise<AgendaEvent[]> {
- const { data, error } = await db.from('documents').select('id,title,content,external_url,event').eq('source', 'calendar').eq('type', 'evento').eq('excluded', false).eq('inaccessible', false)
-  .gte('source_modified_at', bounds.start).lt('source_modified_at', bounds.end).order('source_modified_at').limit(400);
- if (error) throw new Error('No se ha podido consultar tu agenda.');
- return (data ?? []).flatMap(fromRow);
+ const events: AgendaEvent[] = [];
+ // A day of margin accommodates all-day starts stored at midday and plain-date ends.
+ const latestStart = new Date(Date.parse(bounds.end) + 86_400_000).toISOString();
+ const earliestEnd = addDays(bounds.start.slice(0, 10), -1);
+ for (let page = 0; ; page++) {
+  const { data, error } = await db.from('documents').select('id,title,content,external_url,event').eq('source', 'calendar').eq('type', 'evento').eq('excluded', false).eq('inaccessible', false)
+   .gte('event->>end', earliestEnd).lt('source_modified_at', latestStart).order('source_modified_at').order('id').range(page * SCAN_PAGE, (page + 1) * SCAN_PAGE - 1);
+  if (error) throw new Error('No se ha podido consultar tu agenda.');
+  events.push(...(data ?? []).flatMap(fromRow).filter(event => overlapsRange(event.details, bounds)));
+  if ((data?.length ?? 0) < SCAN_PAGE) break;
+ }
+ return events;
 }
 /** Walks the indexed events away from now (back for "última", ahead otherwise) until some match. */
 async function indexedSearch(db: Db, plan: Exclude<AgendaPlan, { kind: 'range' }>, now: Date): Promise<AgendaEvent[]> {
@@ -126,11 +134,6 @@ async function liveEvents(db: Db, userId: string, calendar: AgendaCalendar, boun
  }
  return events;
 }
-const startsWithin = (event: AgendaEvent, bounds: { start: string; end: string }) => {
- // The date that counts is the start: Google also returns events that began earlier and are still running.
- const start = event.details.allDay ? `${event.details.start}T12:00:00.000Z` : event.details.start;
- return start >= bounds.start && start < bounds.end;
-};
 const nowLabel = (now: Date) => new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
 
 /**
@@ -147,7 +150,7 @@ export async function resolveAgenda(db: Db, userId: string, calendar: AgendaCale
   if (plan.kind === 'range') {
    const bounds = rangeBounds(plan.range);
    live = !insideIndexedWindow(plan.range, now, syncedAt);
-   events = sortEvents(dedupeEvents(live ? (await liveEvents(db, userId, calendar, bounds)).filter(event => startsWithin(event, bounds)) : await indexedRange(db, bounds)));
+   events = sortEvents(dedupeEvents(live ? (await liveEvents(db, userId, calendar, bounds)).filter(event => overlapsRange(event.details, bounds)) : await indexedRange(db, bounds)));
    if (events.length > MAX_AGENDA_EVENTS && plan.terms.length) events = events.filter(event => matchesTerms(event, plan.terms));
    if (events.length > MAX_AGENDA_EVENTS) { truncated = true; events = events.slice(0, MAX_AGENDA_EVENTS); }
   } else {

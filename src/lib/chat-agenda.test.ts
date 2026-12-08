@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaDays, agendaPlan, agendaRange, dedupeEvents, emptyAgendaAnswer, eventTime, insideIndexedWindow, isNear, matchesTerms, needsRefresh, pickEvents, sortEvents, type AgendaEvent } from './chat-agenda';
+import { agendaDays, agendaPlan, agendaRange, dedupeEvents, emptyAgendaAnswer, eventTime, insideIndexedWindow, isNear, matchesTerms, needsRefresh, overlapsRange, pickEvents, rangeBounds, sortEvents, type AgendaEvent } from './chat-agenda';
 import type { EventDetails } from './calendar-events';
 
 // Tuesday 8 December 2026, 20:37 in Spain.
@@ -93,6 +93,28 @@ describe('indexed window and refresh', () => {
 });
 
 describe('events in an answer', () => {
+ const vacation = event('v', 'Vacaciones', '2026-12-14', '2026-12-18');
+ it('includes Monday-to-Friday vacations on Wednesday and every covered day, not Saturday', () => {
+  for (const day of ['14', '15', '16', '17', '18']) {
+   expect(overlapsRange(vacation.details, rangeBounds({ from: `2026-12-${day}`, to: `2026-12-${day}` }))).toBe(true);
+  }
+  expect(overlapsRange(vacation.details, rangeBounds({ from: '2026-12-19', to: '2026-12-19' }))).toBe(false);
+  expect(overlapsRange(vacation.details, rangeBounds({ from: '2026-12-13', to: '2026-12-13' }))).toBe(false);
+ });
+ it('includes events overlapping a range even when neither endpoint is inside it', () => {
+  expect(overlapsRange(vacation.details, rangeBounds({ from: '2026-12-15', to: '2026-12-17' }))).toBe(true);
+  expect(overlapsRange(vacation.details, rangeBounds({ from: '2026-12-18', to: '2026-12-20' }))).toBe(true);
+ });
+ it('uses exclusive timed ends and Madrid days, including overnight events', () => {
+  const wednesday = rangeBounds({ from: '2026-12-16', to: '2026-12-16' });
+  expect(overlapsRange(details('2026-12-15T22:00:00Z', '2026-12-16T01:00:00Z'), wednesday)).toBe(true);
+  expect(overlapsRange(details('2026-12-15T22:00:00Z', '2026-12-15T23:00:00Z'), wednesday)).toBe(false);
+  expect(overlapsRange(details('2026-12-16T23:00:00Z', '2026-12-17T01:00:00Z'), wednesday)).toBe(false);
+  expect(overlapsRange(details('2026-12-16T12:00:00Z', '2026-12-16T12:00:00Z'), wednesday)).toBe(true);
+ });
+ it('counts a multi-day event on every overlapping day rather than declaring the middle empty', () => {
+  expect(agendaDays({ from: '2026-12-16', to: '2026-12-19' }, [vacation])?.map(day => day.events)).toEqual([1, 1, 1, 0]);
+ });
  const standup = event('a', 'Standup', '2026-12-10T08:00:00.000Z', '2026-12-10T08:30:00.000Z');
  const lunch = event('b', 'Comida con Ana', '2026-12-10T13:00:00.000Z', '2026-12-10T14:30:00.000Z', { attendees: [{ name: 'Ana López', email: 'ana@example.com', response: 'aceptado' }] });
  const holiday = event('c', 'Festivo', '2026-12-10', '2026-12-10');

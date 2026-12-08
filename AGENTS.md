@@ -58,3 +58,4 @@ use the editor.
 - Public landing styles are scoped under .landing-page in the shared stylesheet so app presentation stays unchanged.
 - Consume invitations before access reads; notices stay in the root. Welcome uses owner counts and existing OAuth/sample services, not new auth.
 - /bienvenida/indexando: only for new spaces (src/lib/onboarding.ts); reuses the Notion sync loop.
+- Agenda range retrieval and daily counts share the pure overlapsRange rule for indexed and live events; all-day stored ends are inclusive and timed ends exclusive, so multi-day events cannot disappear on intermediate days.
