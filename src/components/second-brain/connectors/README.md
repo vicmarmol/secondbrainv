@@ -17,7 +17,7 @@ same card and the same steps. A new integration never copies the card or writes 
 A source built in stages can stop early. With `selection: 'none'` it stops after step 2: the card shows only the account,
 Reautorizar and Desconectar. With a real selection and `syncReady: false` it stops after step 3:
 the box "Qué se indexa" works as in every source, but documents and history are hidden and saving starts no sync.
-With `askReady: false` (Google Calendar today: events are indexed but the chat does not read them yet) step 5 is
+With `askReady: false` (no source uses it today) step 5 is
 skipped: the first sync ends with the regular result lines. `itemsLabel` renames the count on line 2 ("310 eventos →").
 
 ## The card (`source-connection-card.tsx`)
