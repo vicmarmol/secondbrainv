@@ -41,22 +41,25 @@ export interface EventDraft {
 export type EventIntent = { kind: 'none' } | { kind: 'unsupported'; message: string } | { kind: 'draft'; draft: EventDraft };
 
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const VERB = /\b(crea|creame|crear|anade|anademe|anadir|agenda|agendame|agendar|programa|programame|programar|bloquea|bloqueame|bloquear|reserva|reservame|reservar|apunta|apuntame|pon|ponme|mete|meteme|organiza|convoca)\b/;
+/** Action verbs that ask to create ("crea", "¿me creas…?", "¿puedes apuntarme…?"), never the nouns "mi agenda", "el programa", "la reserva". */
+const VERB = /(?<!\b(?:mi|mis|tu|tus|su|sus|el|la|los|las|un|una|de|del|en) )\b(?:cre(?:a|as|ar|ame|arme)|anad(?:e|es|ir|eme|irme)|agend(?:a|as|ar|ame|arme)|program(?:a|as|ar|ame|arme)|bloque(?:a|as|ar|ame|arme)|reserv(?:a|as|ar|ame|arme)|apunt(?:a|as|ar|ame|arme)|pon|pones|poner|ponme|ponerme|mete|metes|meter|meteme|meterme|organiza|organizas|organizar|convoca|convocas|convocar)\b/;
 const NOT_AN_EVENT = /\b(notion|drive|nota|notas|guarda|guardame|guardar)\b/;
 const ASKING = /^(que|cuando|cual|cuales|quien|donde|como|cuanto|cuantos|cuantas|tengo|hay|estoy|puedo|resume|resumeme|busca|buscame|dime|explica|explicame)\b/;
 const CLOCK = new RegExp(`\\b(?:a|sobre|hacia) (?:eso de )?las? ${HOUR}`);
 /**
- * Whether a message is worth asking the interpreter about creating an event: a statement (never a question) that either
- * asks to create something with a date, an hour or the word "evento", or simply states a day and an hour ("cena el sábado a las 21").
+ * Whether a message is worth asking the interpreter about creating an event. The signal is the action verb, not the
+ * question marks: "¿me creas un evento mañana a las 10?" asks to create as much as "crea un evento mañana a las 10".
+ * Without a verb, only a statement with a day and an hour counts ("cena el sábado a las 21"); questions that consult
+ * ("¿qué tengo mañana?", "¿tengo hueco el jueves?") never do.
  */
 export function looksLikeEventRequest(message: string, now: Date): boolean {
- if (message.length > MAX_REQUEST_CHARS || /[?¿]/.test(message)) return false;
+ if (message.length > MAX_REQUEST_CHARS) return false;
  const text = clean(message.replace(EMAIL, ' '));
  if (!text || ASKING.test(text) || NOT_AN_EVENT.test(text)) return false;
  const hasDate = agendaRange(text, now, { future: true }) !== null;
  const hasClock = CLOCK.test(text) || /\btodo el dia\b/.test(text);
  if (VERB.test(text)) return hasDate || hasClock || /\b(evento|cita|reunion|calendario)\b/.test(text);
- return hasDate && hasClock;
+ return !/[?¿]/.test(message) && hasDate && hasClock;
 }
 
 const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;

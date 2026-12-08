@@ -15,6 +15,14 @@ describe('which messages are asked about creating an event', () => {
   for (const message of ['crea un evento mañana a las 10 con Laura', 'apúntame dentista el jueves a las 18:30 en Calle Colón 20, Valencia', 'bloquea el viernes por la tarde para preparar la demo', 'añade el cumpleaños de Ana el 3 de marzo, todo el día', 'cena el sábado a las 21 con pedro@gmail.com en Casa Montaña'])
    expect(looksLikeEventRequest(message, now), message).toBe(true);
  });
+ it('takes requests to create written as questions: the verb counts, not the question marks', () => {
+  for (const message of ['¿me creas un evento mañana a las 10?', '¿puedes apuntarme el dentista el jueves a las 18:30?', '¿me bloqueas el viernes por la tarde?', '¿Podrías agendarme una reunión el lunes a las 12?', 'me reservas el sábado por la mañana?', '¿puedes añadir el cumpleaños de Ana el 3 de marzo?'])
+   expect(looksLikeEventRequest(message, now), message).toBe(true);
+ });
+ it('keeps questions that consult on their usual path', () => {
+  for (const message of ['¿qué tengo mañana?', '¿tengo hueco el jueves?', '¿Tengo dos horas libres el viernes?', '¿cuándo tengo libre el jueves?', '¿qué hay en mi agenda mañana?', '¿puedes mirar mi agenda el jueves?', '¿cena el sábado a las 21?', '¿cuándo es la reserva del viernes?', '¿tengo algo apuntado el jueves a las 10?'])
+   expect(looksLikeEventRequest(message, now), message).toBe(false);
+ });
  it('leaves questions and notes on their usual path', () => {
   for (const message of ['¿Qué tengo mañana a las 10?', 'qué tengo el jueves a las 10', 'Guarda en Notion: reunión el jueves a las 10 con Laura', 'apunta una nota: llamar el jueves a las 10', 'resume la reunión del jueves a las 10', 'crea un resumen de mis notas'])
    expect(looksLikeEventRequest(message, now), message).toBe(false);
