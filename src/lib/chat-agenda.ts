@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { FreeRequest } from './chat-free';
 import { TIME_ZONE, eventDay, eventWindow, madridDate, type EventDetails } from './calendar-events';
 
 /** Agenda questions in the chat: pure rules (dates in natural language, which events answer, how they are listed). Nothing here calls Google or the database. */
@@ -20,11 +21,13 @@ const MAX_RANGE_DAYS = 366;
 
 /** Inclusive days in Spain's calendar ("2026-12-10"). */
 export interface AgendaRange { from: string; to: string; label: string }
-export const agendaSchema = z.object({ agenda: z.boolean(), mode: z.enum(['fechas', 'ultima', 'proxima', 'buscar']), terms: z.array(z.string().trim().max(80)).max(8) });
+export const agendaSchema = z.object({ agenda: z.boolean(), mode: z.enum(['fechas', 'ultima', 'proxima', 'buscar', 'huecos']), terms: z.array(z.string().trim().max(80)).max(8) });
 export type AgendaClass = z.infer<typeof agendaSchema>;
 export type AgendaPlan =
  | { kind: 'range'; range: AgendaRange; terms: string[] }
- | { kind: 'last' | 'next' | 'search'; terms: string[] };
+ | { kind: 'last' | 'next' | 'search'; terms: string[] }
+ /** Free time, built by freePlan (chat-free.ts): `clip` leaves out time already gone, `shortened` says the period was cut. */
+ | { kind: 'free'; range: AgendaRange; terms: string[]; free: FreeRequest; clip: boolean; shortened: boolean };
 export interface AgendaEvent { id: string; title: string; details: EventDetails; text: string; url: string | null; calendars: string[] }
 
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -253,7 +256,7 @@ export function promptEvent(event: AgendaEvent) {
   ...(description ? { description } : {}),
  };
 }
-const calendarsNote = (calendars: string[]) => calendars.length ? ` He mirado ${calendars.length === 1 ? 'tu calendario' : 'tus calendarios'}: ${calendars.join(', ')}.` : '';
+export const calendarsNote = (calendars: string[]) => calendars.length ? ` He mirado ${calendars.length === 1 ? 'tu calendario' : 'tus calendarios'}: ${calendars.join(', ')}.` : '';
 export const LIVE_NOTE = 'Esa fecha queda fuera del periodo que tengo indexado (12 meses atrás y 6 adelante), así que lo he consultado directamente en Google Calendar.';
 export const staleNote = (syncedAt: string | null) => `No he podido actualizar tu calendario ahora mismo; esta respuesta usa ${syncedAt ? `la última sincronización, del ${new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(syncedAt))}` : 'lo que había indexado'}.`;
 /** Said without the model when a day or period has no events at all. */

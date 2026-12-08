@@ -11,6 +11,7 @@ import { CHUNK_BY_DATE, CHUNK_FOCUS, CHUNK_SEARCH, fitChunks, groupChunks, pickF
 import { retrieveWithFallback } from './chat-retrieval';
 import { conversationTitle } from './conversation';
 import { agendaPlan, agendaRange } from './chat-agenda';
+import { freePlan } from './chat-free';
 import { agendaCalendar, classifyAgenda, resolveAgenda, type AgendaResult } from './chat-agenda.server';
 
 const inputSchema = z.object({ conversationId: z.string().uuid(), message: z.string().trim().min(1).max(20000), messageId: z.string().uuid() });
@@ -49,7 +50,8 @@ export async function handleChatAnswer(request: Request) {
   extractSearchQuery(question, apiKey, request.signal, temporal !== null).catch(() => null),
   calendar ? classifyAgenda(question, apiKey, request.signal).catch(() => null) : null,
  ]);
- const plan = calendar && classified ? agendaPlan(classified, agendaRange(question, now), now) : null;
+ // Free-time questions get their gaps from code (freePlan); the classifier only says that is what is asked.
+ const plan = !calendar || !classified ? null : classified.agenda && classified.mode === 'huecos' ? freePlan(question, agendaRange(question, now), now) : agendaPlan(classified, agendaRange(question, now), now);
  let agenda: AgendaResult | null = null;
  if (calendar && plan) {
   try { agenda = await resolveAgenda(db, auth.user.id, calendar, plan, now); }
@@ -111,8 +113,9 @@ export async function handleChatAnswer(request: Request) {
   const emit = (event: object) => controller.enqueue(encoder.encode(JSON.stringify(event)+'\n'));
   try {
    emit({ type: 'retrieval', documents: docs });
-   let answer = { text: agenda?.emptyText ?? 'No he encontrado información que responda a esta pregunta en tus documentos. Prueba a concretar un tema o a usar palabras que aparezcan en tus fuentes.', document_ids: [] as string[], relation: 'ninguna' as 'ninguna' | 'detalle' | 'incompatible', conflicts: [] as { document_id: string; version: string }[], difference: '' };
-   if (docs.length && apiKey) {
+   let answer = { text: agenda?.fixed?.text ?? agenda?.emptyText ?? 'No he encontrado información que responda a esta pregunta en tus documentos. Prueba a concretar un tema o a usar palabras que aparezcan en tus fuentes.', document_ids: agenda?.fixed?.documentIds ?? [] as string[], relation: 'ninguna' as 'ninguna' | 'detalle' | 'incompatible', conflicts: [] as { document_id: string; version: string }[], difference: '' };
+   if (agenda?.fixed) emit({ type: 'text', text: agenda.fixed.text });
+   else if (docs.length && apiKey) {
     const provider = createOpenAI({ apiKey, baseURL: 'https://ai.gateway.lovable.dev/v1', headers: { 'Lovable-API-Key': apiKey, 'X-Lovable-AIG-SDK': 'vercel-ai-sdk' }, fetch: async (input, init) => {
      const response = await run.fetch(input, init);
      if (!response.ok) { const body = await response.clone().json().catch(() => ({})); upstreamError = { status: response.status, message: body.message ?? body.error?.message ?? 'Lovable AI no ha podido responder.', type: body.type ?? body.error?.type }; }

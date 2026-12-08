@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Google Calendar events: pure rules shared by the connector, the card and the Library. Nothing here calls Google. */
-export const EVENT_RULES_VERSION = 1;
+export const EVENT_RULES_VERSION = 2;
 /** What is stored to recognise an unchanged event, together with the hash of its text. Bump to re-read every event. */
 export const EVENT_VERSION = `ev${EVENT_RULES_VERSION}`;
 export const EVENTS_PAGE_SIZE = 100;
@@ -28,7 +28,7 @@ export function eventListParams(window: { timeMin: string; timeMax: string }, pa
  return {
   singleEvents: 'true', orderBy: 'startTime', showDeleted: 'false', timeZone: TIME_ZONE, maxResults: String(EVENTS_PAGE_SIZE),
   timeMin: window.timeMin, timeMax: window.timeMax,
-  fields: 'nextPageToken,items(id,status,summary,description,location,htmlLink,eventType,recurringEventId,start(date,dateTime),end(date,dateTime),attendees(email,displayName,responseStatus,self))',
+  fields: 'nextPageToken,items(id,status,summary,description,location,htmlLink,eventType,transparency,recurringEventId,start(date,dateTime),end(date,dateTime),attendees(email,displayName,responseStatus,self))',
   ...(pageToken ? { pageToken } : {}),
  };
 }
@@ -39,10 +39,12 @@ export const eventDetailsSchema = z.object({
  start: z.string(), end: z.string(), allDay: z.boolean(),
  calendarId: z.string(), calendar: z.string(), location: z.string().nullable(),
  attendees: z.array(attendeeSchema), attendeeCount: z.number().int().nonnegative(), recurring: z.boolean(),
+ /** Google's "Ocupado" (true) or "Disponible" (false); missing on events stored before it was read. */
+ busy: z.boolean().optional(),
 });
 export type EventDetails = z.infer<typeof eventDetailsSchema>;
 export interface RawEvent {
- id?: unknown; status?: unknown; summary?: unknown; description?: unknown; location?: unknown; htmlLink?: unknown; eventType?: unknown; recurringEventId?: unknown;
+ id?: unknown; status?: unknown; summary?: unknown; description?: unknown; location?: unknown; htmlLink?: unknown; eventType?: unknown; transparency?: unknown; recurringEventId?: unknown;
  start?: { date?: unknown; dateTime?: unknown }; end?: { date?: unknown; dateTime?: unknown };
  attendees?: { email?: unknown; displayName?: unknown; responseStatus?: unknown; self?: unknown }[];
 }
@@ -102,10 +104,13 @@ export function readEvent(raw: RawEvent, calendar: { id: string; name: string })
   const email = text(a.email), name = text(a.displayName) ?? email;
   return name ? [{ name: name.slice(0, 200), email, response: responses[String(a.responseStatus)] ?? 'pendiente' as const }] : [];
  });
- const details: EventDetails = { start, end, allDay: !!allDay, calendarId: calendar.id, calendar: calendar.name, location: text(raw.location)?.slice(0, 500) ?? null, attendees: people.slice(0, MAX_ATTENDEES), attendeeCount: people.length, recurring: !!text(raw.recurringEventId) };
+ const details: EventDetails = { start, end, allDay: !!allDay, calendarId: calendar.id, calendar: calendar.name, location: text(raw.location)?.slice(0, 500) ?? null, attendees: people.slice(0, MAX_ATTENDEES), attendeeCount: people.length, recurring: !!text(raw.recurringEventId), busy: raw.transparency !== 'transparent' };
  const title = (text(raw.summary) ?? 'Sin título').slice(0, 300);
  const description = plainText(text(raw.description) ?? '');
  const lines = [`Evento: ${title}`, `Cuándo: ${eventWhen(details)}`, `Calendario: ${calendar.name}`];
+ // Only the unusual cases are written, so changing it in Google changes the text and the event is stored again.
+ if (details.allDay && details.busy) lines.push('Disponibilidad: ocupado');
+ if (!details.allDay && !details.busy) lines.push('Disponibilidad: libre');
  if (details.location) lines.push(`Lugar: ${details.location}`);
  if (details.attendees.length) lines.push(`Asistentes: ${details.attendees.map(attendeeLabel).join(', ')}${people.length > MAX_ATTENDEES ? ` y ${people.length - MAX_ATTENDEES} más` : ''}`);
  if (description) lines.push(`Descripción:\n${description}`);
