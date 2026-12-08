@@ -21,7 +21,7 @@ export const getDriveState = createServerFn({ method: 'POST' }).middleware([requ
 
 export const startDriveConnect = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
- const { requireDriveAllowed, gatewayBaseUrl } = await import('./drive.server'); await requireDriveAllowed(context.supabase, context.userId);
+ const { gatewayBaseUrl } = await import('./drive.server');
  const clientAPIKey = process.env['GOOGLE_DRIVE_APP_USER_CONNECTOR_CLIENT_API_KEY'];
  if (!clientAPIKey) throw new Error('Falta configurar las credenciales de Google Drive en Lovable.');
  const request = getRequest();
@@ -40,7 +40,7 @@ export const startDriveConnect = createServerFn({ method: 'POST' }).middleware([
 
 export const completeDriveConnect = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ code: z.string().min(1).max(4096), nonce: z.string().uuid() })).handler(async ({ context, data }) => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
- const { requireDriveAllowed, gatewayBaseUrl, driveAccountEmail } = await import('./drive.server'); await requireDriveAllowed(context.supabase, context.userId);
+ const { gatewayBaseUrl, driveAccountEmail } = await import('./drive.server');
  // Claim the one-time nonce bound to this signed-in user before redeeming the code (CSRF protection).
  const claimed = await context.supabase.from('connections').update({ oauth_nonce: null }).eq('user_id', context.userId).eq('source', 'drive').eq('oauth_nonce', data.nonce).select('id,status,connected_at').maybeSingle();
  if (claimed.error || !claimed.data) throw new Error('La autorización ha caducado o pertenece a otra cuenta.');

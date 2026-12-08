@@ -1,9 +1,13 @@
 /**
- * TEMPORARY FLAG — while the Google Drive integration is being finished, only admins see it
- * under "Disponibles" and may connect it. Set to false to open Drive to every user.
+ * Shown before every redirect to Google (connect and reauthorize, in Conexiones and in /bienvenida):
+ * Google warns that the app is not verified while Second Brain is in testing.
  */
-export const DRIVE_ADMIN_ONLY = true;
-export const driveAvailableFor = (admin: boolean) => !DRIVE_ADMIN_ONLY || admin;
+export const DRIVE_AUTHORIZE_NOTICE = {
+ title: 'Vas a conectar Google Drive',
+ text: 'Google te mostrará un aviso de que la aplicación no está verificada. Es normal: Second Brain está en fase de pruebas. Solo pedimos permiso de lectura y tú eliges qué carpetas se indexan.',
+ how: 'Pulsa «Configuración avanzada» y luego «Ir a lovable.dev».',
+ confirm: 'Continuar a Google',
+};
 /**
  * Read-only Drive, the identity scopes that show which Google account is connected, and drive.file
  * (only files this app creates) requested up front so later creation from chat needs no reauthorisation.

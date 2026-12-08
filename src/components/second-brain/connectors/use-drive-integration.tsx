@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { beginDriveSync, completeDriveConnect, disconnectDrive, getDriveState, startDriveConnect, stepDriveSync, type DriveState } from '@/services/drive';
+import { DRIVE_AUTHORIZE_NOTICE, beginDriveSync, completeDriveConnect, disconnectDrive, getDriveState, startDriveConnect, stepDriveSync, type DriveState } from '@/services/drive';
 import { driveSummaryLines, driveSummaryOf, driveTypeLabel, unsupportedLabel } from '@/lib/drive-sync';
 import { folderCountLabel } from '@/lib/drive-folders';
 import { authorizeDrive } from '../drive-authorize';
@@ -30,7 +30,7 @@ export function useDriveIntegration({ lastRun, onSelectionSaved }: SourceIntegra
  const unsupported = folders.length ? summary?.unsupported ?? 0 : 0;
  const listed = summary?.unsupportedFiles ?? [];
  return {
-  name: 'Google Drive', libraryParam: 'drive', tagline: 'Tus documentos y PDFs · Solo lectura',
+  name: 'Google Drive', libraryParam: 'drive', tagline: 'Tus documentos y archivos',
   loaded: state !== null, loadError, connected, canDisconnect: connected,
   account: state?.email ?? null, connectedAt: state?.connectedAt ?? null, needsReauth: state?.needsReauth === true,
   notices: unsupported > 0 ? [{ id: 'unsupported', text: unsupportedLabel(unsupported), action: { label: 'Ver cuáles', onClick: () => setListOpen(true) } }] : [],
@@ -43,6 +43,7 @@ export function useDriveIntegration({ lastRun, onSelectionSaved }: SourceIntegra
   progressLabel: progress => `${progress.processed} ${progress.processed === 1 ? 'archivo revisado' : 'archivos revisados'}`,
   // The per-type breakdown is saved with the run, which the card has reloaded by the time the sync ends.
   resultLines: progress => summary ? driveSummaryLines(summary) : [`${progress.newDocuments} documentos nuevos · ${progress.updatedDocuments} actualizados`],
+  authorizeNotice: DRIVE_AUTHORIZE_NOTICE,
   authorize: () => authorizeDrive(startConnect, completeConnect),
   editSelection() { setPickerOpen(true); },
   begin, step, disconnect, reload,

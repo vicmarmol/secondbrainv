@@ -17,7 +17,7 @@ const progress = (over: Partial<SyncProgress>): SyncProgress => ({ done: false, 
 const connection = (over: Partial<Connection> = {}): Connection => ({ id: 'c1', name: 'Fuente', source: 'Drive', status: 'Desconectado', lastSync: null, documentCount: 0, ...over });
 
 /** A made-up integration: only data and calls, like a real one. `release` lets the test hold the sync mid-way. */
-function fakeIntegration(selection: 'provider' | 'picker', start: { connected: boolean; chosen: boolean }) {
+function fakeIntegration(selection: 'provider' | 'picker', start: { connected: boolean; chosen: boolean }, notice = false) {
  const calls: string[] = [];
  let release: () => void = () => undefined;
  const held = new Promise<void>(resolve => { release = resolve; });
@@ -32,6 +32,7 @@ function fakeIntegration(selection: 'provider' | 'picker', start: { connected: b
    indexed: chosen ? { summary: '1 carpeta seleccionada', items: [{ id: 'f', label: 'Mi unidad / Actas' }] } : { summary: null, items: [], prompt: { text: 'Elige qué carpetas quieres indexar', action: 'Elegir carpetas' } },
    selection, canSync: chosen,
    progressLabel: p => `${p.processed} revisados`, resultLines: p => [`${p.newDocuments} nuevos`],
+   ...(notice ? { authorizeNotice: { title: 'Vas a conectar Fuente', text: 'Verás un aviso.', how: 'Pulsa «Continuar».', confirm: 'Continuar a Fuente' } } : {}),
    async authorize(mode) { calls.push(`authorize:${mode}`); setConnected(true); if (selection === 'provider') setChosen(true); },
    editSelection() { calls.push('edit'); setPicker(true); },
    async begin() { calls.push('begin'); return 'run'; },
@@ -94,5 +95,20 @@ describe('Tarjeta y recorrido de conexión comunes', () => {
   expect(await screen.findByText('Se quitarán 6 documentos de tu biblioteca. Tus archivos en Fuente no se tocan.')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
   await waitFor(() => expect(fake.calls).toContain('disconnect'));
+ });
+ it('con aviso previo: no se va a autorizar hasta pulsar continuar, y cancelar no conecta', async () => {
+  const fake = fakeIntegration('picker', { connected: false, chosen: false }, true);
+  renderCard(fake.use);
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar' }));
+  expect(await screen.findByText('Vas a conectar Fuente')).toBeTruthy();
+  expect(screen.getByText('Pulsa «Continuar».')).toBeTruthy();
+  expect(fake.calls).not.toContain('authorize:connect');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByText('Vas a conectar Fuente')).toBeNull());
+  expect(fake.calls).not.toContain('authorize:connect');
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar a Fuente' }));
+  await screen.findByRole('button', { name: 'Guardar selección' });
+  expect(fake.calls).toContain('authorize:connect');
  });
 });

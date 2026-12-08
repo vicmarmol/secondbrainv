@@ -9,7 +9,7 @@ vi.mock('./drive.server', () => {
  class DriveError extends Error {}
  class DriveReconnectError extends DriveError {}
  return {
-  DriveError, DriveReconnectError, REAUTH_MESSAGE: 'Reautoriza', driveConfigured: async () => true, requireDriveAllowed: async () => undefined,
+  DriveError, DriveReconnectError, REAUTH_MESSAGE: 'Reautoriza', driveConfigured: async () => true,
   driveRequest: async (_db: unknown, _user: string, path: string, options: { allowMissing?: boolean; headers?: HeadersInit } = {}) => {
    drive.calls.push(path);
    const url = new URL(path, 'https://drive.test');

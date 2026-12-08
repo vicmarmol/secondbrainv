@@ -2,17 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, Brain, Check, Database, KeyRound, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { ArrowRight, Brain, Check, Database, FolderOpen, KeyRound, Loader2, LogOut, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { loadSampleData, signOut } from '@/services';
 import { beginNotionSync, stepNotionSync, syncNotion, startNotionConnect, completeNotionConnect } from '@/services/notion';
 import { connectWelcomeNotion } from '@/services/welcome';
-import { getIndexedDocuments } from '@/services/indexing';
+import { beginDriveSync, getDriveState, runSourceSync, stepDriveSync, type DriveState } from '@/services/drive';
+import { getConnectedSources, getIndexedDocuments } from '@/services/indexing';
+import { DriveFolderPicker } from './drive-folder-picker';
 import { skipIndexingForSession } from '@/lib/onboarding';
 import { setViewAs } from '@/lib/view-as';
 import { IndexingDone, IndexingProgress } from './connectors/indexing-progress';
 
-type Phase = 'indexing' | 'done' | 'error';
+type Phase = 'indexing' | 'choose' | 'done' | 'error';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function IndexingPage() {
@@ -23,7 +25,14 @@ export function IndexingPage() {
  const step = useServerFn(stepNotionSync);
  const start = useServerFn(startNotionConnect);
  const complete = useServerFn(completeNotionConnect);
+ const beginDrive = useServerFn(beginDriveSync);
+ const stepDrive = useServerFn(stepDriveSync);
+ const driveState = useServerFn(getDriveState);
  const [phase, setPhase] = useState<Phase>('indexing');
+ /** Which source the empty result talks about, and Drive's saved folders for its picker. */
+ const [driveOnly, setDriveOnly] = useState(false);
+ const [folders, setFolders] = useState<DriveState['folders']>([]);
+ const [pickerOpen, setPickerOpen] = useState(false);
  const [slow, setSlow] = useState(false);
  const [busy, setBusy] = useState<'reauth' | 'samples' | 'logout' | null>(null);
  const [actionError, setActionError] = useState<string | null>(null);
@@ -33,10 +42,22 @@ export function IndexingPage() {
  const run = useCallback(async () => {
   if (running.current) return;
   running.current = true; setPhase('indexing'); setSlow(false);
-  try { await syncNotion(begin, step, () => undefined); await counts.refetch(); setPhase('done'); }
+  try {
+   const sources = await getConnectedSources();
+   setDriveOnly(sources.drive && !sources.notion);
+   if (sources.notion) await syncNotion(begin, step, () => undefined);
+   if (sources.drive) {
+    // Drive has nothing to read until folders are chosen: that step comes first, as in every connection.
+    const chosen = (await driveState()).folders;
+    setFolders(chosen);
+    if (!chosen.length && !sources.notion) { setPhase('choose'); return; }
+    if (chosen.length) await runSourceSync(beginDrive, stepDrive, () => undefined);
+   }
+   await counts.refetch(); setPhase('done');
+  }
   catch { setPhase('error'); }
   finally { running.current = false; }
- }, [begin, step, counts]);
+ }, [begin, step, beginDrive, stepDrive, driveState, counts]);
  useEffect(() => { void run(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
  useEffect(() => { if (phase !== 'indexing') return; const t = window.setTimeout(() => setSlow(true), 60_000); return () => window.clearTimeout(t); }, [phase]);
 
@@ -74,7 +95,17 @@ export function IndexingPage() {
     <IndexingDone indexed={indexed} onChat={() => { void goChat(); }} variant="page"/>
     {blocked > 0 && <p className="indexing-note">{plural(blocked, 'página no se ha podido leer porque no está compartida', 'páginas no se han podido leer porque no están compartidas')} con la integración en Notion.</p>}
    </section>}
-   {phase === 'done' && indexed === 0 && <section className="indexing-card">
+   {phase === 'choose' && <section className="indexing-card">
+    <header className="welcome-heading"><h1>Elige qué carpetas quieres indexar</h1><p>Google Drive ya está conectado. Solo se leen las carpetas que elijas, con todo su contenido.</p></header>
+    <Button size="lg" onClick={() => setPickerOpen(true)}><FolderOpen aria-hidden="true"/>Elegir carpetas</Button>
+   </section>}
+   {phase === 'done' && indexed === 0 && driveOnly && <section className="indexing-card">
+    <header className="welcome-heading"><h1>No hemos encontrado documentos</h1><p>En las carpetas elegidas no hay archivos que se puedan indexar. Elige otras carpetas de tu Google Drive.</p></header>
+    <Button size="lg" onClick={() => setPickerOpen(true)} disabled={busy !== null}><FolderOpen aria-hidden="true"/>Elegir carpetas</Button>
+    <div className="welcome-sample"><Button variant="link" onClick={samples} disabled={busy !== null}>{busy === 'samples' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <Database aria-hidden="true"/>}Probar con datos de ejemplo</Button></div>
+    {actionError && <p role="alert" className="welcome-error">{actionError}</p>}
+   </section>}
+   {phase === 'done' && indexed === 0 && !driveOnly && <section className="indexing-card">
     <header className="welcome-heading"><h1>No hemos encontrado documentos</h1><p>Normalmente ocurre porque no has compartido ninguna página en Notion. Vuelve a autorizar y elige las páginas que quieres indexar.</p></header>
     <Button size="lg" onClick={reauthorize} disabled={busy !== null}>{busy === 'reauth' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <KeyRound aria-hidden="true"/>}Volver a autorizar</Button>
     <div className="welcome-sample"><Button variant="link" onClick={samples} disabled={busy !== null}>{busy === 'samples' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <Database aria-hidden="true"/>}Probar con datos de ejemplo</Button></div>
@@ -84,6 +115,7 @@ export function IndexingPage() {
     <header className="welcome-heading"><h1>No se ha podido completar la sincronización</h1><p>Inténtalo de nuevo. Si sigue fallando, revisa la conexión en la página de Conexiones.</p></header>
     <Button size="lg" onClick={() => void run()}><RefreshCw aria-hidden="true"/>Reintentar</Button>
    </section>}
+   {(phase === 'choose' || (phase === 'done' && driveOnly)) && <DriveFolderPicker open={pickerOpen} onOpenChange={setPickerOpen} initial={folders} onSaved={saved => { setFolders(saved); if (saved.length) void run(); }}/>}
    <footer className="welcome-footer"><Button variant="ghost" size="sm" onClick={logout} disabled={busy !== null}>{busy === 'logout' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <LogOut aria-hidden="true"/>}Cerrar sesión</Button></footer>
   </div>
  </main>;

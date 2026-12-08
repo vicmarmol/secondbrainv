@@ -6,6 +6,9 @@ import type { Connection } from '@/types/second-brain';
 /** Line 3 of the card: shown only when there is something to tell the user. */
 export interface SourceNotice { id: string; text: string; tone?: 'muted' | 'danger'; action?: { label: string; onClick: () => void } }
 
+/** Step shown before the provider's consent window, when the user should know what to expect there. */
+export interface AuthorizeNotice { title: string; text: string; how: string; confirm: string }
+
 /** Box "Qué se indexa": what the user chose in this source and how to change it. */
 export interface SourceIndexed {
  /** "3 carpetas seleccionadas", "12 páginas compartidas"; null while it loads or when nothing is chosen. */
@@ -51,6 +54,8 @@ export interface SourceIntegration {
  progressMax?: number;
  /** Lines shown after a sync started from the card. */
  resultLines(progress: SyncProgress): string[];
+ /** When set, the card shows it and only goes to the provider after the user continues. */
+ authorizeNotice?: AuthorizeNotice;
  authorize(mode: 'connect' | 'reauthorize'): Promise<void>;
  /** Opens the selection step ("Editar"). Must call the `onSelectionSaved` it was given once the choice is saved. */
  editSelection(): void | Promise<void>;

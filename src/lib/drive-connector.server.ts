@@ -1,4 +1,4 @@
-import { DriveError, DriveReconnectError, REAUTH_MESSAGE, driveConfigured, driveRequest, requireDriveAllowed } from './drive.server';
+import { DriveError, DriveReconnectError, REAUTH_MESSAGE, driveConfigured, driveRequest } from './drive.server';
 import { joinPath } from './drive-folders';
 import { cleanText, countIndexed, driveKind, driveProgressSchema, fallbackUrl, fileChange, fileListParams, isFolder, MAX_PDF_BYTES, noteTooLarge, noteUnsupported, pdfText, slidesText, sourceVersion, tooLarge, type DriveProgress, type PendingFile } from './drive-sync';
 import { contentHash, SUMMARY_LENGTH } from './notion';
@@ -121,7 +121,6 @@ export const driveConnector: SourceConnector = {
   return { message: error instanceof DriveError ? error.message : 'La sincronización de Google Drive no ha podido completarse. Vuelve a intentarlo; tus documentos se conservan.', disconnect: false };
  },
  async step({ db, userId, run, connection }) {
-  await requireDriveAllowed(db, userId);
   if (connection.needs_reauth) throw new DriveReconnectError(REAUTH_MESSAGE);
   const progress: DriveProgress = driveProgressSchema.parse(run.progress ?? {});
   const summary = progress.summary;

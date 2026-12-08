@@ -1,6 +1,6 @@
 import { appUserReconnectRequired, callAsAppUser } from '@/integrations/lovable/appUserConnector';
 import { getConnectionKeyForUser } from './appUserConnections.server';
-import { DRIVE_ADMIN_ONLY, DRIVE_CONNECTOR_ID, DRIVE_SCOPES } from './drive';
+import { DRIVE_CONNECTOR_ID, DRIVE_SCOPES } from './drive';
 import type { Db } from './sync/types';
 
 export const gatewayBaseUrl = 'https://connector-gateway.lovable.dev';
@@ -8,12 +8,6 @@ export const REAUTH_MESSAGE = 'Tu acceso a Google Drive necesita renovarse. Puls
 export class DriveError extends Error {}
 export class DriveReconnectError extends DriveError {}
 
-/** Server-side gate for the temporary admin-only rollout; the UI flag alone is not a permission. */
-export async function requireDriveAllowed(db: Db, userId: string) {
- if (!DRIVE_ADMIN_ONLY) return;
- const role = await db.rpc('has_role', { _user_id: userId, _role: 'admin' });
- if (role.error || role.data !== true) throw new DriveError('Google Drive todavía no está disponible para tu cuenta.');
-}
 export async function driveConfigured(userId: string) { return !!await getConnectionKeyForUser(userId, DRIVE_CONNECTOR_ID); }
 
 /**

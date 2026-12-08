@@ -9,7 +9,7 @@ export const Route = createFileRoute('/_authenticated/bienvenida')({
   { title: 'Conecta tu primera herramienta · Second Brain' },
   { name: 'description', content: 'Conecta tus fuentes personales o explora Second Brain con datos de ejemplo.' },
   { property: 'og:title', content: 'Conecta tu primera herramienta · Second Brain' },
-  { property: 'og:description', content: 'Empieza tu espacio de conocimiento conectando Notion.' },
+  { property: 'og:description', content: 'Empieza tu espacio de conocimiento conectando Notion o Google Drive.' },
   { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
  ] }),
  component: WelcomePage,
