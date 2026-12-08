@@ -27,7 +27,7 @@ export interface FreeDay {
  day: string; slots: FreeSlot[];
  /** Events that take time inside the hours looked at. */
  busy: AgendaEvent[];
- /** All-day events of that day that do not block (not marked "Ocupado" in Google). */
+ /** All-day events of that day (also those spanning several days): they never block and are always named. */
  passive: AgendaEvent[];
  /** The hours looked at are already gone (today, later than them). */
  elapsed: boolean;
@@ -129,8 +129,8 @@ export function madridInstant(day: string, minutes: number): number {
  const wall = Date.parse(`${day}T00:00:00Z`) + minutes * 60_000;
  return wall - offsetMs(wall - offsetMs(wall));
 }
-/** Timed events take their time unless marked "Disponible"; all-day ones only when marked "Ocupado" in Google. */
-export const blocksTime = (details: EventDetails) => details.allDay ? details.busy === true : details.busy !== false;
+/** Timed events take their time unless marked "Disponible" in Google. All-day events never do: they are named as context of the day. */
+export const blocksTime = (details: EventDetails) => !details.allDay && details.busy !== false;
 function interval(details: EventDetails): { start: number; end: number } {
  return details.allDay ? { start: madridInstant(details.start, 0), end: madridInstant(details.end, 24 * 60) } : { start: Date.parse(details.start), end: Date.parse(details.end) };
 }
@@ -184,6 +184,7 @@ function listed(events: AgendaEvent[], withTime: boolean): { text: string; event
  return { text: shown.map(event => withTime ? `${name(event)} (${eventTime(event.details)})` : name(event)).join(', ') + (events.length > shown.length ? ` y ${events.length - shown.length} más` : ''), events: shown };
 }
 
+const allDayLabel = (event: AgendaEvent) => event.details.start === event.details.end ? `${name(event)} (todo el día)` : `${name(event)} (todo el día, del ${dayLabel(event.details.start)} al ${dayLabel(event.details.end)})`;
 /** The whole answer, written by the app: gaps in order, each with the events that bound it. `cited` are the events it names. */
 export function freeAnswer(options: { label: string; request: FreeRequest; days: FreeDay[]; calendars: string[]; live: boolean; stale: boolean; syncedAt: string | null; shortened: boolean }): { text: string; cited: AgendaEvent[]; slots: number } {
  const { request, days } = options;
@@ -207,8 +208,8 @@ export function freeAnswer(options: { label: string; request: FreeRequest; days:
    }
   }
   if (day.passive.length) {
-   const passive = listed(day.passive, false); passive.events.forEach(event => cited.add(event));
-   lines.push(`${several ? '- ' : '\n'}Todo el día, sin ocupar tu tiempo: ${passive.text}.`);
+   const shown = day.passive.slice(0, MAX_NAMED_PER_DAY); shown.forEach(event => cited.add(event));
+   lines.push(`${several ? '- ' : '\n'}Ese día también tienes: ${shown.map(allDayLabel).join(', ')}${day.passive.length > shown.length ? ` y ${day.passive.length - shown.length} más` : ''}.`);
   }
  }
  const where = `${options.label}, ${request.label}`;
@@ -218,7 +219,7 @@ export function freeAnswer(options: { label: string; request: FreeRequest; days:
   [head, ...(several ? lines : ['', ...lines])].join('\n').trim(),
   total > shown ? `Hay más huecos: te muestro los primeros ${MAX_FREE_SLOTS}.` : '',
   options.shortened ? `Solo he mirado ${MAX_FREE_DAYS} días. Pregúntame por un periodo más corto para ver el resto.` : '',
-  `Cuento como ocupado los eventos con hora y los de todo el día marcados como «Ocupado» en Google Calendar.${calendarsNote(options.calendars)}`,
+  `Cuento como ocupado solo los eventos con hora; los de todo el día no bloquean y los menciono aparte.${calendarsNote(options.calendars)}`,
   options.stale ? staleNote(options.syncedAt) : '',
  ].filter(Boolean).join('\n\n');
  return { text, cited: [...cited], slots: total };

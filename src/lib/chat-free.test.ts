@@ -76,17 +76,20 @@ describe('gaps worked out from the events', () => {
   const trip = event('Viaje', at('2026-12-09', '18:00'), at('2026-12-11', '10:00'));
   expect(gaps(freeDays({ from: '2026-12-09', to: '2026-12-11' }, whole, [trip], null))).toEqual([['08:00-18:00'], [], ['10:00-22:00']]);
  });
- it('lets all-day events block only when Google marks them as busy', () => {
+ it('never lets all-day events block, even when Google marks them as busy, and always names them', () => {
   const birthday = event('Cumpleaños', '2026-12-09', '2026-12-09', { busy: false });
-  const old = event('Sin dato', '2026-12-09', '2026-12-09');
   const holidays = event('Vacaciones', '2026-12-08', '2026-12-10', { busy: true });
   expect(blocksTime(birthday.details)).toBe(false);
-  expect(blocksTime(old.details)).toBe(false);
-  expect(blocksTime(holidays.details)).toBe(true);
-  const free = freeDays(day, whole, [birthday, old], null);
-  expect(gaps(free)).toEqual([['08:00-22:00']]);
-  expect(free[0]!.passive.map(e => e.title)).toEqual(['Cumpleaños', 'Sin dato']);
-  expect(gaps(freeDays(day, whole, [holidays], null))).toEqual([[]]);
+  expect(blocksTime(holidays.details)).toBe(false);
+  const meeting = event('Dentista', at('2026-12-09', '10:00'), at('2026-12-09', '11:00'));
+  const free = freeDays(day, whole, [birthday, holidays, meeting], null);
+  expect(gaps(free)).toEqual([['08:00-10:00', '11:00-22:00']]);
+  expect(free[0]!.passive.map(e => e.title)).toEqual(['Cumpleaños', 'Vacaciones']);
+  const answer = freeAnswer({ calendars: [], live: false, stale: false, syncedAt: null, shortened: false, label: 'el miércoles', request: whole, days: free });
+  expect(answer.text).toContain('Ese día también tienes: «Cumpleaños» (todo el día), «Vacaciones» (todo el día, del martes, 8 de diciembre de 2026 al jueves, 10 de diciembre de 2026).');
+  expect(answer.cited.map(e => e.title)).toEqual(['Dentista', 'Cumpleaños', 'Vacaciones']);
+  // Named on every day it covers, also a day without gaps to list.
+  expect(freeDays({ from: '2026-12-08', to: '2026-12-11' }, whole, [holidays], null).map(d => d.passive.length)).toEqual([1, 1, 1, 0]);
  });
  it('lets a timed event marked as free not block', () => {
   expect(gaps(freeDays(day, whole, [event('Recordatorio', at('2026-12-09', '10:00'), at('2026-12-09', '11:00'), { busy: false })], null))).toEqual([['08:00-22:00']]);
