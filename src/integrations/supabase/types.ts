@@ -263,6 +263,7 @@ export type Database = {
           source_modified_at: string | null
           source_version: string | null
           status: Database["public"]["Enums"]["document_status"]
+          status_reason: string | null
           summary: string
           tags: string[]
           title: string
@@ -289,6 +290,7 @@ export type Database = {
           source_modified_at?: string | null
           source_version?: string | null
           status?: Database["public"]["Enums"]["document_status"]
+          status_reason?: string | null
           summary?: string
           tags?: string[]
           title: string
@@ -314,6 +316,7 @@ export type Database = {
           source_modified_at?: string | null
           source_version?: string | null
           status?: Database["public"]["Enums"]["document_status"]
+          status_reason?: string | null
           summary?: string
           tags?: string[]
           title?: string
@@ -801,7 +804,12 @@ export type Database = {
         | "granola"
         | "garmin"
         | "gmail"
-      document_status: "indexado" | "procesando" | "error" | "sin_texto"
+      document_status:
+        | "indexado"
+        | "procesando"
+        | "error"
+        | "sin_texto"
+        | "revisar"
       document_type:
         | "nota"
         | "pdf"
@@ -810,6 +818,7 @@ export type Database = {
         | "documento"
         | "presentacion"
         | "transcripcion"
+        | "presentacion_html"
       message_role: "user" | "assistant"
       sync_status: "en_curso" | "completada" | "error"
     }
@@ -950,7 +959,13 @@ export const Constants = {
         "garmin",
         "gmail",
       ],
-      document_status: ["indexado", "procesando", "error", "sin_texto"],
+      document_status: [
+        "indexado",
+        "procesando",
+        "error",
+        "sin_texto",
+        "revisar",
+      ],
       document_type: [
         "nota",
         "pdf",
@@ -959,6 +974,7 @@ export const Constants = {
         "documento",
         "presentacion",
         "transcripcion",
+        "presentacion_html",
       ],
       message_role: ["user", "assistant"],
       sync_status: ["en_curso", "completada", "error"],

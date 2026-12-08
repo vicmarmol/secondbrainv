@@ -13,6 +13,7 @@ import { shortDate, timeAgo } from '@/lib/relative-time';
 import type { Connection } from '@/types/second-brain';
 import { DocumentCountLink } from '../document-count-link';
 import { SyncHistory } from '../sync-history';
+import { AuthorizeNoticeDialog } from './authorize-notice';
 import { IndexingDone, IndexingProgress } from './indexing-progress';
 import type { SourceNotice, UseSourceIntegration } from './types';
 
@@ -34,6 +35,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  /** Exact number of documents the disconnection removes, read when the confirmation opens. */
  const [toRemove, setToRemove] = useState<{ visible: number; hidden: number } | 'error' | null>(null);
  const [showAll, setShowAll] = useState(false);
+ /** Which authorisation is waiting behind the integration's notice. */
+ const [noticeFor, setNoticeFor] = useState<'connect' | 'reauthorize' | null>(null);
  const [history, setHistory] = useState<SyncHistoryLine[]>([]);
  const [historyError, setHistoryError] = useState(false);
  const refreshHistory = useCallback(async () => {
@@ -79,6 +82,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   if (!authorized || mode !== 'connect') return;
   if (integration.selection === 'picker') void integration.editSelection(); else void sync();
  }
+ /** Step "autorizar": through the integration's notice first, when it has one. */
+ function startConnect(mode: 'connect' | 'reauthorize') { if (integration.authorizeNotice) setNoticeFor(mode); else void connect(mode); }
  async function edit() {
   setError(null); setBusy(true);
   try { await integration.editSelection(); }
@@ -113,9 +118,9 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
      {(needsReauth || connection.attention) && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">{needsReauth ? 'Necesita reautorizar' : 'Requiere atención'}</span>}
     </div>
    <div className="flex flex-wrap gap-2">
-    {!connected && <Button size="sm" disabled={busy || !integration.loaded} onClick={() => { void connect('connect'); }}>{busy ? <Loader2 className="animate-spin"/> : <Plug/>}Conectar</Button>}
+    {!connected && <Button size="sm" disabled={busy || !integration.loaded} onClick={() => startConnect('connect')}>{busy ? <Loader2 className="animate-spin"/> : <Plug/>}Conectar</Button>}
     {connected && integration.canSync && <Button variant="outline" size="sm" disabled={working || needsReauth} onClick={() => { void sync(); }}>{syncing ? <Loader2 className="animate-spin"/> : <RefreshCw/>}{resumable && !syncing ? 'Reanudar sincronización' : integration.syncLabel ?? 'Sincronizar ahora'}</Button>}
-    {connected && <Button variant={needsReauth ? 'default' : 'outline'} size="sm" disabled={working} onClick={() => { void connect('reauthorize'); }}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}Reautorizar</Button>}
+    {connected && <Button variant={needsReauth ? 'default' : 'outline'} size="sm" disabled={working} onClick={() => startConnect('reauthorize')}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}Reautorizar</Button>}
     {(connected || integration.canDisconnect) && <Button variant="ghost" size="sm" disabled={working} onClick={askDisconnect}><Unplug/>Desconectar</Button>}
    </div>
   </div>
@@ -153,6 +158,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   {connected && !syncing && integration.pendingNote && <p className="mt-3 text-sm text-muted-foreground">{integration.pendingNote}</p>}
   {(error ?? integration.loadError) && <p role="alert" className="mt-3 text-sm text-destructive">{error ?? integration.loadError}</p>}
   {integration.extras}
+  {integration.authorizeNotice && <AuthorizeNoticeDialog notice={integration.authorizeNotice} open={noticeFor !== null} onOpenChange={open => { if (!open) setNoticeFor(null); }} onContinue={() => { const mode = noticeFor; setNoticeFor(null); if (mode) void connect(mode); }}/>}
   <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
    <AlertDialogContent>
     <AlertDialogHeader>

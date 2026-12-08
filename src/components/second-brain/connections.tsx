@@ -7,7 +7,6 @@ import { timeAgo } from '@/lib/relative-time';
 import type { Connection, Source } from '@/types/second-brain';
 import { SourceConnectionCard } from './connectors/source-connection-card';
 import { sourceIntegrations } from './connectors/registry';
-import { driveAvailableFor } from '@/services/drive';
 import { DocumentCountLink } from './document-count-link';
 import { syncResultMessage, sourceParam } from '@/lib/library-links';
 import { useNavigate } from '@tanstack/react-router';
@@ -23,7 +22,7 @@ type ConnectionSource = {
 
 const connectionSources: ConnectionSource[] = [
  { source: 'Notion', name: 'Notion', description: 'Tus notas y páginas', available: true },
- { source: 'Drive', name: 'Google Drive', description: 'Tus documentos y PDFs', available: false },
+ { source: 'Drive', name: 'Google Drive', description: 'Tus documentos y archivos', available: true },
  { source: 'Granola', name: 'Granola', description: 'Notas de tus reuniones', available: false },
  { source: 'Dropbox', name: 'Dropbox', description: 'Tus archivos', available: false },
  { source: 'Garmin', name: 'Garmin / Strava', description: 'Tu actividad deportiva', available: false },
@@ -31,7 +30,7 @@ const connectionSources: ConnectionSource[] = [
  { source: 'WhatsApp', name: 'WhatsApp', description: 'Tus mensajes', available: false },
 ];
 
-export function ConnectionsView({ admin = false }: { admin?: boolean }) {
+export function ConnectionsView() {
  const [items, setItems] = useState<Connection[] | null>(null);
  const [error, setError] = useState<string | null>(null);
  const [busy, setBusy] = useState<string | null>(null);
@@ -68,10 +67,8 @@ export function ConnectionsView({ admin = false }: { admin?: boolean }) {
  }
  if (error) return <div className="future-page"><p>{error}</p></div>;
  if (!items) return <div className="future-page"><p>Cargando conexiones…</p></div>;
- // Drive is temporarily admin-only (DRIVE_ADMIN_ONLY in src/lib/drive.ts); the same single flag still decides the group.
- const sources = connectionSources.map(source => source.source === 'Drive' ? { ...source, available: driveAvailableFor(admin) } : source);
- const available = sources.filter(source => source.available);
- const upcoming = sources.filter(source => !source.available);
+ const available = connectionSources.filter(source => source.available);
+ const upcoming = connectionSources.filter(source => !source.available);
  return <div className="mx-auto w-full max-w-3xl overflow-y-auto p-6">
   <h1 className="text-2xl font-semibold">Conexiones</h1>
   <p className="mt-1 text-sm text-muted-foreground">Tus fuentes de información, en un solo lugar.</p>

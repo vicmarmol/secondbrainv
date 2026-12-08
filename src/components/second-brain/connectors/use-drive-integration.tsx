@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { beginDriveSync, completeDriveConnect, disconnectDrive, getDriveState, startDriveConnect, stepDriveSync, type DriveState } from '@/services/drive';
+import { DRIVE_AUTHORIZE_NOTICE, beginDriveSync, completeDriveConnect, disconnectDrive, getDriveState, startDriveConnect, stepDriveSync, type DriveState } from '@/services/drive';
 import { driveSummaryLines, driveSummaryOf, driveTypeLabel, unsupportedLabel } from '@/lib/drive-sync';
 import { folderCountLabel } from '@/lib/drive-folders';
 import { authorizeDrive } from '../drive-authorize';
@@ -30,7 +30,7 @@ export function useDriveIntegration({ lastRun, onSelectionSaved }: SourceIntegra
  const unsupported = folders.length ? summary?.unsupported ?? 0 : 0;
  const listed = summary?.unsupportedFiles ?? [];
  return {
-  name: 'Google Drive', libraryParam: 'drive', tagline: 'Tus documentos y PDFs · Solo lectura',
+  name: 'Google Drive', libraryParam: 'drive', tagline: 'Tus documentos y archivos',
   loaded: state !== null, loadError, connected, canDisconnect: connected,
   account: state?.email ?? null, connectedAt: state?.connectedAt ?? null, needsReauth: state?.needsReauth === true,
   notices: unsupported > 0 ? [{ id: 'unsupported', text: unsupportedLabel(unsupported), action: { label: 'Ver cuáles', onClick: () => setListOpen(true) } }] : [],
@@ -43,6 +43,7 @@ export function useDriveIntegration({ lastRun, onSelectionSaved }: SourceIntegra
   progressLabel: progress => `${progress.processed} ${progress.processed === 1 ? 'archivo revisado' : 'archivos revisados'}`,
   // The per-type breakdown is saved with the run, which the card has reloaded by the time the sync ends.
   resultLines: progress => summary ? driveSummaryLines(summary) : [`${progress.newDocuments} documentos nuevos · ${progress.updatedDocuments} actualizados`],
+  authorizeNotice: DRIVE_AUTHORIZE_NOTICE,
   authorize: () => authorizeDrive(startConnect, completeConnect),
   editSelection() { setPickerOpen(true); },
   begin, step, disconnect, reload,
@@ -53,7 +54,7 @@ export function useDriveIntegration({ lastRun, onSelectionSaved }: SourceIntegra
     onSelectionSaved();
    }}/>}
    <Dialog open={listOpen} onOpenChange={setListOpen}><DialogContent>
-    <DialogHeader><DialogTitle>Archivos no compatibles</DialogTitle><DialogDescription>Están en tus carpetas elegidas, pero de momento solo se indexan documentos y presentaciones de Google, PDF y transcripciones .vtt.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>Archivos no compatibles</DialogTitle><DialogDescription>Están en tus carpetas elegidas, pero de momento solo se indexan documentos y presentaciones de Google, PDF, transcripciones .vtt y presentaciones .html. Las imágenes, estilos, scripts y fuentes que acompañan a una presentación no aparecen aquí.</DialogDescription></DialogHeader>
     {listed.length === 0
      ? <p className="text-sm text-muted-foreground">La lista de nombres estará disponible después de la próxima sincronización.</p>
      : <ul className="max-h-80 space-y-1.5 overflow-y-auto text-sm">{listed.map((file, index) => <li key={`${index}-${file.name}`} className="flex items-baseline justify-between gap-3"><span className="min-w-0 break-words">{file.name}</span><span className="shrink-0 text-xs text-muted-foreground">{driveTypeLabel(file.mimeType, file.name)}</span></li>)}</ul>}

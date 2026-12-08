@@ -12,10 +12,9 @@ const target = z.discriminatedUnion('kind', [
  z.object({ kind: z.literal('search'), term: z.string().trim().min(2).max(100) }),
 ]);
 
-/** Same gates as connecting: active access, the temporary admin-only rollout and a connected Drive. */
+/** Same gates as connecting: active access and a connected Drive. */
 async function driveConnection(db: Db, userId: string) {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(db);
- const { requireDriveAllowed } = await import('./drive.server'); await requireDriveAllowed(db, userId);
  const { data: row, error } = await db.from('connections').select('id,status').eq('user_id', userId).eq('source', 'drive').single();
  if (error || !row || row.status !== 'conectado') throw new Error('Conecta tu cuenta de Google Drive.');
  return row;

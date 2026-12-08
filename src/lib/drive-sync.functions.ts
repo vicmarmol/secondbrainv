@@ -6,7 +6,6 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 export const beginDriveSync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
  const { supabase: db, userId } = context;
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(db);
- const { requireDriveAllowed } = await import('./drive.server'); await requireDriveAllowed(db, userId);
  const { data: connection, error } = await db.from('connections').select('id').eq('user_id', userId).eq('source', 'drive').single();
  if (error || !connection) throw new Error('No se ha encontrado tu conexión de Google Drive.');
  const { startSync } = await import('./sync/engine.server');
@@ -16,7 +15,6 @@ export const beginDriveSync = createServerFn({ method: 'POST' }).middleware([req
 });
 export const stepDriveSync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ runId: z.string().uuid() })).handler(async ({ context, data }) => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
- const { requireDriveAllowed } = await import('./drive.server'); await requireDriveAllowed(context.supabase, context.userId);
  const { stepSync } = await import('./sync/engine.server');
  return stepSync(context.supabase, context.userId, data.runId);
 });

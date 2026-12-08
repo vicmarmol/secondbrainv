@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { LIBRARY_SOURCES, sourceDisplayName, sourceFromParam, sourceParam } from '@/lib/library-links';
+import { activeFilter, filterOptionLabel, libraryFilterOptions, sourceDisplayName, sourceFromParam, sourceParam } from '@/lib/library-links';
 import { Search, Plug, X, Info, ExternalLink, Plus, EyeOff, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -12,8 +12,6 @@ import type { Document } from '@/types/second-brain';
 import { TypeIcon, formatDate } from './message';
 import { InaccessibleHelpDialog } from './inaccessible-help';
 
-const sources = LIBRARY_SOURCES;
-const types = [['nota', 'Nota'], ['PDF', 'PDF'], ['reunión', 'Reunión'], ['entreno', 'Entreno'], ['documento', 'Documento'], ['presentación', 'Presentación'], ['transcripción', 'Transcripción']] as const;
 const ranges = [['all', 'Cualquier fecha'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['older', 'Hace más de 30 días']] as const;
 const DAY = 86_400_000;
 
@@ -23,19 +21,20 @@ export function LibraryView() {
  const [query, setQuery] = useState('');
  const search = useSearch({ strict: false });
  const navigate = useNavigate();
- const source = sourceFromParam(search.fuente);
  const setSource = (value: string) => { void navigate({ to: '/biblioteca', search: value === 'all' ? {} : { fuente: sourceParam(value) }, replace: true }); };
- const [type, setType] = useState('all');
+ const [chosenType, setType] = useState('all');
  const [range, setRange] = useState('all');
  const [showExcluded, setShowExcluded] = useState(false);
  const [showInaccessible, setShowInaccessible] = useState(false);
  const [helpOpen, setHelpOpen] = useState(false);
  const [selectedId, setSelectedId] = useState<string | null>(null);
  useEffect(() => { getDocuments({ includeExcluded: true, includeInaccessible: true }).then(setDocs).catch((e: Error) => setError(e.message)); }, []);
+ const available = useMemo(() => (docs ?? []).filter(d => (showExcluded || !d.excluded) && (showInaccessible || !d.inaccessible)), [docs, showExcluded, showInaccessible]);
+ const options = useMemo(() => libraryFilterOptions(available), [available]);
+ const source = sourceFromParam(search.fuente, options.sources);
+ const type = activeFilter(chosenType, options.types);
  const newest = useMemo(() => Math.max(...(docs ?? []).map(d => Date.parse(d.date)), Date.now()), [docs]);
- const visible = useMemo(() => (docs ?? []).filter(d => {
-  if (!showExcluded && d.excluded) return false;
-  if (!showInaccessible && d.inaccessible) return false;
+ const visible = useMemo(() => available.filter(d => {
   if (source !== 'all' && d.source !== source) return false;
   if (type !== 'all' && d.type !== type) return false;
   const age = (newest - Date.parse(d.date)) / DAY;
@@ -44,10 +43,10 @@ export function LibraryView() {
   if (range === 'older' && age <= 30) return false;
   const q = query.trim().toLocaleLowerCase('es');
   return !q || `${d.title} ${d.summary} ${d.tags.join(' ')}`.toLocaleLowerCase('es').includes(q);
- }), [docs, showExcluded, showInaccessible, source, type, range, query, newest]);
+ }), [available, source, type, range, query, newest]);
  const excludedCount = (docs ?? []).filter(d => d.excluded).length;
  const inaccessibleCount = (docs ?? []).filter(d => d.inaccessible).length;
- const availableCount = (docs ?? []).filter(d => (showExcluded || !d.excluded) && (showInaccessible || !d.inaccessible)).length;
+ const availableCount = available.length;
  const selected = docs?.find(d => d.id === selectedId) ?? null;
  const replace = (doc: Document) => setDocs(prev => prev?.map(d => d.id === doc.id ? doc : d) ?? prev);
  if (docs && docs.length === 0) return <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><p>Todavía no hay documentos. Conecta una fuente para indexarlos.</p><div className="mt-7"><Button asChild><Link to="/conexiones">Ir a Conexiones</Link></Button></div></div>;
@@ -56,8 +55,8 @@ export function LibraryView() {
    <div className="library-head"><div><div className="flex items-baseline justify-between gap-3"><h1>Biblioteca</h1><Link to="/conexiones" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Gestionar conexiones</Link></div><p>El índice de lo que vive en tus fuentes. Los documentos se añaden al sincronizar tus conexiones.</p></div><span className="library-count">{docs ? `${visible.length} de ${availableCount} documentos` : ''}</span></div>
    <div className="library-filters">
     <label className="library-search"><Search size={15}/><input aria-label="Buscar en la biblioteca" placeholder="Buscar por título, contenido o etiqueta…" value={query} onChange={e => setQuery(e.target.value)}/></label>
-    <select aria-label="Fuente" value={source} onChange={e => setSource(e.target.value)}><option value="all">Todas las fuentes</option>{sources.map(s => <option key={s} value={s}>{sourceDisplayName(s)}</option>)}</select>
-    <select aria-label="Tipo" value={type} onChange={e => setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+    <select aria-label="Fuente" value={source} onChange={e => setSource(e.target.value)}><option value="all">Todas las fuentes</option>{options.sources.map(o => <option key={o.value} value={o.value}>{filterOptionLabel(o)}</option>)}</select>
+    <select aria-label="Tipo" value={type} onChange={e => setType(e.target.value)}><option value="all">Todos los tipos</option>{options.types.map(o => <option key={o.value} value={o.value}>{filterOptionLabel(o)}</option>)}</select>
     <select aria-label="Fecha" value={range} onChange={e => setRange(e.target.value)}>{ranges.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     <label className="library-toggle"><Switch checked={showExcluded} onCheckedChange={setShowExcluded} aria-label="Mostrar excluidos"/>Mostrar excluidos{excludedCount > 0 && <span>{excludedCount}</span>}</label>
    </div>
@@ -80,6 +79,7 @@ export function LibraryView() {
 function DocumentStatus({ doc }: { doc: Document }) {
  const pill = <span className="status-pill" data-status={doc.status}>{doc.status}</span>;
  if (doc.status === 'Sin texto') return <TooltipProvider><Tooltip><TooltipTrigger asChild><span tabIndex={0}>{pill}</span></TooltipTrigger><TooltipContent className="max-w-72">Este PDF no tiene texto seleccionable (parece escaneado), así que no se puede buscar en su contenido.</TooltipContent></Tooltip></TooltipProvider>;
+ if (doc.status === 'Revisar') return <TooltipProvider><Tooltip><TooltipTrigger asChild><span tabIndex={0}>{pill}</span></TooltipTrigger><TooltipContent className="max-w-72">{doc.statusReason ?? 'Se ha extraído muy poco texto de este documento.'}</TooltipContent></Tooltip></TooltipProvider>;
  if (!doc.inaccessible) return pill;
  return <TooltipProvider><Tooltip><TooltipTrigger asChild><span tabIndex={0}>{pill}</span></TooltipTrigger><TooltipContent className="max-w-72">Esta página ya no está compartida con la integración. Compártela en Notion para mantenerla actualizada</TooltipContent></Tooltip></TooltipProvider>;
 }
@@ -100,7 +100,7 @@ export function DocumentPanel({ doc, onClose, onChange }: { doc: Document; onClo
   <div className="preview-header"><span>Ficha del índice</span><Button variant="ghost" size="icon" aria-label="Cerrar vista previa" onClick={onClose}><X/></Button></div>
   <div className="preview-content">
    <TypeIcon type={doc.type} className="text-primary"/><h2>{doc.title}</h2>
-   <div className="preview-metadata"><div><span>Fuente</span>{sourceDisplayName(doc.source)}</div><div><span>Tipo</span><span className="capitalize">{doc.type}</span></div>{doc.folderPath && <div><span>Carpeta</span><span className="break-words">{doc.folderPath}</span></div>}{doc.originalName && <div><span>Archivo original</span><span className="break-all">{doc.originalName}</span></div>}<div><span>{doc.type === 'transcripción' && doc.title.startsWith('Transcripción · ') ? 'Fecha de la sesión' : 'Modificado en la fuente'}</span>{formatDate(doc.date)}</div><div><span>Indexado</span>{doc.createdAt ? formatDate(doc.createdAt.slice(0, 10)) : '—'}</div><div><span>Estado</span><DocumentStatus doc={doc}/></div>{doc.updatedAt && <div><span>Última actualización</span>{formatDate(doc.updatedAt.slice(0, 10))}</div>}</div>
+   <div className="preview-metadata"><div><span>Fuente</span>{sourceDisplayName(doc.source)}</div><div><span>Tipo</span><span className="capitalize">{doc.type}</span></div>{doc.folderPath && <div><span>Carpeta</span><span className="break-words">{doc.folderPath}</span></div>}{doc.originalName && <div><span>Archivo original</span><span className="break-all">{doc.originalName}</span></div>}<div><span>{doc.sessionDate || (doc.type === 'transcripción' && doc.title.startsWith('Transcripción · ')) ? 'Fecha de la sesión' : 'Modificado en la fuente'}</span>{formatDate(doc.date)}</div><div><span>Indexado</span>{doc.createdAt ? formatDate(doc.createdAt.slice(0, 10)) : '—'}</div><div><span>Estado</span><DocumentStatus doc={doc}/></div>{doc.status === 'Revisar' && doc.statusReason && <div><span>Motivo</span><span className="break-words">{doc.statusReason}</span></div>}{doc.updatedAt && <div><span>Última actualización</span>{formatDate(doc.updatedAt.slice(0, 10))}</div>}</div>
    <h3>Resumen</h3><p className="text-muted-foreground">{doc.summary}</p>
    <h3>Etiquetas</h3>
    <div className="tag-list">{doc.tags.map(t => <span key={t} className="tag-chip">{t}{editable && <button type="button" aria-label={`Quitar etiqueta ${t}`} disabled={saving} onClick={() => run(() => updateDocumentTags(doc.id, doc.tags.filter(x => x !== t)))}><X size={11}/></button>}</span>)}{!doc.tags.length && <span className="text-xs text-muted-foreground">Sin etiquetas</span>}</div>

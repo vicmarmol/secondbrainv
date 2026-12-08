@@ -12,7 +12,7 @@ describe('guardar desde el chat', () => {
  });
  it('reconoce fuentes y peticiones de guardado', () => {
   expect(sourceFromName('Google Drive')).toBe('drive');
-  expect(sourceFromName('Strava')).toBe('garmin');
+  expect(sourceFromName('Strava')).toBeNull(); expect(sourceFromName('Granola')).toBeNull();
   expect(SAVE_PATTERN.test('apunta que tengo médico')).toBe(true);
   expect(SAVE_PATTERN.test('¿qué es Product Builder?')).toBe(false);
  });

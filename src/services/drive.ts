@@ -3,5 +3,5 @@ export { getDriveState, startDriveConnect, completeDriveConnect, disconnectDrive
 export { listDriveFolders, resolveDriveFolder, saveDriveFolders } from '@/lib/drive-folders.functions';
 export { beginDriveSync, stepDriveSync } from '@/lib/drive-sync.functions';
 export { runSourceSync } from './source-sync';
-export { driveAvailableFor } from '@/lib/drive';
+export { DRIVE_AUTHORIZE_NOTICE } from '@/lib/drive';
 export type DriveState = Awaited<ReturnType<typeof getDriveState>>;
