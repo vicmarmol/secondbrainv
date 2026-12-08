@@ -37,8 +37,7 @@ export function useCalendarIntegration({ lastRun, onSelectionSaved }: SourceInte
    items: calendars.map(calendar => ({ id: calendar.id, label: calendar.name })),
    prompt: calendars.length ? null : { text: 'Elige qué calendarios quieres indexar', action: 'Elegir calendarios' },
   },
-  // The chat does not read events yet (step 4 of the plan).
-  selection: 'picker', canSync: calendars.length > 0, askReady: false,
+  selection: 'picker', canSync: calendars.length > 0,
   progressLabel: progress => `${progress.processed} ${progress.processed === 1 ? 'evento revisado' : 'eventos revisados'}`,
   // The breakdown is saved with the run, which the card has reloaded by the time the sync ends.
   resultLines: progress => summary ? calendarSummaryLines(summary) : [`${progress.newDocuments} eventos nuevos · ${progress.updatedDocuments} actualizados`],

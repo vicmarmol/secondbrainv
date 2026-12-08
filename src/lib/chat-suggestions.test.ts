@@ -11,4 +11,8 @@ describe('empty chat suggestions', () => {
  it('always includes GUARDA with Notion, which does not auto-send', () => {
   expect(buildSuggestions([], true)).toEqual([{ kind: 'GUARDA', label: 'Guarda en Notion: ', autoSend: false }]);
  });
+ it('offers an agenda question when calendar events are indexed, keeping four cards', () => {
+  expect(buildSuggestions(['A', 'B', 'C', 'D'], true, true).map(s => s.label)).toEqual(['Resúmeme «A»', '¿Qué tengo sobre B?', '¿Qué tengo mañana?', 'Guarda en Notion: ']);
+  expect(buildSuggestions([], false, true).map(s => s.kind)).toEqual(['AGENDA']);
+ });
 });
