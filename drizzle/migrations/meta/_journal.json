@@ -197,6 +197,13 @@
       "when": 1796734752265,
       "tag": "0027_sample_data_integrated_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796735959687,
+      "tag": "0028_calendar_connection",
+      "breakpoints": true
     }
   ]
 }

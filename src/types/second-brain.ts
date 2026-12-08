@@ -1,4 +1,4 @@
-export type Source = 'Notion' | 'Drive' | 'Dropbox' | 'Granola' | 'Garmin' | 'Gmail' | 'WhatsApp' | 'Subidos manualmente';
+export type Source = 'Notion' | 'Drive' | 'Calendar' | 'Dropbox' | 'Granola' | 'Garmin' | 'Gmail' | 'WhatsApp' | 'Subidos manualmente';
 export type DocumentType = 'nota' | 'PDF' | 'reunión' | 'entreno' | 'documento' | 'presentación' | 'transcripción' | 'presentación HTML';
 export interface Chunk { id: string; text: string }
 export interface Document { id: string; title: string; source: Source; type: DocumentType; date: string; status: 'Indexado' | 'Procesando' | 'Error' | 'Sin acceso' | 'Sin texto' | 'Revisar'; /** Why the status needs attention, in plain words. */ statusReason?: string | null; /** The date is the session date written in the file or folder name, not Drive's modification date. */ sessionDate?: boolean; summary: string; tags: string[]; chunks: Chunk[]; content?: string; externalUrl?: string; folderPath?: string | null; originalName?: string | null; excluded?: boolean; inaccessible?: boolean; createdAt?: string; updatedAt?: string }

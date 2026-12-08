@@ -804,6 +804,7 @@ export type Database = {
         | "granola"
         | "garmin"
         | "gmail"
+        | "calendar"
       document_status:
         | "indexado"
         | "procesando"
@@ -958,6 +959,7 @@ export const Constants = {
         "granola",
         "garmin",
         "gmail",
+        "calendar",
       ],
       document_status: [
         "indexado",

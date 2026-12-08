@@ -80,7 +80,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    setError(mode === 'reauthorize' ? `${message} Se mantiene el permiso actual.` : message);
   } finally { setBusy(false); }
   if (!authorized || mode !== 'connect') return;
-  if (integration.selection === 'picker') void integration.editSelection(); else void sync();
+  if (integration.selection === 'picker') void integration.editSelection(); else if (integration.selection === 'provider') void sync();
  }
  /** Step "autorizar": through the integration's notice first, when it has one. */
  function startConnect(mode: 'connect' | 'reauthorize') { if (integration.authorizeNotice) setNoticeFor(mode); else void connect(mode); }
@@ -103,6 +103,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
 
  const { connected, needsReauth, indexed } = integration;
  const working = busy || syncing;
+ /** A source that is only connected so far has no documents, selection or history to show. */
+ const indexes = integration.selection !== 'none';
  const resumable = history[0]?.run.status === 'en_curso';
  const notices: SourceNotice[] = [
   ...(connected ? integration.notices : []),
@@ -128,10 +130,10 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
     {connected
      ? <div className="break-words text-xs text-muted-foreground">{integration.account ?? `Cuenta de ${name}`}{integration.connectedAt && <> · <span className="whitespace-nowrap">Conectado el {shortDate(integration.connectedAt)}</span></>}</div>
      : <div className="text-xs text-muted-foreground">{integration.tagline}</div>}
-    {connected && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
+    {connected && indexes && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
     {notices.map(notice => <div key={notice.id} className={`mt-1 text-xs ${notice.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{notice.text}{notice.action && <> · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={notice.action.onClick}>{notice.action.label}</button></>}</div>)}
   </div>
-  {connected && <section aria-label="Qué se indexa" className="mt-3 rounded-md border border-border p-3">
+  {connected && indexes && <section aria-label="Qué se indexa" className="mt-3 rounded-md border border-border p-3">
    <div className="flex items-center justify-between gap-3">
     <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Qué se indexa</h3>
     {!indexed.prompt && <button type="button" disabled={working || needsReauth} onClick={() => { void edit(); }} className="text-xs text-primary underline-offset-2 hover:underline disabled:opacity-50">Editar</button>}
@@ -146,8 +148,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
     {indexed.maxItems !== undefined && indexed.items.length > indexed.maxItems && <button type="button" className="mt-2 text-xs text-primary underline-offset-2 hover:underline" onClick={() => setShowAll(!showAll)}>{showAll ? 'Ver menos' : 'Ver todas'}</button>}
    </>}
   </section>}
-  {connected && <SyncHistory lines={history} busy={working} onRetry={() => { void sync(); }}/>}
-  {connected && historyError && <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => { void refreshHistory(); }}>No se pudo cargar el historial · Reintentar</Button>}
+  {connected && indexes && <SyncHistory lines={history} busy={working} onRetry={() => { void sync(); }}/>}
+  {connected && indexes && historyError && <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => { void refreshHistory(); }}>No se pudo cargar el historial · Reintentar</Button>}
   {syncing && first && <IndexingProgress indexed={progress?.newDocuments ?? 0}/>}
   {syncing && !first && <div role="status" className="mt-3 space-y-2">
    <div className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>{progress ? `${integration.progressLabel(progress)} · ${progress.newDocuments} nuevos · ${progress.updatedDocuments} actualizados` : `Sincronizando ${name}…`}</div>
@@ -163,7 +165,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    <AlertDialogContent>
     <AlertDialogHeader>
      <AlertDialogTitle>¿Desconectar {name}?</AlertDialogTitle>
-     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : disconnectWarning(name, toRemove.visible, toRemove.hidden)}</AlertDialogDescription>
+     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : disconnectWarning(name, toRemove.visible, toRemove.hidden, integration.removedItems)}</AlertDialogDescription>
     </AlertDialogHeader>
     <AlertDialogFooter>
      <AlertDialogCancel>Cancelar</AlertDialogCancel>

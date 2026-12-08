@@ -3,7 +3,7 @@ import type { Database } from '@/integrations/supabase/types';
 import type { Document, DocumentType, Source } from '@/types/second-brain';
 
 type Row = Database['public']['Tables']['documents']['Row'];
-const sourceLabel: Record<Row['source'], Source> = { notion: 'Notion', drive: 'Drive', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail' };
+const sourceLabel: Record<Row['source'], Source> = { notion: 'Notion', drive: 'Drive', calendar: 'Calendar', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail' };
 const typeLabel: Record<Row['type'], DocumentType> = { nota: 'nota', pdf: 'PDF', reunion: 'reunión', entreno: 'entreno', documento: 'documento', presentacion: 'presentación', transcripcion: 'transcripción', presentacion_html: 'presentación HTML' };
 const statusLabel: Record<Row['status'], Document['status']> = { indexado: 'Indexado', procesando: 'Procesando', error: 'Error', sin_texto: 'Sin texto', revisar: 'Revisar' };
 

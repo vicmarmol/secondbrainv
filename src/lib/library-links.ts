@@ -1,5 +1,5 @@
 /** Name shown to the user for a source; the stored label stays short. */
-export const sourceDisplayName = (source: string) => source === 'Drive' ? 'Google Drive' : source;
+export const sourceDisplayName = (source: string) => source === 'Drive' ? 'Google Drive' : source === 'Calendar' ? 'Google Calendar' : source;
 /** Library source filter carried in the URL (?fuente=notion). */
 export const sourceParam = (source: string) => source.toLowerCase();
 

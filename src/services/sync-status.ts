@@ -11,7 +11,8 @@ export async function getSyncHealthConnections(now = Date.now()): Promise<SyncHe
  const { data: runs } = await supabase.from('sync_runs').select('connection_id,status,trigger,started_at,finished_at,lease_until,error_message').eq('is_sample', false).in('connection_id', conns.map(c => c.id)).order('started_at', { ascending: false }).limit(200);
  // A source that works on chosen folders has nothing to sync until some are chosen: it is neither a problem nor in progress.
  const withFolders = new Set(((await supabase.from('connection_folders').select('connection_id')).data ?? []).map(f => f.connection_id));
- return conns.filter(c => c.source !== 'drive' || withFolders.has(c.id)).map(c => {
+ // Google Calendar is only connected so far (no event sync yet): it counts only when its permission needs renewing.
+ return conns.filter(c => c.source === 'calendar' ? !!c.attention_message : c.source !== 'drive' || withFolders.has(c.id)).map(c => {
   const mine = (runs ?? []).filter(r => r.connection_id === c.id);
   const ok = mine.filter(r => r.status === 'completada' && r.finished_at).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0];
   const running = mine.some(r => r.status === 'en_curso' && (Date.parse(r.lease_until ?? '') > now || now - Date.parse(r.started_at) < RUN_FRESH_MS));

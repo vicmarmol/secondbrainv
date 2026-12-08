@@ -1,5 +1,6 @@
 import type { Source } from '@/types/second-brain';
 import type { UseSourceIntegration } from './types';
+import { useCalendarIntegration } from './use-calendar-integration';
 import { useDriveIntegration } from './use-drive-integration';
 import { useNotionIntegration } from './use-notion-integration';
 
@@ -7,4 +8,5 @@ import { useNotionIntegration } from './use-notion-integration';
 export const sourceIntegrations: Partial<Record<Source, UseSourceIntegration>> = {
  Notion: useNotionIntegration,
  Drive: useDriveIntegration,
+ Calendar: useCalendarIntegration,
 };
