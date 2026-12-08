@@ -83,7 +83,7 @@ function fromRow(row: EventRow): AgendaEvent[] {
 const fromLive = (event: IndexedEvent): AgendaEvent => ({ id: '', title: event.title, details: event.details, text: event.content, url: event.url, calendars: [event.details.calendar] });
 
 /** Indexed candidates by end and start, then the same exact overlap rule as live retrieval. */
-async function indexedRange(db: Db, bounds: { start: string; end: string }): Promise<AgendaEvent[]> {
+export async function indexedRange(db: Db, bounds: { start: string; end: string }): Promise<AgendaEvent[]> {
  const events: AgendaEvent[] = [];
  // A day of margin accommodates all-day starts stored at midday and plain-date ends.
  const latestStart = new Date(Date.parse(bounds.end) + 86_400_000).toISOString();

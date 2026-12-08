@@ -21,6 +21,8 @@ vi.mock('./library', () => ({ LibraryView: () => null }));
 vi.mock('./billing', () => ({ BillingView: () => null }));
 vi.mock('./sync-indicator', () => ({ SyncIndicator: () => null }));
 vi.mock('./save-draft', () => ({ SaveDraftCard: () => null }));
+vi.mock('@/services/event-draft', () => ({ looksLikeEventRequest: () => false, interpretEventRequest: vi.fn() }));
+vi.mock('./event-draft', () => ({ EventDraftCard: () => null }));
 
 function deferred<T>() {
  let resolve: (value: T) => void = () => { throw new Error('Deferred promise not initialized'); };

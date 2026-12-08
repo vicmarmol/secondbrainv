@@ -71,11 +71,11 @@ const fullYear = (value: string) => value.length <= 2 ? 2000 + Number(value) : N
  * este fin de semana, la semana que viene, en enero, el 14 de marzo… A date without a year is the next one to come, or the
  * last one gone when the question is in the past ("¿qué tuve el jueves?"). Null when it names none.
  */
-export function agendaRange(question: string, now: Date): AgendaRange | null {
+export function agendaRange(question: string, now: Date, options: { /** Creating an event: a date without a year is always the next one. */ future?: boolean } = {}): AgendaRange | null {
  const text = normalize(question).replace(/[^\p{L}\p{N}/\s-]/gu, ' ').replace(/\s+/g, ' ').trim().replace(/pasado manana/g, 'pasadomanana').replace(/antes de ayer/g, 'anteayer');
  const today = madridDate(now);
  const [year = 0, month = 1] = today.split('-').map(Number);
- const past = /\b(fue|fueron|tuve|tuvimos|tenia|teniamos|hice|hicimos|hubo|estuve|estuvimos|paso|pasaron|pasad[oa]s?|ultim[oa]s?|anterior(?:es)?|ayer|anteayer)\b/.test(text);
+ const past = !options.future && /\b(fue|fueron|tuve|tuvimos|tenia|teniamos|hice|hicimos|hubo|estuve|estuvimos|paso|pasaron|pasad[oa]s?|ultim[oa]s?|anterior(?:es)?|ayer|anteayer)\b/.test(text);
  /** A day and month without a year. */
  const yearless = (monthAt: number, day: number) => {
   const candidate = dayOf(year, monthAt, day);

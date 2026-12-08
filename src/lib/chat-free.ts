@@ -37,7 +37,7 @@ export interface FreeDay {
  elapsed: boolean;
 }
 
-const clean = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}:.,\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+export const clean = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}:.,\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const hm = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 const WORDS: Record<string, number> = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6 };
 
@@ -58,8 +58,8 @@ export function freeDuration(question: string): number | null {
  return total >= 5 ? Math.min(Math.round(total), 24 * 60) : null;
 }
 
-const HOUR = '(\\d{1,2})(?:[:.](\\d{2}))?(?: ?h\\b)?';
-const NOT_A_CLOCK = '(?! (?:horas?|dias?|semanas?|meses|minutos?|mins?|de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre))\\b)';
+export const HOUR = '(\\d{1,2})(?:[:.](\\d{2}))?(?: ?h\\b)?';
+export const NOT_A_CLOCK = '(?! (?:horas?|dias?|semanas?|meses|minutos?|mins?|de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre))\\b)';
 const PART_PREFIX = '(?:por|en|durante|a) las? ';
 const DAY_WORD = '(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana) ';
 const PART_PATTERNS: [keyof typeof DAY_PARTS, RegExp][] = [
@@ -68,6 +68,8 @@ const PART_PATTERNS: [keyof typeof DAY_PARTS, RegExp][] = [
  ['tarde', new RegExp(`\\b${PART_PREFIX}tardes?\\b|\\besta tarde\\b|\\blas tardes\\b|\\b${DAY_WORD}tarde\\b`)],
  ['noche', new RegExp(`\\b${PART_PREFIX}noches?\\b|\\besta noche\\b|\\blas noches\\b|\\b${DAY_WORD}noche\\b`)],
 ];
+/** Parts of the day a text names («por la tarde», «esta noche»…), in the order of the day. */
+export const dayPartsIn = (cleanText: string) => PART_PATTERNS.filter(([, pattern]) => pattern.test(cleanText)).map(([key]) => DAY_PARTS[key]);
 function mergeWindows(windows: DayWindow[]): DayWindow[] {
  const merged: DayWindow[] = [];
  for (const window of [...windows].sort((a, b) => a.from - b.from)) {
