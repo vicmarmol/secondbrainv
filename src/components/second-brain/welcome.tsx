@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, Brain, Database, FolderOpen, Leaf, Loader2, LogOut, Plug, Triangle } from 'lucide-react';
+import { ArrowRight, Brain, CalendarDays, Database, FolderOpen, Leaf, ListChecks, Loader2, LogOut, Plug, Triangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { loadSampleData, signOut } from '@/services';
 import { startNotionConnect, completeNotionConnect } from '@/services/notion';
 import { connectWelcomeNotion, getWelcomeCounts } from '@/services/welcome';
 import { DRIVE_AUTHORIZE_NOTICE, completeDriveConnect, startDriveConnect, type DriveState } from '@/services/drive';
+import { CALENDAR_AUTHORIZE_NOTICE, CALENDAR_CONNECTOR_ID, completeCalendarConnect, startCalendarConnect } from '@/services/calendar';
+import type { CalendarChoice } from '@/lib/calendar-calendars';
+import { authorizeSource } from './connectors/authorize';
+import { CalendarPicker } from './calendar-picker';
 import { authorizeDrive } from './drive-authorize';
 import { DriveFolderPicker } from './drive-folder-picker';
 import { AuthorizeNoticeDialog } from './connectors/authorize-notice';
@@ -27,7 +31,14 @@ export function WelcomePage() {
  const complete = useServerFn(completeNotionConnect);
  const startDrive = useServerFn(startDriveConnect);
  const completeDrive = useServerFn(completeDriveConnect);
- const [busy, setBusy] = useState<'notion' | 'drive' | 'samples' | 'logout' | null>(null);
+ const startCalendar = useServerFn(startCalendarConnect);
+ const completeCalendar = useServerFn(completeCalendarConnect);
+ const [busy, setBusy] = useState<'notion' | 'drive' | 'calendar' | 'samples' | 'logout' | null>(null);
+ const [calendarNotice, setCalendarNotice] = useState(false);
+ /** Calendar authorised in this visit: the next step is choosing calendars. */
+ const [calendarConnected, setCalendarConnected] = useState(false);
+ const [calendarPickerOpen, setCalendarPickerOpen] = useState(false);
+ const [calendarError, setCalendarError] = useState(false);
  const [driveNotice, setDriveNotice] = useState(false);
  /** Drive authorised in this visit: the next step is choosing folders. */
  const [driveConnected, setDriveConnected] = useState(false);
@@ -59,6 +70,18 @@ export function WelcomePage() {
   await queryClient.invalidateQueries();
   await navigate({ to: '/bienvenida/indexando', replace: true });
  }
+ // Same order again: autorizar → elegir calendarios → indexando → chat.
+ async function connectCalendar() {
+  setBusy('calendar'); setCalendarError(false);
+  try { await authorizeSource({ connectorId: CALENDAR_CONNECTOR_ID, name: 'Google Calendar' }, startCalendar, result => completeCalendar({ data: result })); setCalendarConnected(true); setCalendarPickerOpen(true); }
+  catch { setCalendarError(true); }
+  finally { setBusy(null); }
+ }
+ async function calendarsSaved(saved: CalendarChoice[]) {
+  if (!saved.length) return;
+  await queryClient.invalidateQueries();
+  await navigate({ to: '/bienvenida/indexando', replace: true });
+ }
  async function samples() {
   setBusy('samples'); setSampleError(false);
   try { await loadSampleData(); await enterChat(); }
@@ -81,10 +104,15 @@ export function WelcomePage() {
     <article className="welcome-source"><div className="welcome-source-icon" aria-hidden="true"><Triangle size={26}/></div><h2>Google Drive</h2><p>Tus documentos y archivos</p>{driveConnected
      ? <Button className="welcome-connect" onClick={() => setPickerOpen(true)} disabled={busy !== null}><FolderOpen aria-hidden="true"/>Elegir carpetas</Button>
      : <Button className="welcome-connect" onClick={() => setDriveNotice(true)} disabled={busy !== null}>{busy === 'drive' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <Plug aria-hidden="true"/>}{busy === 'drive' ? 'Conectando…' : 'Conectar Google Drive'}</Button>}<p className="welcome-source-help">Después eliges las carpetas que quieres indexar. Solo se leen esas.</p>{driveError && <p role="alert" className="welcome-error">No se pudo conectar. Inténtalo de nuevo</p>}</article>
+    <article className="welcome-source"><div className="welcome-source-icon" aria-hidden="true"><CalendarDays size={26}/></div><h2>Google Calendar</h2><p>Tus eventos y reuniones</p>{calendarConnected
+     ? <Button className="welcome-connect" onClick={() => setCalendarPickerOpen(true)} disabled={busy !== null}><ListChecks aria-hidden="true"/>Elegir calendarios</Button>
+     : <Button className="welcome-connect" onClick={() => setCalendarNotice(true)} disabled={busy !== null}>{busy === 'calendar' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <Plug aria-hidden="true"/>}{busy === 'calendar' ? 'Conectando…' : 'Conectar Google Calendar'}</Button>}<p className="welcome-source-help">Después eliges los calendarios que quieres indexar. Solo se leen esos.</p>{calendarError && <p role="alert" className="welcome-error">No se pudo conectar. Inténtalo de nuevo</p>}</article>
     <article className="welcome-source welcome-soon"><div className="welcome-source-icon" aria-hidden="true"><Leaf size={26}/></div><h2>Granola</h2><p>Tus notas de reuniones</p><span className="welcome-soon-label">Próximamente</span></article>
    </div>
    <div className="welcome-sample"><Button variant="link" onClick={samples} disabled={busy !== null}>{busy === 'samples' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <Database aria-hidden="true"/>}{busy === 'samples' ? 'Cargando datos de ejemplo…' : '¿Prefieres verlo antes? Probar con datos de ejemplo'}</Button>{sampleError && <p role="alert" className="welcome-error">No se pudieron cargar los ejemplos. Inténtalo de nuevo</p>}</div>
    <AuthorizeNoticeDialog notice={DRIVE_AUTHORIZE_NOTICE} open={driveNotice} onOpenChange={setDriveNotice} onContinue={() => { setDriveNotice(false); void connectDrive(); }}/>
+   <AuthorizeNoticeDialog notice={CALENDAR_AUTHORIZE_NOTICE} open={calendarNotice} onOpenChange={setCalendarNotice} onContinue={() => { setCalendarNotice(false); void connectCalendar(); }}/>
+   {calendarConnected && <CalendarPicker open={calendarPickerOpen} onOpenChange={setCalendarPickerOpen} initial={[]} onSaved={saved => { void calendarsSaved(saved); }}/>}
    {driveConnected && <DriveFolderPicker open={pickerOpen} onOpenChange={setPickerOpen} initial={[]} onSaved={saved => { void foldersSaved(saved); }}/>}
    <footer className="welcome-footer"><Button variant="ghost" size="sm" onClick={logout} disabled={busy !== null}>{busy === 'logout' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <LogOut aria-hidden="true"/>}Cerrar sesión</Button></footer>
   </div>

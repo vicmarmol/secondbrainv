@@ -23,8 +23,8 @@ export async function getIndexedDocuments() {
 }
 
 /** Sources the first-sync screen reads: the connected ones that have a sync of their own. */
-export async function getConnectedSources(): Promise<{ notion: boolean; drive: boolean }> {
- const { data, error } = await supabase.from('connections').select('source').eq('status', 'conectado').in('source', ['notion', 'drive']);
+export async function getConnectedSources(): Promise<{ notion: boolean; drive: boolean; calendar: boolean }> {
+ const { data, error } = await supabase.from('connections').select('source').eq('status', 'conectado').in('source', ['notion', 'drive', 'calendar']);
  if (error) throw new Error('No se ha podido comprobar tu espacio.');
- return { notion: data.some(row => row.source === 'notion'), drive: data.some(row => row.source === 'drive') };
+ return { notion: data.some(row => row.source === 'notion'), drive: data.some(row => row.source === 'drive'), calendar: data.some(row => row.source === 'calendar') };
 }

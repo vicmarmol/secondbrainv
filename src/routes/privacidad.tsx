@@ -23,6 +23,7 @@ function PrivacyPage() {
   </LegalSection>
   <LegalSection title="3. Fuentes conectadas y respuestas con IA">
    <p>Solo conectamos fuentes como Notion cuando tú lo autorizas. Se utilizan los permisos de esa conexión para importar y sincronizar el contenido autorizado; si decides guardar una nota en la fuente, también se utiliza esa conexión. La app conserva la información necesaria para mantenerla y sincronizarla.</p>
+   <p>Si conectas Google Calendar, de los calendarios que elijas se guardan el título, las fechas, el lugar, la descripción y los asistentes de cada evento (nombre, correo y respuesta a la invitación). Second Brain solo lee tus eventos y crea los nuevos que tú confirmas: nunca modifica ni borra eventos de tu calendario. Las invitaciones a otras personas solo se envían cuando lo confirmas de forma explícita antes de crear el evento.</p>
    <p>Para generar respuestas, se envían tu pregunta, el contexto reciente de la conversación y el contenido relevante de tus documentos a Lovable AI, que utiliza un modelo de OpenAI. Esto permite elaborar respuestas basadas en tus fuentes.</p>
    <p>No vendemos tus datos a terceros. Los servicios mencionados reciben los datos necesarios para las funciones que prestan; esto no equivale a una venta de tus datos.</p>
   </LegalSection>

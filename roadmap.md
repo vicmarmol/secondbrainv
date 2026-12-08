@@ -9,7 +9,7 @@
 - [x] Paso 6: crear eventos desde el chat con borrador (Guardar / Editar / Descartar), fecha y horas leídas con las reglas de agenda, lugar literal, invitados solo con correo confirmado, aviso y botón «Crear y enviar invitaciones», aviso de coincidencias, calendario de destino solo entre los seleccionados con escritura, guardado inmediato en la Biblioteca. Borradores de los cinco ejemplos vistos en la vista previa con la cuenta real del titular.
 - [x] Crear desde el chat (eventos y notas) dentro de la conversación: la petición es un mensaje, el borrador es la respuesta, y ese mensaje pasa a confirmación, «Borrador descartado» o error; queda en el historial y sin tarjeta suelta. Visto en la vista previa con la cuenta real del titular: borrador, recarga con borrador pendiente, descartar, seguir conversando, borrador de Notion y un fallo provocado. La confirmación tras guardar solo está cubierta por pruebas automáticas.
 - [ ] Paso 6, por comprobar: crear un evento real (con y sin invitación) — lo hace el titular, porque crea eventos en su calendario que la app no puede borrar.
-- [ ] Paso 7: bienvenida/página pública/privacidad (espera a que el titular lo pida).
+- [x] Paso 7: Google Calendar en la bienvenida (tarjeta, aviso previo, selector de calendarios e indexación), en la franja de fuentes y el ejemplo de la página pública, y en la Política de Privacidad; en Conexiones solo aparece en «Disponibles». Visto en la vista previa; conectar Calendar desde la bienvenida con una cuenta nueva queda sin ver en real.
 
 ## Google Drive
 - [x] Paso 1: conexión (autorizar, reautorizar, desconectar con confirmación), solo admin; permisos drive.readonly + drive.file + identidad.
