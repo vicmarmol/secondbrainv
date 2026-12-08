@@ -2,7 +2,7 @@
 
 ## Google Calendar (plan de siete pasos, uno por petición)
 - [x] Paso 1: conexión independiente de Drive (tarjeta en Disponibles, aviso previo, cuenta conectada, reautorizar, desconectar; permisos de lista de calendarios, eventos y email; acceso offline). Visto en la vista previa hasta la ventana de Google; falta que el titular complete el consentimiento.
-- [ ] Paso 2: selector de calendarios. Espera a que el titular lo pida.
+- [x] Paso 2: selector de calendarios (nombre, color, «Solo lectura», festivos y cumpleaños sin marcar; mismo guardado que las carpetas de Drive; «N calendarios seleccionados» y «Editar» en la tarjeta). Visto con la cuenta real del titular sin guardar; falta que guarde su selección y ver un calendario de festivos real.
 - [ ] Paso 3: sincronización de eventos y tipo «Evento». Antes, el titular debe confirmar ventana (12 meses atrás / 6 adelante), horario de huecos (9:00–19:00, L–V) y si los eventos se ocultan por defecto en la Biblioteca.
 - [ ] Pasos 4–7: preguntas por fecha (también futuras), huecos, creación de eventos con borrador, bienvenida/página pública/privacidad.
 
