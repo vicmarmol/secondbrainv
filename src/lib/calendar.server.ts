@@ -15,7 +15,7 @@ export async function calendarConfigured(userId: string) { return !!await getCon
  * Every Google Calendar call goes through here: it refuses anything that is not a read or the creation of an event,
  * and when Google no longer renews the user's permission (revoked or expired) it flags the connection for re-authorisation.
  */
-export async function calendarRequest(db: Db, userId: string, path: string, options: { method?: 'GET' | 'POST'; body?: unknown } = {}): Promise<Response> {
+export async function calendarRequest(db: Db, userId: string, path: string, options: { method?: 'GET' | 'POST'; body?: unknown; allowMissing?: boolean } = {}): Promise<Response> {
  const method = options.method ?? 'GET';
  if (!calendarCallAllowed(method, path)) throw new CalendarError('Second Brain solo puede leer y crear eventos en Google Calendar.');
  const key = await getConnectionKeyForUser(userId, CALENDAR_CONNECTOR_ID);
@@ -26,6 +26,8 @@ export async function calendarRequest(db: Db, userId: string, path: string, opti
   await db.from('connections').update({ needs_reauth: true, attention_message: REAUTH_MESSAGE }).eq('user_id', userId).eq('source', 'calendar');
   throw new CalendarReconnectError(REAUTH_MESSAGE);
  }
+ // A calendar that no longer exists is an answer, not a failure, for callers that ask for it.
+ if (options.allowMissing && response.status === 404) return response;
  if (!response.ok) {
   // Never log provider bodies: they may contain private content.
   console.error(`Calendar request failed [${response.status}]`);

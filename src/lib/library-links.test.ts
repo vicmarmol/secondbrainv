@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilter, filterOptionLabel, libraryFilterOptions, sourceFromParam, syncResultMessage } from './library-links';
+import { isEventsView, activeFilter, filterOptionLabel, libraryFilterOptions, sourceFromParam, syncResultMessage } from './library-links';
 const docs = [{ source: 'Notion', type: 'nota' }, { source: 'Drive', type: 'PDF' }, { source: 'Drive', type: 'PDF' }, { source: 'Drive', type: 'PDF' }, { source: 'Drive', type: 'transcripción' }];
 describe('library links', () => {
  it('offers only sources and types that have documents, with their count', () => {
@@ -20,4 +20,10 @@ describe('library links', () => {
   expect(sourceFromParam('notion', sources)).toBe('Notion'); expect(sourceFromParam('x', sources)).toBe('all'); expect(sourceFromParam(undefined, sources)).toBe('all');
  });
  it('summarises sync results', () => { expect(syncResultMessage(3, 1)).toBe('3 nuevos · 1 actualizado'); expect(syncResultMessage(0, 0)).toBe('Todo al día. Sin cambios'); expect(syncResultMessage(1, 0)).toBe('1 nuevo'); });
+ it('los eventos de Calendar solo se ven con su propio filtro', () => {
+  expect(isEventsView('calendar')).toBe(true);
+  expect(isEventsView('Calendar')).toBe(true);
+  expect(isEventsView('drive')).toBe(false);
+  expect(isEventsView(undefined)).toBe(false);
+ });
 });

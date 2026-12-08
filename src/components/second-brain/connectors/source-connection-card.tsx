@@ -53,7 +53,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
 
  async function refresh() { await Promise.all([integration.reload(), onRefresh(), refreshHistory()]); }
  async function sync() {
-  setFirst(!connection.lastSync && !lastRun); setSyncing(true); setError(null); setProgress(null);
+  setFirst(integration.askReady !== false && !connection.lastSync && !lastRun); setSyncing(true); setError(null); setProgress(null);
   try {
    const result = await runSourceSync(integration.begin, integration.step, setProgress);
    toast.success(syncResultMessage(result.newDocuments, result.updatedDocuments), { action: { label: 'Ver en Biblioteca', onClick: () => navigate({ to: '/biblioteca', search: { fuente: integration.libraryParam } }) } });
@@ -131,7 +131,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
     {connected
      ? <div className="break-words text-xs text-muted-foreground">{integration.account ?? `Cuenta de ${name}`}{integration.connectedAt && <> · <span className="whitespace-nowrap">Conectado el {shortDate(integration.connectedAt)}</span></>}</div>
      : <div className="text-xs text-muted-foreground">{integration.tagline}</div>}
-    {connected && indexes && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
+    {connected && indexes && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount} {...(integration.itemsLabel ? { items: integration.itemsLabel } : {})}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
     {notices.map(notice => <div key={notice.id} className={`mt-1 text-xs ${notice.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{notice.text}{notice.action && <> · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={notice.action.onClick}>{notice.action.label}</button></>}</div>)}
   </div>
   {connected && selects && <section aria-label="Qué se indexa" className="mt-3 rounded-md border border-border p-3">

@@ -32,6 +32,8 @@ export interface SourceIntegration {
  libraryParam: string;
  /** What the source holds, for the disconnect confirmation ("Tus eventos en … no se tocan"); "archivos" when omitted. */
  removedItems?: string;
+ /** What the source indexes, for the count on the card ("12 eventos →"); "documentos" when omitted. */
+ itemsLabel?: string;
  /** Shown instead of the account while disconnected. */
  tagline: string;
  /** False until the connection state has been read. */
@@ -53,6 +55,8 @@ export interface SourceIntegration {
  selection: 'provider' | 'picker' | 'none';
  /** False for a source built in stages whose reading is not built yet: the selection is saved, but nothing is synced and the card shows no documents or history. */
  syncReady?: boolean;
+ /** False while the chat cannot answer from this source yet: its first sync ends with the regular result lines, not with "Empezar a preguntar". */
+ askReady?: boolean;
  /** False while there is nothing to sync yet (for example, no folders chosen). */
  canSync: boolean;
  syncLabel?: string;

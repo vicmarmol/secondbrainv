@@ -249,6 +249,7 @@ export type Database = {
           content: string
           content_hash: string | null
           created_at: string
+          event: Json | null
           excluded: boolean
           external_id: string
           external_url: string
@@ -276,6 +277,7 @@ export type Database = {
           content?: string
           content_hash?: string | null
           created_at?: string
+          event?: Json | null
           excluded?: boolean
           external_id: string
           external_url: string
@@ -302,6 +304,7 @@ export type Database = {
           content?: string
           content_hash?: string | null
           created_at?: string
+          event?: Json | null
           excluded?: boolean
           external_id?: string
           external_url?: string
@@ -694,6 +697,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      finish_calendar_sync: {
+        Args: {
+          new_count: number
+          owner: string
+          sync_id: string
+          sync_progress: Json
+          updated_count: number
+        }
+        Returns: number
+      }
       finish_drive_sync: {
         Args: {
           new_count: number
@@ -820,6 +833,7 @@ export type Database = {
         | "presentacion"
         | "transcripcion"
         | "presentacion_html"
+        | "evento"
       message_role: "user" | "assistant"
       sync_status: "en_curso" | "completada" | "error"
     }
@@ -977,6 +991,7 @@ export const Constants = {
         "presentacion",
         "transcripcion",
         "presentacion_html",
+        "evento",
       ],
       message_role: ["user", "assistant"],
       sync_status: ["en_curso", "completada", "error"],
