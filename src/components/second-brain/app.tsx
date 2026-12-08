@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Brain, Plus, MessageSquare, Library, Plug, ChevronDown, ChevronRight, ArrowUp, ArrowUpRight, Sparkles, BookOpen, AudioLines, Bike, Users, Menu, X, ExternalLink, FileText, HardDrive, Triangle, Leaf, Settings2, Pencil, Trash2, Check, Settings, CreditCard, LogOut } from 'lucide-react';
+import { Brain, Plus, MessageSquare, Library, Plug, ChevronDown, ChevronRight, ArrowUp, ArrowUpRight, Sparkles, BookOpen, Users, Menu, X, ExternalLink, FileText, Triangle, Settings2, Pencil, Trash2, Check, Settings, CreditCard, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { getConversations, sendMessage, createConversation, renameConversation, deleteConversation, groupFor, signOut, getCurrentEmail } from '@/services';
@@ -28,9 +28,6 @@ const suggestionIcons = { RESUME: BookOpen, BUSCA: Users, CONECTA: Sparkles, GUA
 const sourceLogos: Record<string, { title: string; node: React.ReactNode }> = {
  notion: { title: 'Notion', node: <span className="source-logo notion" title="Notion">N</span> },
  drive: { title: 'Google Drive', node: <span className="source-logo" title="Google Drive"><Triangle size={20}/></span> },
- dropbox: { title: 'Dropbox', node: <span className="source-logo" title="Dropbox"><HardDrive size={19}/></span> },
- granola: { title: 'Granola', node: <span className="source-logo" title="Granola"><Leaf size={20}/></span> },
- garmin: { title: 'Garmin', node: <span className="source-logo" title="Garmin"><Bike size={20}/></span> },
 };
 
 type ChatDestination = { kind: 'new' | 'last' } | { kind: 'conversation'; id: string };

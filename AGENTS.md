@@ -31,7 +31,7 @@ use the editor.
 
 ## Prototype architecture
 - Render assistant text (including streaming) with the shared react-markdown renderer and skipHtml; keep user messages plain text to avoid executing raw HTML.
-- UI components consume `src/services` only; services are migrated feature by feature from fixtures in `src/data` to Lovable Cloud tables (Library, Connections and Chat use real data), mapping lowercase DB enums to display labels in `src/types`, so the UI stays independent of storage.
+- UI components consume `src/services` only; services read Lovable Cloud tables, mapping lowercase DB enums to display labels in `src/types`, so the UI stays independent of storage.
 - Every app table carries `user_id` (default `auth.uid()`) and RLS limits authenticated users to their own rows; anon has no access. App pages live under `src/routes/_authenticated/` so they require a session.
 - New users get one connections row per source from an `auth.users` trigger; example data is inserted per user only by `load_sample_data()`, flagged `is_sample` on documents/conversations/messages/sync_runs, never touches connections rows, and is removed by `delete_sample_data()`, which recalculates connection counts from real documents.
 - Use the shared SecondBrainApp shell for all content routes; the chat is the implemented first stage and the other destinations explicitly represent future stages.
