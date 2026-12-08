@@ -205,6 +205,10 @@
 .save-preview { display: grid; gap: .35rem; padding: .75rem; border-radius: calc(var(--radius) - 2px); background: var(--muted); }
 .save-draft { box-sizing: border-box; min-width: 0; overflow: hidden; }
 .save-draft > *, .save-field { min-width: 0; }
+.assistant-message .save-draft { margin: 0; }
+.draft-error { font-size: .875rem; color: var(--destructive); overflow-wrap: anywhere; }
+.action-result { display: grid; gap: .75rem; justify-items: start; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.action-result[data-status="discarded"] { color: var(--muted-foreground); }
 .save-field select, .save-field input, .save-field textarea { width: 100%; min-width: 0; box-sizing: border-box; }
 
 /* Public landing: isolated from the workspace and authentication form. */

@@ -1,7 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { createEventSchema, type EventIntent } from './event-draft';
+import { createEventSchema, draftWhen, type EventIntent } from './event-draft';
+import type { ChatAction } from './chat-action';
 
 /** Reads a message that may ask for a new event and returns a draft. Nothing is created here. */
 export const interpretEventRequest = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ message: z.string().trim().min(1).max(2000) })).handler(async ({ context, data }): Promise<EventIntent> => {
@@ -21,10 +22,22 @@ export const eventDraftConflicts = createServerFn({ method: 'POST' }).middleware
   return { conflicts: await draftConflicts(context.supabase, data) };
  });
 
-/** Creates the event the user confirmed in the draft. Guests are invited only when the confirmed draft carries them. */
-export const createEventFromDraft = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(createEventSchema).handler(async ({ context, data }) => {
+/**
+ * Creates the event the user confirmed in the draft message of their conversation, which becomes the confirmation or the
+ * error. Guests are invited only when the confirmed draft carries them.
+ */
+export const createEventFromDraft = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ messageId: z.string().min(1).max(100), event: createEventSchema })).handler(async ({ context, data }): Promise<{ action: ChatAction }> => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
  const { createCalendarEvent, EventWriteError } = await import('./event-draft.server');
- try { return await createCalendarEvent(context.supabase, context.userId, data); }
- catch (error) { throw new Error(error instanceof EventWriteError ? error.message : 'No se ha podido crear el evento. No se ha creado nada.'); }
+ const { runAction, ActionError } = await import('./chat-action.server');
+ const fallback = 'No se ha podido crear el evento. No se ha creado nada.';
+ try {
+  return { action: await runAction(context.supabase, data.messageId, 'event', fallback, async stored => {
+   let created;
+   try { created = await createCalendarEvent(context.supabase, context.userId, data.event); }
+   catch (error) { throw new ActionError(error instanceof EventWriteError ? error.message : fallback); }
+   const calendar = stored.draft.calendars.find(item => item.id === data.event.calendarId)?.label ?? 'Google Calendar';
+   return { type: 'event', status: 'done', draft: stored.draft, result: { url: created.url, calendar, title: data.event.title, when: draftWhen(data.event), guests: created.invited ? data.event.guests : [], indexed: created.indexed } };
+  }) };
+ } catch (error) { throw new Error(error instanceof ActionError ? error.message : fallback); }
 });

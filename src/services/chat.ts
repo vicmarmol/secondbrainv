@@ -3,6 +3,7 @@ import type { Json } from '@/integrations/supabase/types';
 import type { Citation, Conversation, Document, Message } from '@/types/second-brain';
 import { removedDocument, toDocument, type RemovedSnapshot } from './library';
 import { conversationTitle } from '@/lib/conversation';
+import { actionText, OPEN_STATUSES, readAction, type ChatAction } from '@/lib/chat-action';
 
 const madridDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
@@ -42,8 +43,17 @@ export async function createConversation(id: string, title: string) {
 
 export async function saveMessage(conversationId: string, message: Message) {
  const citations: StoredCitation[] = message.citations.map(c => ({ document_id: c.document.id, chunk_id: c.chunkId }));
- const { error } = await supabase.from('messages').insert({ id: message.id, conversation_id: conversationId, role: message.role, content: message.content, citations: citations as unknown as NonNullable<Json> });
+ const { error } = await supabase.from('messages').insert({ id: message.id, conversation_id: conversationId, role: message.role, content: message.content, citations: citations as unknown as NonNullable<Json>, ...(message.action ? { answer_metadata: { action: message.action } as unknown as NonNullable<Json> } : {}) });
  if (error) throw new Error('No se ha podido guardar el mensaje.');
+}
+
+/** Leaves a draft in the conversation as discarded; only a draft still waiting can be discarded. */
+export async function discardDraft(messageId: string, action: ChatAction): Promise<ChatAction> {
+ const { error: _previous, ...rest } = action;
+ const next = { ...rest, status: 'discarded' } as ChatAction;
+ const { data, error } = await supabase.from('messages').update({ content: actionText(next), answer_metadata: { action: next } as unknown as NonNullable<Json> }).eq('id', messageId).in('answer_metadata->action->>status', [...OPEN_STATUSES]).select('id');
+ if (error || !data?.length) throw new Error('No se ha podido descartar el borrador.');
+ return next;
 }
 
 export async function renameConversation(id: string, title: string) {
@@ -58,7 +68,7 @@ export async function deleteConversation(id: string) {
  if (error) throw new Error('No se ha podido borrar la conversación.');
 }
 
-function readMetadata(value: Json): Pick<Message, 'retrieved' | 'conflicts' | 'difference' | 'kind'> {
+function readMetadata(value: Json): Pick<Message, 'retrieved' | 'conflicts' | 'difference' | 'kind' | 'action'> {
  const meta = value as { retrieved?: Message['retrieved']; conflicts?: Message['conflicts']; difference?: string };
- return { retrieved: meta?.retrieved ?? [], conflicts: meta?.conflicts ?? [], difference: meta?.difference ?? '', kind: (meta?.conflicts?.length ?? 0) >= 2 ? 'conflict' : undefined };
+ return { retrieved: meta?.retrieved ?? [], conflicts: meta?.conflicts ?? [], difference: meta?.difference ?? '', kind: (meta?.conflicts?.length ?? 0) >= 2 ? 'conflict' : undefined, action: readAction(value) ?? undefined };
 }

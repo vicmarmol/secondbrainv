@@ -1,30 +1,40 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Save, Pencil, X, ExternalLink } from 'lucide-react';
+import { Save, Pencil, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServerFn } from '@tanstack/react-start';
-import { saveToSource, type SaveIntent } from '@/services/source-write';
+import { saveToSource } from '@/services/source-write';
+import { discardDraft } from '@/services';
+import type { ChatAction, NoteAction } from '@/lib/chat-action';
 
-type Draft = Extract<SaveIntent, { kind: 'draft' }>;
-export function SaveDraftCard({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+/** Draft of a note inside its conversation message: nothing is saved until the user confirms. */
+export function SaveDraftCard({ messageId, action, onResult }: { messageId: string; action: NoteAction; onResult: (action: ChatAction) => void }) {
+ const draft = action.draft;
  const save = useServerFn(saveToSource);
  const [title, setTitle] = useState(draft.title);
  const [content, setContent] = useState(draft.content);
- const [source, setSource] = useState(draft.source ?? '');
+ const [source, setSource] = useState<string>(draft.source ?? '');
  const [dest, setDest] = useState(draft.destinationId ?? '');
  const [editing, setEditing] = useState(false);
  const [busy, setBusy] = useState(false);
- const [done, setDone] = useState<string | null>(null);
  const option = draft.options.find(o => o.source === source);
  const ready = !!option && !!dest && title.trim() && content.trim();
  async function confirm() {
   if (!ready || !option) return;
   setBusy(true);
-  try { const r = await save({ data: { source: option.source, destinationId: dest, title: title.trim(), content: content.trim() } }); setDone(r.url); toast.success(`Guardado en ${option.name}.`); }
+  try {
+   const { action: next } = await save({ data: { messageId, note: { source: option.source, destinationId: dest, title: title.trim(), content: content.trim() } } });
+   onResult(next);
+   if (next.status === 'done') toast.success(`Guardado en ${option.name}.`);
+  } catch (e) { toast.error((e as Error).message); }
+  finally { setBusy(false); }
+ }
+ async function discard() {
+  setBusy(true);
+  try { onResult(await discardDraft(messageId, action)); }
   catch (e) { toast.error((e as Error).message); }
   finally { setBusy(false); }
  }
- if (done) return <section className="save-draft" aria-label="Nota guardada"><p className="text-sm">Guardado en {option?.name}: «{title}». Ya aparece en tu Biblioteca.</p><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" asChild><a href={done} target="_blank" rel="noreferrer"><ExternalLink/>Abrir</a></Button><Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button></div></section>;
  return <section className="save-draft" aria-label="Borrador para guardar">
   <div className="save-draft-head"><strong>Borrador</strong><span className="text-xs text-muted-foreground">No se guarda nada hasta que pulses Guardar.</span></div>
   <div className="grid gap-2 sm:grid-cols-2">
@@ -33,6 +43,7 @@ export function SaveDraftCard({ draft, onClose }: { draft: Draft; onClose: () =>
   </div>
   {editing ? <><label className="save-field"><span>Título</span><input value={title} onChange={e => setTitle(e.target.value)} maxLength={200}/></label><label className="save-field"><span>Contenido</span><textarea rows={5} value={content} onChange={e => setContent(e.target.value)}/></label></>
    : <div className="save-preview"><p className="font-medium">{title}</p><p className="whitespace-pre-wrap text-sm">{content}</p></div>}
-  <div className="flex flex-wrap gap-2"><Button size="sm" onClick={confirm} disabled={!ready || busy}><Save/>{busy ? 'Guardando…' : 'Guardar'}</Button><Button size="sm" variant="outline" onClick={() => setEditing(v => !v)} disabled={busy}><Pencil/>{editing ? 'Ver borrador' : 'Editar'}</Button><Button size="sm" variant="ghost" onClick={onClose} disabled={busy}><X/>Descartar</Button></div>
+  {action.status === 'failed' && <p className="draft-error" role="alert">{action.error ?? 'No se ha podido guardar. No se ha guardado nada.'}</p>}
+  <div className="flex flex-wrap gap-2"><Button size="sm" onClick={confirm} disabled={!ready || busy}><Save/>{busy ? 'Guardando…' : 'Guardar'}</Button><Button size="sm" variant="outline" onClick={() => setEditing(v => !v)} disabled={busy}><Pencil/>{editing ? 'Ver borrador' : 'Editar'}</Button><Button size="sm" variant="ghost" onClick={discard} disabled={busy}><X/>Descartar</Button></div>
  </section>;
 }

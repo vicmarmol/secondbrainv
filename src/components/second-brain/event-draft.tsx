@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { CalendarPlus, Pencil, X, ExternalLink, AlertTriangle, Mail } from 'lucide-react';
+import { CalendarPlus, Pencil, X, AlertTriangle, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServerFn } from '@tanstack/react-start';
 import { createEventFromDraft, eventDraftConflicts, type EventDraft } from '@/services/event-draft';
 import { candidateQuestion, draftProblem, draftWhen, validEmail, MAX_GUESTS } from '@/lib/event-draft';
+import { discardDraft } from '@/services';
+import type { ChatAction, EventAction } from '@/lib/chat-action';
 
 /** Someone named in the draft: invited (with a confirmed address), only mentioned in the title, or still to decide. */
 type Person = { name: string; email: string; status: 'pending' | 'invite' | 'mention'; candidates: EventDraft['people'][number]['candidates'] };
 
-/** Draft of a Google Calendar event: nothing is created, and no invitation is sent, until the user confirms. */
-export function EventDraftCard({ draft, onClose }: { draft: EventDraft; onClose: () => void }) {
+/** Draft of a Google Calendar event inside its conversation message: nothing is created, and no invitation is sent, until the user confirms. */
+export function EventDraftCard({ messageId, action, onResult }: { messageId: string; action: EventAction; onResult: (action: ChatAction) => void }) {
+ const draft: EventDraft = action.draft;
  const create = useServerFn(createEventFromDraft);
  const check = useServerFn(eventDraftConflicts);
  const checkRef = useRef(check);
@@ -31,7 +34,6 @@ export function EventDraftCard({ draft, onClose }: { draft: EventDraft; onClose:
  const [touched, setTouched] = useState(false);
  const [busy, setBusy] = useState(false);
  const [conflicts, setConflicts] = useState<string[]>([]);
- const [done, setDone] = useState<{ url: string; indexed: boolean; invited: number } | null>(null);
 
  const when = { date: date || null, endDate: allDay ? endDate || date || null : date || null, allDay, start: allDay ? null : start || null, end: allDay ? null : end || null };
  const problem = draftProblem({ title, ...when });
@@ -69,17 +71,19 @@ export function EventDraftCard({ draft, onClose }: { draft: EventDraft; onClose:
   if (!ready || !calendar || !when.date) return;
   setBusy(true);
   try {
-   const result = await create({ data: { calendarId: calendar.id, title: title.trim(), date: when.date, endDate: when.endDate, allDay, start: when.start, end: when.end, location: location.trim() || null, description: description.trim() || null, guests: withGuests ? guests : [] } });
-   setDone(result);
-   toast.success(result.invited ? 'Evento creado e invitaciones enviadas.' : 'Evento creado en Google Calendar.');
+   const { action: next } = await create({ data: { messageId, event: { calendarId: calendar.id, title: title.trim(), date: when.date, endDate: when.endDate, allDay, start: when.start, end: when.end, location: location.trim() || null, description: description.trim() || null, guests: withGuests ? guests : [] } } });
+   onResult(next);
+   if (next.status === 'done') toast.success(next.type === 'event' && next.result?.guests.length ? 'Evento creado e invitaciones enviadas.' : 'Evento creado en Google Calendar.');
   } catch (e) { toast.error((e as Error).message); }
   finally { setBusy(false); }
  }
 
- if (done) return <section className="save-draft" aria-label="Evento creado">
-  <p className="text-sm">Evento creado en {calendar?.label ?? 'Google Calendar'}: «{title.trim()}» · {draftWhen(when)}.{done.invited ? ` Google ha enviado la invitación a: ${guests.join(', ')}.` : ''} {done.indexed ? 'Ya aparece en tu Biblioteca y en el chat.' : 'No se ha podido añadir a tu Biblioteca ahora mismo; aparecerá en la próxima sincronización.'}</p>
-  <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" asChild><a href={done.url} target="_blank" rel="noreferrer"><ExternalLink/>Abrir en Google Calendar</a></Button><Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button></div>
- </section>;
+ async function discard() {
+  setBusy(true);
+  try { onResult(await discardDraft(messageId, action)); }
+  catch (e) { toast.error((e as Error).message); }
+  finally { setBusy(false); }
+ }
 
  return <section className="save-draft" aria-label="Borrador de evento">
   <div className="save-draft-head"><strong>Borrador de evento</strong><span className="text-xs text-muted-foreground">No se crea nada hasta que lo confirmes.</span></div>
@@ -126,13 +130,14 @@ export function EventDraftCard({ draft, onClose }: { draft: EventDraft; onClose:
   {undecided.length > 0 && <p className="text-xs text-muted-foreground">Falta decidir si invitas a {undecided.map(p => p.name).join(', ')}.</p>}
   {problem && <p className="text-xs text-muted-foreground">{problem}</p>}
   {!problem && !calendar && <p className="text-xs text-muted-foreground">Elige en qué calendario se crea.</p>}
+  {action.status === 'failed' && <p className="draft-error" role="alert">{action.error ?? 'No se ha podido crear el evento. No se ha creado nada.'}</p>}
   <div className="flex flex-wrap gap-2">
    {guests.length > 0 ? <>
     <Button size="sm" onClick={() => confirm(true)} disabled={!ready || busy || undecided.length > 0}><Mail/>{busy ? 'Creando…' : 'Crear y enviar invitaciones'}</Button>
     <Button size="sm" variant="outline" onClick={() => confirm(false)} disabled={!ready || busy}><CalendarPlus/>Crear sin invitar a nadie</Button>
    </> : <Button size="sm" onClick={() => confirm(false)} disabled={!ready || busy || undecided.length > 0}><CalendarPlus/>{busy ? 'Guardando…' : 'Guardar'}</Button>}
    <Button size="sm" variant="outline" onClick={() => setEditing(v => !v)} disabled={busy}><Pencil/>{editing ? 'Ver borrador' : 'Editar'}</Button>
-   <Button size="sm" variant="ghost" onClick={onClose} disabled={busy}><X/>Descartar</Button>
+   <Button size="sm" variant="ghost" onClick={discard} disabled={busy}><X/>Descartar</Button>
   </div>
  </section>;
 }
