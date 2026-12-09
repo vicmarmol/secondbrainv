@@ -343,5 +343,8 @@
 .answer-table thead th { font-size: .75rem; font-weight: 500; color: var(--muted-foreground); }
 .answer-table tbody th { font-weight: 500; white-space: normal; min-width: 9rem; }
 .answer-table tbody tr:last-child th, .answer-table tbody tr:last-child td { border-bottom: 0; }
+.answer-row-link { color: var(--primary); font: inherit; font-weight: 500; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--primary) 35%, transparent); text-underline-offset: 3px; cursor: pointer; padding: .2rem 0; }
+.answer-row-link:hover, .answer-row-link:focus-visible { text-decoration-color: currentColor; }
+.answer-row-removed { display: block; font-size: .6875rem; font-weight: 400; color: var(--muted-foreground); }
 .answer-more { margin: .625rem 0 0; font-size: .75rem; color: var(--muted-foreground); }
 .answer-footnote { margin: .625rem 0 0; font-size: .75rem; line-height: 1.45; color: var(--muted-foreground); }

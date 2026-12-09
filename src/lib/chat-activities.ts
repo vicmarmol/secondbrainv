@@ -234,7 +234,7 @@ const BUCKETS: Record<TimeBucket, { axis: string; per: string; the: string; leas
 const SPORT_TITLES: Record<Sport, string> = { bici: 'Bici', correr: 'Correr', caminar: 'Caminar', senderismo: 'Senderismo', natacion: 'Natación', fuerza: 'Fuerza', esqui: 'Esquí', otros: 'Otros' };
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const counted = (count: number, filters: string) => `${whole.format(count)} ${count === 1 ? filters.replace(/^actividades/, 'actividad') : filters}`;
-type Shown = Pick<ChatVisual, 'kind' | 'title' | 'unit' | 'axis' | 'points' | 'columns' | 'rows' | 'more'>;
+type Shown = Pick<ChatVisual, 'kind' | 'title' | 'unit' | 'axis' | 'points' | 'columns' | 'rows' | 'rowIds' | 'more'>;
 export interface ShownAnswer { text: string; visual: Shown | null; documentIds: string[] }
 const point = (metric: Metric, label: string, value: number | null) => ({ label, value: value === null ? null : round(metric, value), text: value === null ? 'sin datos' : metricText(metric, value) });
 
@@ -270,7 +270,7 @@ export function shownAnswer(plan: ActivityPlan, ask: Pick<ActivityAsk, 'sports' 
   const text = isRanking
    ? `${rows.length === 1 ? 'La actividad' : `Las ${rows.length} actividades`} con más ${ORDER_NAMES[order]} entre ${counted(stats.totals.activities, filters)}. La primera es «${first.title}» (${dayText(first.details.startLocal)}): ${shown[0]!.cell(first.details)}.`
    : `Hay ${counted(stats.totals.activities, filters)}.${more ? ` Estas son las ${rows.length} más recientes.` : ''}`;
-  return { text, documentIds: rows.map(row => row.id), visual: { kind: 'table', title: isRanking ? `${capital(`actividades${what}`)} con más ${ORDER_NAMES[order]}` : capital(`actividades${what}`), unit: '', axis: '', points: [], columns, rows: rows.map(cells), more } };
+  return { text, documentIds: rows.map(row => row.id), visual: { kind: 'table', title: isRanking ? `${capital(`actividades${what}`)} con más ${ORDER_NAMES[order]}` : capital(`actividades${what}`), unit: '', axis: '', points: [], columns, rows: rows.map(cells), rowIds: rows.map(row => row.id), more } };
  }
 
  if (isTime(plan.by)) {

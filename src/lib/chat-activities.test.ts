@@ -102,6 +102,7 @@ describe('Respuesta escrita con las cifras de la base de datos', () => {
   expect(shown.visual?.rows).toHaveLength(3);
   expect(shown.visual?.columns.slice(0, 5)).toEqual(['Actividad', 'Fecha', 'Desnivel +', 'Distancia', 'Tiempo']);
   expect(shown.documentIds).toEqual(['a', 'b', 'c']);
+  expect(shown.visual?.rowIds).toEqual(['a', 'b', 'c']);
  });
  it('sin datos de la medida en el periodo, lo dice en texto y no dibuja un gráfico vacío', () => {
   const found = stats([{ key: '2026-11-16', ...sums(2, 0, { distance: null, sp_d: null, sp_t: null }) }], sums(2, 0, { distance: null }));

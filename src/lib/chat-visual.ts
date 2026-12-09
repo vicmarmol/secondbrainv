@@ -17,6 +17,8 @@ export const chatVisualSchema = z.object({
  unit: z.string().default(''), axis: z.string().default(''),
  points: z.array(z.object({ label: z.string(), value: z.number().nullable(), text: z.string() })).max(MAX_POINTS).default([]),
  columns: z.array(z.string()).max(8).default([]), rows: z.array(z.array(z.string()).max(8)).max(MAX_ROWS).default([]),
+ /** The document behind each table row, in row order, so its name can open the source panel. */
+ rowIds: z.array(z.string()).max(MAX_ROWS).optional(),
  /** Matching rows that did not fit in the table. */
  more: z.number().int().min(0).default(0),
 });
