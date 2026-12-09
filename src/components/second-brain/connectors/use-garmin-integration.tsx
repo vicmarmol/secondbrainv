@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { disconnectGarmin, getGarminState, type GarminState } from '@/services/garmin';
-import { GARMIN_NAME, GARMIN_TEXT, expiryLine, expiryWarning, keyStatus, maskedKey } from '@/lib/garmin';
+import { GARMIN_NAME, GARMIN_TEXT, maskedKey } from '@/lib/garmin';
 import { GarminKeyDialog } from '../garmin-key-dialog';
 import { AuthorizeCancelled } from './authorize';
-import type { SourceIntegration, SourceNotice } from './types';
+import type { SourceIntegration } from './types';
 
 /**
  * Garmin Connect: the "autorizar" step is a form where the user pastes their own personal API key (no provider window).
@@ -22,10 +22,6 @@ export function useGarminIntegration(): SourceIntegration {
  useEffect(() => { reload().catch(() => setLoadError('No se ha podido comprobar la conexión de Garmin Connect.')); }, [reload]);
  const connected = state?.connected === true;
  const expired = state?.expired === true;
- const expiresAt = state?.keyExpiresAt ?? null;
- const notices: SourceNotice[] = !expiresAt || expired ? []
-  : keyStatus(expiresAt, new Date()) === 'soon' ? [{ id: 'expiry', text: expiryWarning(expiresAt), tone: 'warning' }]
-  : [{ id: 'expiry', text: expiryLine(expiresAt) }];
  function settle(saved: boolean) {
   setForm(null);
   if (saved) pending.current?.resolve(); else pending.current?.reject(new AuthorizeCancelled());
@@ -37,7 +33,7 @@ export function useGarminIntegration(): SourceIntegration {
   account: state?.last4 ? `Clave ${maskedKey(state.last4)}` : null, connectedAt: state?.connectedAt ?? null, needsReauth: expired,
   reauth: { badge: 'Caducada', action: 'Reemplazar clave', text: GARMIN_TEXT.expired, done: 'Clave de Garmin Connect reemplazada' },
   disconnectNote: GARMIN_TEXT.forgotten,
-  notices,
+  notices: [],
   indexed: { summary: null, items: [] },
   selection: 'none', canSync: false, pendingNote: expired ? null : GARMIN_TEXT.pending,
   progressLabel: () => '', resultLines: () => [],

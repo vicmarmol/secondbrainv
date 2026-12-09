@@ -335,7 +335,7 @@ export type Database = {
           access_token_expires_at: string | null
           api_key_ciphertext: string
           created_at: string
-          key_expires_at: string
+          key_expires_at: string | null
           key_last4: string
           updated_at: string
           user_id: string
@@ -346,7 +346,7 @@ export type Database = {
           access_token_expires_at?: string | null
           api_key_ciphertext: string
           created_at?: string
-          key_expires_at: string
+          key_expires_at?: string | null
           key_last4: string
           updated_at?: string
           user_id: string
@@ -356,7 +356,7 @@ export type Database = {
           access_token_expires_at?: string | null
           api_key_ciphertext?: string
           created_at?: string
-          key_expires_at?: string
+          key_expires_at?: string | null
           key_last4?: string
           updated_at?: string
           user_id?: string

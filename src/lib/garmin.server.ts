@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { GARMIN_TEXT, GARMIN_TOKEN_URL, GarminExpiredError, keyExpiry, keyLast4, keyStatus, readAccessToken, resolveAccessToken, storeKeyWith, tokenExpiry, type TokenResult } from './garmin';
+import { GARMIN_TEXT, GARMIN_TOKEN_URL, GarminExpiredError, keyLast4, readAccessToken, resolveAccessToken, storeKeyWith, tokenExpiry, type TokenResult } from './garmin';
 import type { Db } from './sync/types';
 
 // The key and its tokens are stored only as ciphertext, in a table no app role can read. Nothing here logs them.
@@ -45,9 +45,9 @@ export async function garminAccessToken(db: Db, userId: string, now = new Date()
  return resolveAccessToken({
   now,
   async load() {
-   const { data, error } = await store.from('garmin_credentials').select('api_key_ciphertext,key_expires_at,access_token_ciphertext,access_token_expires_at').eq('user_id', userId).maybeSingle();
+   const { data, error } = await store.from('garmin_credentials').select('api_key_ciphertext,access_token_ciphertext,access_token_expires_at').eq('user_id', userId).maybeSingle();
    if (error) throw new Error('No se ha podido leer tu conexión de Garmin.');
-   return data ? { key: unseal(data.api_key_ciphertext), keyExpiresAt: data.key_expires_at, token: data.access_token_ciphertext ? unseal(data.access_token_ciphertext) : null, tokenExpiresAt: data.access_token_expires_at } : null;
+   return data ? { key: unseal(data.api_key_ciphertext), token: data.access_token_ciphertext ? unseal(data.access_token_ciphertext) : null, tokenExpiresAt: data.access_token_expires_at } : null;
   },
   requestToken: key => requestGarminToken(key, now),
   async saveToken(token, expiresAt) {
@@ -59,7 +59,7 @@ export async function garminAccessToken(db: Db, userId: string, now = new Date()
 }
 
 /** Connects or replaces the key: validated with Garmin first; on any failure the previous key (if any) stays as it was. */
-export async function saveGarminKey(db: Db, userId: string, key: string, days: number, now = new Date()) {
+export async function saveGarminKey(db: Db, userId: string, key: string, now = new Date()) {
  const { data: row, error } = await db.from('connections').select('id,status,connected_at').eq('user_id', userId).eq('source', 'garmin').single();
  if (error || !row) throw new Error('No se ha encontrado tu conexión de Garmin Connect.');
  const store = await admin();
@@ -68,7 +68,7 @@ export async function saveGarminKey(db: Db, userId: string, key: string, days: n
   async save(token) {
    const previous = await store.from('garmin_credentials').select('user_id').eq('user_id', userId).maybeSingle();
    const saved = await store.from('garmin_credentials').upsert({
-    user_id: userId, api_key_ciphertext: seal(key), key_last4: keyLast4(key), key_expires_at: keyExpiry(now, days),
+    user_id: userId, api_key_ciphertext: seal(key), key_last4: keyLast4(key), key_expires_at: null,
     access_token_ciphertext: seal(token.token), access_token_expires_at: token.expiresAt, updated_at: now.toISOString(),
    }, { onConflict: 'user_id' });
    if (saved.error) throw new Error('No se ha podido guardar tu clave de Garmin.');
@@ -83,22 +83,21 @@ export async function saveGarminKey(db: Db, userId: string, key: string, days: n
  });
 }
 
-/** What the card may know: the last four characters and the dates. Never the key, its ciphertext or a token. */
+/** What the card may know: the last four characters and the connection date. Never the key, its ciphertext or a token. */
 export async function garminState(db: Db, userId: string, now = new Date()) {
  const { data: row, error } = await db.from('connections').select('status,connected_at,needs_reauth').eq('user_id', userId).eq('source', 'garmin').single();
  if (error || !row) throw new Error('No se ha encontrado tu conexión de Garmin Connect.');
  const store = await admin();
- const creds = await store.from('garmin_credentials').select('key_last4,key_expires_at').eq('user_id', userId).maybeSingle();
+ const creds = await store.from('garmin_credentials').select('key_last4').eq('user_id', userId).maybeSingle();
  if (creds.error) throw new Error('No se ha podido comprobar la conexión de Garmin Connect.');
  const linked = row.status === 'conectado';
  const connected = linked && !!creds.data;
  let expired = connected && row.needs_reauth;
  if (connected && !expired && creds.data) {
-  if (keyStatus(creds.data.key_expires_at, now) === 'expired') { await markExpired(db, userId); expired = true; }
   // Keeps the 24-hour token renewed and notices a key Garmin no longer accepts; an outage changes nothing.
-  else { try { await garminAccessToken(db, userId, now); } catch (e) { if (e instanceof GarminExpiredError) expired = true; } }
+  try { await garminAccessToken(db, userId, now); } catch (e) { if (e instanceof GarminExpiredError) expired = true; }
  }
- return { connected, linked, last4: connected ? creds.data?.key_last4 ?? null : null, keyExpiresAt: connected ? creds.data?.key_expires_at ?? null : null, connectedAt: row.connected_at, expired };
+ return { connected, linked, last4: connected ? creds.data?.key_last4 ?? null : null, connectedAt: row.connected_at, expired };
 }
 
 /** Disconnecting erases the key and its tokens completely. */

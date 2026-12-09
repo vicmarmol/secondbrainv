@@ -1,31 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GARMIN_TEXT, GARMIN_VALIDITY, DEFAULT_VALIDITY_DAYS, GarminExpiredError, expiryWarning, garminKeySchema, keyExpiry, keyStatus, maskedKey, keyLast4, readAccessToken, resolveAccessToken, storeKeyWith, tokenExpiry, type StoredGarmin, type TokenResult } from './garmin';
+import { GARMIN_TEXT, GarminExpiredError, garminKeySchema, maskedKey, keyLast4, readAccessToken, resolveAccessToken, storeKeyWith, tokenExpiry, type StoredGarmin, type TokenResult } from './garmin';
 
 const now = new Date('2026-12-09T18:00:00Z');
 const jwt = (exp: number) => `h.${btoa(JSON.stringify({ exp })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.s`;
 const hours = (n: number) => new Date(now.getTime() + n * 3_600_000).toISOString();
 
 describe('Clave de Garmin Connect', () => {
- it('ofrece las mismas caducidades que Garmin, con 1 año por defecto', () => {
-  expect(GARMIN_VALIDITY.map(option => option.label)).toEqual(['30 días', '90 días', '180 días', '1 año']);
-  expect(DEFAULT_VALIDITY_DAYS).toBe(365);
-  expect(garminKeySchema.safeParse({ key: 'abcdefgh1234', days: 45 }).success).toBe(false);
-  expect(garminKeySchema.safeParse({ key: ' abcdefgh1234 ', days: 90 }).success).toBe(true);
-  expect(garminKeySchema.safeParse({ key: 'abcd efgh 1234', days: 90 }).success).toBe(false);
+ it('el formulario solo pide la clave, sin espacios ni saltos de línea', () => {
+  expect(garminKeySchema.safeParse({ key: ' abcdefgh1234 ' }).success).toBe(true);
+  expect(garminKeySchema.safeParse({ key: 'abcd efgh 1234' }).success).toBe(false);
+  expect(garminKeySchema.safeParse({ key: 'corta' }).success).toBe(false);
  });
- it('calcula la caducidad desde el día de la conexión y la opción elegida', () => {
-  expect(keyExpiry(now, 30)).toBe('2027-01-08T18:00:00.000Z');
-  expect(keyExpiry(now, 365)).toBe('2027-12-09T18:00:00.000Z');
+ it('usa los textos del titular', () => {
+  expect(GARMIN_TEXT.instructions).toBe('Crea tu clave en Garmin Connect web → Configuración → Clave API personal → Crear clave. Te recomendamos elegir 1 año. Copia la clave en el momento: Garmin solo la muestra una vez. Garmin te enviará un email una semana antes de que caduque.');
+  expect(GARMIN_TEXT.expired).toBe('Tu clave de Garmin ha caducado o ya no es válida. Crea una nueva en Garmin Connect y reemplázala aquí.');
  });
  it('solo deja ver los últimos 4 caracteres', () => {
   expect(maskedKey(keyLast4('una-clave-muy-secreta-1234'))).toBe('••••1234');
- });
- it('avisa 7 días antes y da la clave por caducada al pasar la fecha', () => {
-  expect(keyStatus(hours(24 * 8), now)).toBe('ok');
-  expect(keyStatus(hours(24 * 7), now)).toBe('soon');
-  expect(keyStatus(hours(1), now)).toBe('soon');
-  expect(keyStatus(hours(0), now)).toBe('expired');
-  expect(expiryWarning('2026-12-15T10:00:00Z')).toBe('Tu clave de Garmin caduca el 15 de diciembre de 2026. Crea una nueva en Garmin Connect y reemplázala aquí.');
  });
 });
 
@@ -60,7 +51,7 @@ describe('Token de acceso de 24 horas', () => {
   const requestToken = vi.fn(async () => result), saveToken = vi.fn(async () => undefined), markExpired = vi.fn(async () => undefined);
   return { now, load: async () => stored, requestToken, saveToken, markExpired };
  }
- const stored = (over: Partial<StoredGarmin> = {}): StoredGarmin => ({ key: 'clave', keyExpiresAt: hours(24 * 100), token: 'guardado', tokenExpiresAt: hours(10), ...over });
+ const stored = (over: Partial<StoredGarmin> = {}): StoredGarmin => ({ key: 'clave', token: 'guardado', tokenExpiresAt: hours(10), ...over });
  it('reutiliza el token guardado mientras sigue vigente', async () => {
   const d = deps(stored());
   expect(await resolveAccessToken(d)).toBe('guardado');
@@ -73,11 +64,7 @@ describe('Token de acceso de 24 horas', () => {
   expect(d.saveToken).toHaveBeenCalledWith('nuevo', hours(24));
   expect(d.markExpired).not.toHaveBeenCalled();
  });
- it('marca la conexión como caducada si la clave pasó su fecha o Garmin la rechaza', async () => {
-  const byDate = deps(stored({ keyExpiresAt: hours(-1) }));
-  await expect(resolveAccessToken(byDate)).rejects.toBeInstanceOf(GarminExpiredError);
-  expect(byDate.markExpired).toHaveBeenCalledOnce();
-  expect(byDate.requestToken).not.toHaveBeenCalled();
+ it('marca la conexión como caducada solo cuando Garmin rechaza la clave', async () => {
   const refused = deps(stored({ token: null, tokenExpiresAt: null }), { ok: false, reason: 'rejected' });
   await expect(resolveAccessToken(refused)).rejects.toBeInstanceOf(GarminExpiredError);
   expect(refused.markExpired).toHaveBeenCalledOnce();

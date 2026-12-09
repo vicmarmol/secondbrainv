@@ -11,7 +11,7 @@ export const getGarminState = createServerFn({ method: 'POST' }).middleware([req
 export const saveGarminKey = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(garminKeySchema).handler(async ({ context, data }) => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
  const { saveGarminKey: save } = await import('./garmin.server');
- return save(context.supabase, context.userId, data.key, data.days);
+ return save(context.supabase, context.userId, data.key);
 });
 
 export const disconnectGarmin = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {

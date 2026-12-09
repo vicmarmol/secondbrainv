@@ -12,7 +12,7 @@
 - [x] Paso 7: Google Calendar en la bienvenida (tarjeta, aviso previo, selector de calendarios e indexación), en la franja de fuentes y el ejemplo de la página pública, y en la Política de Privacidad; en Conexiones solo aparece en «Disponibles». Visto en la vista previa; conectar Calendar desde la bienvenida con una cuenta nueva queda sin ver en real.
 
 ## Garmin Connect (por pasos, uno por petición)
-- [x] Conexión con clave API personal: tarjeta en Disponibles, formulario (clave y caducidad), validación con Garmin antes de guardar, clave cifrada y solo visible por sus últimos 4 caracteres, token de 24 h renovado solo, fecha de caducidad y aviso 7 días antes, «Reemplazar clave», estado «Caducada» sin borrar datos y desconexión que borra clave y tokens. Visto en la vista previa con la cuenta de pruebas y claves inventadas (rechazo, aviso, Caducada, reemplazo fallido, desconectar).
+- [x] Conexión con clave API personal: tarjeta en Disponibles, formulario (solo la clave), validación con Garmin antes de guardar, clave cifrada y solo visible por sus últimos 4 caracteres, token de 24 h renovado solo, «Reemplazar clave», estado «Caducada» solo cuando Garmin rechaza la clave (sin fecha de caducidad guardada: Garmin no la devuelve), sin borrar datos y desconexión que borra clave y tokens. Visto en la vista previa con la cuenta de pruebas y claves inventadas (rechazo, aviso, Caducada, reemplazo fallido, desconectar).
 - [ ] Por comprobar con una clave real (lo hace el titular): conectar, reemplazar y que el token se renueve tras 24 horas.
 - [ ] Lectura y sincronización de actividades: sin empezar, a la espera de que el titular lo pida.
 
