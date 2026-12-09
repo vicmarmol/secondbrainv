@@ -120,3 +120,7 @@
 - [x] Un registro por usuario y día, histórico de 30 en 30 días (7 si Garmin responde 400) hasta la actividad más antigua guardada (como mínimo 3 años), y últimos 3 días en cada sincronización.
 - [x] Tarjeta, desconexión con borrado, textos de privacidad y respuestas del chat (texto, barras, líneas y cruce con actividades).
 - [x] HRV quitada (el reloj del titular no la mide): sin llamada a Garmin, sin guardado ni menciones; el chat responde «No hay datos de HRV».
+
+## Objetivos
+- [x] Sección «Objetivos» con «Entreno semanal»: ajustes guardados, «¿Cómo voy?» (progreso, comparación, gráfico y huecos) y ejecuciones guardadas.
+- [ ] No pedido todavía: ejecutar los avisos en los días elegidos y crear los eventos propuestos en el calendario.

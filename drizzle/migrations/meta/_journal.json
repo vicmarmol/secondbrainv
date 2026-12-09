@@ -267,6 +267,13 @@
       "when": 1796853948684,
       "tag": "0037_remove_garmin_hrv",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796857864888,
+      "tag": "0038_goals",
+      "breakpoints": true
     }
   ]
 }

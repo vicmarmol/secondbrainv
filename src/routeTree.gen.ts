@@ -22,6 +22,7 @@ import { Route as AuthenticatedBibliotecaRouteImport } from './routes/_authentic
 import { Route as AuthenticatedBienvenidaRouteImport } from './routes/_authenticated/bienvenida'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedConexionesRouteImport } from './routes/_authenticated/conexiones'
+import { Route as AuthenticatedObjetivosRouteImport } from './routes/_authenticated/objetivos'
 import { Route as AuthenticatedSuscripcionRouteImport } from './routes/_authenticated/suscripcion'
 import { Route as ApiChatAnswerRouteImport } from './routes/api/chat-answer'
 import { Route as AuthenticatedBienvenidaIndexandoRouteImport } from './routes/_authenticated/bienvenida_.indexando'
@@ -95,6 +96,11 @@ const AuthenticatedConexionesRoute = AuthenticatedConexionesRouteImport.update({
   path: '/conexiones',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedObjetivosRoute = AuthenticatedObjetivosRouteImport.update({
+  id: '/objetivos',
+  path: '/objetivos',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSuscripcionRoute =
   AuthenticatedSuscripcionRouteImport.update({
     id: '/suscripcion',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/bienvenida': typeof AuthenticatedBienvenidaRoute
   '/chat': typeof AuthenticatedChatRoute
   '/conexiones': typeof AuthenticatedConexionesRoute
+  '/objetivos': typeof AuthenticatedObjetivosRoute
   '/suscripcion': typeof AuthenticatedSuscripcionRoute
   '/api/chat-answer': typeof ApiChatAnswerRoute
   '/bienvenida/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/bienvenida': typeof AuthenticatedBienvenidaRoute
   '/chat': typeof AuthenticatedChatRoute
   '/conexiones': typeof AuthenticatedConexionesRoute
+  '/objetivos': typeof AuthenticatedObjetivosRoute
   '/suscripcion': typeof AuthenticatedSuscripcionRoute
   '/api/chat-answer': typeof ApiChatAnswerRoute
   '/bienvenida/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/_authenticated/bienvenida': typeof AuthenticatedBienvenidaRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/conexiones': typeof AuthenticatedConexionesRoute
+  '/_authenticated/objetivos': typeof AuthenticatedObjetivosRoute
   '/_authenticated/suscripcion': typeof AuthenticatedSuscripcionRoute
   '/api/chat-answer': typeof ApiChatAnswerRoute
   '/_authenticated/bienvenida_/indexando': typeof AuthenticatedBienvenidaIndexandoRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/bienvenida'
     | '/chat'
     | '/conexiones'
+    | '/objetivos'
     | '/suscripcion'
     | '/api/chat-answer'
     | '/bienvenida/indexando'
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/bienvenida'
     | '/chat'
     | '/conexiones'
+    | '/objetivos'
     | '/suscripcion'
     | '/api/chat-answer'
     | '/bienvenida/indexando'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bienvenida'
     | '/_authenticated/chat'
     | '/_authenticated/conexiones'
+    | '/_authenticated/objetivos'
     | '/_authenticated/suscripcion'
     | '/api/chat-answer'
     | '/_authenticated/bienvenida_/indexando'
@@ -390,6 +402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConexionesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/objetivos': {
+      id: '/_authenticated/objetivos'
+      path: '/objetivos'
+      fullPath: '/objetivos'
+      preLoaderRoute: typeof AuthenticatedObjetivosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/suscripcion': {
       id: '/_authenticated/suscripcion'
       path: '/suscripcion'
@@ -456,6 +475,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBienvenidaRoute: typeof AuthenticatedBienvenidaRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedConexionesRoute: typeof AuthenticatedConexionesRoute
+  AuthenticatedObjetivosRoute: typeof AuthenticatedObjetivosRoute
   AuthenticatedSuscripcionRoute: typeof AuthenticatedSuscripcionRoute
   AuthenticatedBienvenidaIndexandoRoute: typeof AuthenticatedBienvenidaIndexandoRoute
 }
@@ -467,6 +487,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBienvenidaRoute: AuthenticatedBienvenidaRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedConexionesRoute: AuthenticatedConexionesRoute,
+  AuthenticatedObjetivosRoute: AuthenticatedObjetivosRoute,
   AuthenticatedSuscripcionRoute: AuthenticatedSuscripcionRoute,
   AuthenticatedBienvenidaIndexandoRoute: AuthenticatedBienvenidaIndexandoRoute,
 }

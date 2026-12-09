@@ -20,6 +20,7 @@ vi.mock('./settings', () => ({ SettingsView: () => null }));
 vi.mock('./connections', () => ({ ConnectionsView: () => null }));
 vi.mock('./library', () => ({ LibraryView: () => null }));
 vi.mock('./billing', () => ({ BillingView: () => null }));
+vi.mock('./goals', () => ({ GoalsView: () => null }));
 vi.mock('./sync-indicator', () => ({ SyncIndicator: () => null }));
 vi.mock('@/services/event-draft', () => ({ looksLikeEventRequest: (text: string) => mocks.looksLikeEventRequest(text), interpretEventRequest: (input: unknown) => mocks.interpretEventRequest(input), createEventFromDraft: (input: unknown) => mocks.createEventFromDraft(input), eventDraftConflicts: async () => ({ conflicts: [] }) }));
 

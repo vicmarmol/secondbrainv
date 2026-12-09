@@ -495,6 +495,59 @@ export type Database = {
         }
         Relationships: []
       }
+      goal_runs: {
+        Row: {
+          id: string
+          kind: string
+          ran_at: string
+          result: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          kind: string
+          ran_at?: string
+          result: NonNullable<Json>
+          user_id?: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          ran_at?: string
+          result?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: []
+      }
+      goals: {
+        Row: {
+          active: boolean
+          created_at: string
+          kind: string
+          settings: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          kind: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          kind?: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       invite_code_attempts: {
         Row: {
           attempted_at: string
