@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { CheckCircle2, FolderOpen, KeyRound, Loader2, Plug, RefreshCw, Unplug } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { runSourceSync, type SyncProgress } from '@/services/source-sync';
 import { getSyncHistory, type SyncHistoryLine } from '@/services/sync-history';
@@ -13,6 +14,7 @@ import { shortDate, timeAgo } from '@/lib/relative-time';
 import type { Connection } from '@/types/second-brain';
 import { DocumentCountLink } from '../document-count-link';
 import { SyncHistory } from '../sync-history';
+import { AuthorizeCancelled } from './authorize';
 import { AuthorizeNoticeDialog } from './authorize-notice';
 import { IndexingDone, IndexingProgress } from './indexing-progress';
 import type { SourceNotice, UseSourceIntegration } from './types';
@@ -32,6 +34,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  const [first, setFirst] = useState(false);
  const [error, setError] = useState<string | null>(null);
  const [confirmOpen, setConfirmOpen] = useState(false);
+ /** Only for sources with `keepOption`: the box "Borrar también…" is ticked by default. */
+ const [erase, setErase] = useState(true);
  /** Exact number of documents the disconnection removes, read when the confirmation opens. */
  const [toRemove, setToRemove] = useState<{ visible: number; hidden: number } | 'error' | null>(null);
  const [showAll, setShowAll] = useState(false);
@@ -74,13 +78,15 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   let authorized = false;
   try {
    await integration.authorize(mode); await refresh(); authorized = true;
-   toast.success(mode === 'reauthorize' ? `Permisos de ${name} actualizados` : `Conectado a tu cuenta de ${name}`);
+   toast.success(mode === 'reauthorize' ? integration.reauth?.done ?? `Permisos de ${name} actualizados` : `Conectado a tu cuenta de ${name}`);
   } catch (e) {
+   if (e instanceof AuthorizeCancelled) return;
    const message = e instanceof Error ? e.message : `No se ha podido conectar ${name}.`;
    setError(mode === 'reauthorize' ? `${message} Se mantiene el permiso actual.` : message);
   } finally { setBusy(false); }
   if (!authorized || mode !== 'connect') return;
-  if (integration.selection === 'picker') void integration.editSelection(); else if (integration.selection === 'provider' && integration.syncReady !== false) void sync();
+  if (integration.selection === 'picker') void integration.editSelection();
+  else if (integration.selection === 'provider' ? integration.syncReady !== false : integration.syncReady === true) void sync();
  }
  /** Step "autorizar": through the integration's notice first, when it has one. */
  function startConnect(mode: 'connect' | 'reauthorize') { if (integration.authorizeNotice) setNoticeFor(mode); else void connect(mode); }
@@ -91,12 +97,12 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   finally { setBusy(false); }
  }
  function askDisconnect() {
-  setToRemove(null); setConfirmOpen(true);
+  setToRemove(null); setErase(true); setConfirmOpen(true);
   countSourceDocuments(integration.libraryParam).then(setToRemove).catch(() => setToRemove('error'));
  }
  async function unlink() {
   setConfirmOpen(false); setBusy(true); setError(null);
-  try { await integration.disconnect(); setProgress(null); await refresh(); toast.success(`${name} desconectado`); }
+  try { await (keeping && integration.disconnectKeeping ? integration.disconnectKeeping() : integration.disconnect()); setProgress(null); await refresh(); toast.success(`${name} desconectado`); }
   catch (e) { setError(e instanceof Error ? e.message : `No se ha podido desconectar ${name}.`); }
   finally { setBusy(false); }
  }
@@ -105,11 +111,13 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  const working = busy || syncing;
  /** A source that is only connected so far has no selection to show; one that is not read yet has no documents or history. */
  const selects = integration.selection !== 'none';
- const indexes = selects && integration.syncReady !== false;
+ const indexes = selects ? integration.syncReady !== false : integration.syncReady === true;
+ /** The user unticked "Borrar también…": what is saved stays. */
+ const keeping = !!integration.keepOption && !erase;
  const resumable = history[0]?.run.status === 'en_curso';
  const notices: SourceNotice[] = [
   ...(connected ? integration.notices : []),
-  ...(needsReauth ? [{ id: 'reauth', text: `Tu acceso a ${name} necesita renovarse.`, tone: 'danger' as const }]
+  ...(needsReauth ? [{ id: 'reauth', text: integration.reauth?.text ?? `Tu acceso a ${name} necesita renovarse.`, tone: 'danger' as const }]
    : connection.attention ? [{ id: 'attention', text: connection.attention, tone: 'danger' as const }] : []),
  ];
  const shown = showAll || !indexed.maxItems ? indexed.items : indexed.items.slice(0, indexed.maxItems);
@@ -117,13 +125,13 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  return <li className="min-w-0 rounded-lg border border-border bg-card p-4">
   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
     <div className="flex flex-wrap items-center gap-2 font-medium">{name}
-     <span className={`rounded px-1.5 py-0.5 text-[10px] ${connected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{connected ? 'Conectado' : 'Desconectado'}</span>
-     {(needsReauth || connection.attention) && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">{needsReauth ? 'Necesita reautorizar' : 'Requiere atención'}</span>}
+     {!(needsReauth && integration.reauth) && <span className={`rounded px-1.5 py-0.5 text-[10px] ${connected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{connected ? 'Conectado' : 'Desconectado'}</span>}
+     {(needsReauth || connection.attention) && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">{needsReauth ? integration.reauth?.badge ?? 'Necesita reautorizar' : 'Requiere atención'}</span>}
     </div>
    <div className="flex flex-wrap gap-2">
     {!connected && <Button size="sm" disabled={busy || !integration.loaded} onClick={() => startConnect('connect')}>{busy ? <Loader2 className="animate-spin"/> : <Plug/>}Conectar</Button>}
     {connected && integration.canSync && <Button variant="outline" size="sm" disabled={working || needsReauth} onClick={() => { void sync(); }}>{syncing ? <Loader2 className="animate-spin"/> : <RefreshCw/>}{resumable && !syncing ? 'Reanudar sincronización' : integration.syncLabel ?? 'Sincronizar ahora'}</Button>}
-    {connected && <Button variant={needsReauth ? 'default' : 'outline'} size="sm" disabled={working} onClick={() => startConnect('reauthorize')}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}Reautorizar</Button>}
+    {connected && <Button variant={needsReauth ? 'default' : 'outline'} size="sm" disabled={working} onClick={() => startConnect('reauthorize')}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}{integration.reauth?.action ?? 'Reautorizar'}</Button>}
     {(connected || integration.canDisconnect) && <Button variant="ghost" size="sm" disabled={working} onClick={askDisconnect}><Unplug/>Desconectar</Button>}
    </div>
   </div>
@@ -131,8 +139,11 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
     {connected
      ? <div className="break-words text-xs text-muted-foreground">{integration.account ?? `Cuenta de ${name}`}{integration.connectedAt && <> · <span className="whitespace-nowrap">Conectado el {shortDate(integration.connectedAt)}</span></>}</div>
      : <div className="text-xs text-muted-foreground">{integration.tagline}</div>}
+    {!connected && integration.disconnectedNote && <div className="mt-1 text-xs text-muted-foreground">{integration.disconnectedNote}</div>}
     {connected && indexes && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount} {...(integration.itemsLabel ? { items: integration.itemsLabel } : {})}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
-    {notices.map(notice => <div key={notice.id} className={`mt-1 text-xs ${notice.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{notice.text}{notice.action && <> · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={notice.action.onClick}>{notice.action.label}</button></>}</div>)}
+    {notices.map(notice => notice.tone === 'warning'
+     ? <p key={notice.id} role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">{notice.text}</p>
+     : <div key={notice.id} className={`mt-1 text-xs ${notice.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{notice.text}{notice.action && <> · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={notice.action.onClick}>{notice.action.label}</button></>}</div>)}
   </div>
   {connected && selects && <section aria-label="Qué se indexa" className="mt-3 rounded-md border border-border p-3">
    <div className="flex items-center justify-between gap-3">
@@ -166,8 +177,9 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    <AlertDialogContent>
     <AlertDialogHeader>
      <AlertDialogTitle>¿Desconectar {name}?</AlertDialogTitle>
-     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : disconnectWarning(name, toRemove.visible, toRemove.hidden, integration.removedItems)}</AlertDialogDescription>
+     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : `${keeping && integration.keepOption ? integration.keepOption.keptText : disconnectWarning(name, toRemove.visible, toRemove.hidden, integration.removedItems)}${integration.disconnectNote ? ` ${integration.disconnectNote}` : ''}`}</AlertDialogDescription>
     </AlertDialogHeader>
+    {integration.keepOption && <label className="flex items-center gap-2 text-sm"><Checkbox checked={erase} onCheckedChange={value => setErase(value === true)}/>{integration.keepOption.label}</label>}
     <AlertDialogFooter>
      <AlertDialogCancel>Cancelar</AlertDialogCancel>
      <AlertDialogAction disabled={toRemove === null || toRemove === 'error'} onClick={() => { void unlink(); }}>Desconectar</AlertDialogAction>

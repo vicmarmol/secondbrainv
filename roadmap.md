@@ -11,6 +11,12 @@
 - [ ] Paso 6, por comprobar: crear un evento real (con y sin invitación) — lo hace el titular, porque crea eventos en su calendario que la app no puede borrar.
 - [x] Paso 7: Google Calendar en la bienvenida (tarjeta, aviso previo, selector de calendarios e indexación), en la franja de fuentes y el ejemplo de la página pública, y en la Política de Privacidad; en Conexiones solo aparece en «Disponibles». Visto en la vista previa; conectar Calendar desde la bienvenida con una cuenta nueva queda sin ver en real.
 
+## Garmin Connect (por pasos, uno por petición)
+- [x] Conexión con clave API personal: tarjeta en Disponibles, formulario (solo la clave), validación con Garmin antes de guardar, clave cifrada y solo visible por sus últimos 4 caracteres, token de 24 h renovado solo, «Reemplazar clave», estado «Caducada» solo cuando Garmin rechaza la clave (sin fecha de caducidad guardada: Garmin no la devuelve), sin borrar datos y desconexión que borra clave y tokens. Visto en la vista previa con la cuenta de pruebas y claves inventadas (rechazo, aviso, Caducada, reemplazo fallido, desconectar).
+- [x] Lectura del listado de actividades: histórico al conectar, diaria desde las 04:00, «Sincronizar ahora» una vez por hora, zona del punto de inicio (OpenStreetMap con caché), límites de Garmin, preguntas en el chat y opción de conservar las actividades al desconectar. Primera sincronización real hecha el 9 dic 2026.
+- [ ] Pendiente de decisión del titular: mencionar Garmin y OpenStreetMap en la página de privacidad, la bienvenida y la página pública.
+- [ ] Por comprobar con una clave real (lo hace el titular): conectar, reemplazar y que el token se renueve tras 24 horas.
+
 ## Google Drive
 - [x] Paso 1: conexión (autorizar, reautorizar, desconectar con confirmación), solo admin; permisos drive.readonly + drive.file + identidad.
 - [x] Credenciales de Google enlazadas; el titular confirma que la conexión funciona.
@@ -108,3 +114,9 @@
 ## Crear notas desde el chat
 - [x] Capacidad opcional «crear» en conectores (solo Notion), borrador Guardar/Editar/Descartar, guardado en Biblioteca con mismo id y huella, y deshacer si falla.
 - [ ] Probar un guardado real en Notion: requiere activar «Insertar contenido» en la integración.
+
+## Garmin: datos de salud diarios
+- [x] Prueba real de los cinco endpoints antes de guardar: sueño, pasos, pulsaciones/estrés/intensidad y VO2 máx traen datos; HRV responde 204; puntuación de sueño, SpO2 y Body Battery no llegan.
+- [x] Un registro por usuario y día, histórico de 30 en 30 días (7 si Garmin responde 400) hasta la actividad más antigua guardada (como mínimo 3 años), y últimos 3 días en cada sincronización.
+- [x] Tarjeta, desconexión con borrado, textos de privacidad y respuestas del chat (texto, barras, líneas y cruce con actividades).
+- [x] HRV quitada (el reloj del titular no la mide): sin llamada a Garmin, sin guardado ni menciones; el chat responde «No hay datos de HRV».

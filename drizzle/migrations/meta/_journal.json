@@ -218,6 +218,55 @@
       "when": 1796757584330,
       "tag": "0030_calendar_events_outside_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796839855408,
+      "tag": "0031_garmin_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796841858554,
+      "tag": "0032_garmin_drop_key_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796842673824,
+      "tag": "0033_garmin_activities",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796842760846,
+      "tag": "0034_geocode_slot_wait",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796844732738,
+      "tag": "0035_activity_stats",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796847701174,
+      "tag": "0036_garmin_daily_health",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796853948684,
+      "tag": "0037_remove_garmin_hrv",
+      "breakpoints": true
     }
   ]
 }

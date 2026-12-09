@@ -246,6 +246,7 @@ export type Database = {
       }
       documents: {
         Row: {
+          activity: Json | null
           content: string
           content_hash: string | null
           created_at: string
@@ -274,6 +275,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          activity?: Json | null
           content?: string
           content_hash?: string | null
           created_at?: string
@@ -301,6 +303,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          activity?: Json | null
           content?: string
           content_hash?: string | null
           created_at?: string
@@ -326,6 +329,169 @@ export type Database = {
           type?: Database["public"]["Enums"]["document_type"]
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      garmin_credentials: {
+        Row: {
+          access_token_ciphertext: string | null
+          access_token_expires_at: string | null
+          api_key_ciphertext: string
+          created_at: string
+          key_expires_at: string | null
+          key_last4: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_token_ciphertext?: string | null
+          access_token_expires_at?: string | null
+          api_key_ciphertext: string
+          created_at?: string
+          key_expires_at?: string | null
+          key_last4: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token_ciphertext?: string | null
+          access_token_expires_at?: string | null
+          api_key_ciphertext?: string
+          created_at?: string
+          key_expires_at?: string | null
+          key_last4?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      garmin_daily: {
+        Row: {
+          awake_seconds: number | null
+          bed_local: string | null
+          created_at: string
+          day: string
+          deep_seconds: number | null
+          hrv_last_night: number | null
+          hrv_status: string | null
+          hrv_weekly: number | null
+          intensity_moderate: number | null
+          intensity_vigorous: number | null
+          light_seconds: number | null
+          max_hr: number | null
+          min_hr: number | null
+          rem_seconds: number | null
+          resting_hr: number | null
+          sleep_seconds: number | null
+          step_distance: number | null
+          step_goal: number | null
+          steps: number | null
+          stress_avg: number | null
+          updated_at: string
+          user_id: string
+          vo2max: number | null
+          vo2max_cycling: number | null
+          wake_local: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          awake_seconds?: number | null
+          bed_local?: string | null
+          created_at?: string
+          day: string
+          deep_seconds?: number | null
+          hrv_last_night?: number | null
+          hrv_status?: string | null
+          hrv_weekly?: number | null
+          intensity_moderate?: number | null
+          intensity_vigorous?: number | null
+          light_seconds?: number | null
+          max_hr?: number | null
+          min_hr?: number | null
+          rem_seconds?: number | null
+          resting_hr?: number | null
+          sleep_seconds?: number | null
+          step_distance?: number | null
+          step_goal?: number | null
+          steps?: number | null
+          stress_avg?: number | null
+          updated_at?: string
+          user_id?: string
+          vo2max?: number | null
+          vo2max_cycling?: number | null
+          wake_local?: string | null
+        }
+        Update: {
+          awake_seconds?: number | null
+          bed_local?: string | null
+          created_at?: string
+          day?: string
+          deep_seconds?: number | null
+          hrv_last_night?: number | null
+          hrv_status?: string | null
+          hrv_weekly?: number | null
+          intensity_moderate?: number | null
+          intensity_vigorous?: number | null
+          light_seconds?: number | null
+          max_hr?: number | null
+          min_hr?: number | null
+          rem_seconds?: number | null
+          resting_hr?: number | null
+          sleep_seconds?: number | null
+          step_distance?: number | null
+          step_goal?: number | null
+          steps?: number | null
+          stress_avg?: number | null
+          updated_at?: string
+          user_id?: string
+          vo2max?: number | null
+          vo2max_cycling?: number | null
+          wake_local?: string | null
+        }
+        Relationships: []
+      }
+      geocode_cache: {
+        Row: {
+          cell: string
+          country: string | null
+          county: string | null
+          fetched_at: string
+          municipality: string | null
+          province: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cell: string
+          country?: string | null
+          county?: string | null
+          fetched_at?: string
+          municipality?: string | null
+          province?: string | null
+        }
+        Update: {
+          cell?: string
+          country?: string | null
+          county?: string | null
+          fetched_at?: string
+          municipality?: string | null
+          province?: string | null
+        }
+        Relationships: []
+      }
+      geocode_throttle: {
+        Row: {
+          id: boolean
+          next_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          next_at?: string
+        }
+        Update: {
+          id?: boolean
+          next_at?: string
         }
         Relationships: []
       }
@@ -650,6 +816,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activity_stats: {
+        Args: {
+          p_from: string
+          p_group: string
+          p_limit: number
+          p_order: string
+          p_to: string
+          p_types: string[]
+          p_zone: string
+        }
+        Returns: Json
+      }
       apply_pending_approval: {
         Args: {
           decision: Database["public"]["Enums"]["approval_status"]
@@ -671,6 +849,7 @@ export type Database = {
           overlap: number
         }[]
       }
+      claim_geocode_slot: { Args: Record<PropertyKey, never>; Returns: number }
       decide_user_approval: {
         Args: {
           decision: Database["public"]["Enums"]["approval_status"]
@@ -683,6 +862,7 @@ export type Database = {
         Returns: undefined
       }
       disconnect_source: { Args: { _source: string }; Returns: number }
+      disconnect_source_keeping: { Args: { _source: string }; Returns: number }
       ensure_app_trial: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -708,6 +888,16 @@ export type Database = {
         Returns: number
       }
       finish_drive_sync: {
+        Args: {
+          new_count: number
+          owner: string
+          sync_id: string
+          sync_progress: Json
+          updated_count: number
+        }
+        Returns: number
+      }
+      finish_garmin_sync: {
         Args: {
           new_count: number
           owner: string
@@ -745,11 +935,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      health_stats: {
+        Args: { p_from: string; p_group: string; p_to: string }
+        Returns: Json
+      }
       load_sample_data: { Args: Record<PropertyKey, never>; Returns: undefined }
       manage_invite_code: {
         Args: { action: string; expected_active_id?: string }
         Returns: undefined
       }
+      plain_text: { Args: { value: string }; Returns: string }
       redeem_invite_code: { Args: { code: string }; Returns: Json }
       replace_connection_folders: {
         Args: { _connection_id: string; _folders: Json }
@@ -805,6 +1000,16 @@ export type Database = {
         Args: { is_test: boolean; target_user: string }
         Returns: undefined
       }
+      sleep_before_activities: {
+        Args: {
+          p_from: string
+          p_limit: number
+          p_min_distance: number
+          p_to: string
+          p_types: string[]
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "user"
@@ -834,6 +1039,7 @@ export type Database = {
         | "transcripcion"
         | "presentacion_html"
         | "evento"
+        | "actividad"
       message_role: "user" | "assistant"
       sync_status: "en_curso" | "completada" | "error"
     }
@@ -992,6 +1198,7 @@ export const Constants = {
         "transcripcion",
         "presentacion_html",
         "evento",
+        "actividad",
       ],
       message_role: ["user", "assistant"],
       sync_status: ["en_curso", "completada", "error"],

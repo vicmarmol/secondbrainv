@@ -6,7 +6,7 @@ export interface ChatHome { hasDocuments: boolean; suggestions: ChatSuggestion[]
 export async function getChatHome(): Promise<ChatHome> {
  const [docs, conns, events] = await Promise.all([
   // Suggestions name notes and documents; calendar events only add the agenda suggestion.
-  supabase.from('documents').select('title').neq('source', 'calendar').eq('excluded', false).eq('inaccessible', false).order('source_modified_at', { ascending: false, nullsFirst: false }).order('updated_at', { ascending: false }).limit(4),
+  supabase.from('documents').select('title').neq('source', 'calendar').neq('source', 'garmin').eq('excluded', false).eq('inaccessible', false).order('source_modified_at', { ascending: false, nullsFirst: false }).order('updated_at', { ascending: false }).limit(4),
   supabase.from('connections').select('source').eq('status', 'conectado'),
   supabase.from('documents').select('id', { count: 'exact', head: true }).eq('source', 'calendar').eq('excluded', false).eq('inaccessible', false),
  ]);

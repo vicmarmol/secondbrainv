@@ -25,6 +25,8 @@ const EXCERPT_CHARS = 1500;
 export interface AgendaCalendar { connectionId: string; needsReauth: boolean; syncedAt: string | null; calendars: { id: string; name: string }[] }
 export interface AgendaResult {
  documents: ContextDocument[]; promptDocuments: object[]; context: object; instructions: string;
+ /** Name of `context` in the prompt; «agenda» when omitted. */
+ contextName?: string;
  /** Fixed answer when a day or period has no events; null otherwise. */
  emptyText: string | null;
  /** Answer written by the app (free time), saved as is without asking the model; null otherwise. */
@@ -32,6 +34,8 @@ export interface AgendaResult {
  /** Events read straight from Google: they are not in the Library, so they cannot be cited. */
  live: boolean;
  attempts: { query: string; count: number }[]; audit: object;
+ /** Chart, table or footnote shown under the answer (activities); figures come from database queries only. */
+ visual?: import('./chat-visual').ChatVisual;
 }
 
 /** The user's Google Calendar when it is connected with calendars chosen; otherwise the chat has no agenda. */

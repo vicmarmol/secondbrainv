@@ -3,6 +3,7 @@ import type { Json } from '@/integrations/supabase/types';
 import type { Citation, Conversation, Document, Message } from '@/types/second-brain';
 import { removedDocument, toDocument, type RemovedSnapshot } from './library';
 import { conversationTitle } from '@/lib/conversation';
+import { readVisual } from '@/lib/chat-visual';
 import { actionText, OPEN_STATUSES, readAction, type ChatAction } from '@/lib/chat-action';
 
 const madridDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -68,7 +69,7 @@ export async function deleteConversation(id: string) {
  if (error) throw new Error('No se ha podido borrar la conversación.');
 }
 
-function readMetadata(value: Json): Pick<Message, 'retrieved' | 'conflicts' | 'difference' | 'kind' | 'action'> {
+function readMetadata(value: Json): Pick<Message, 'retrieved' | 'conflicts' | 'difference' | 'kind' | 'action' | 'visual'> {
  const meta = value as { retrieved?: Message['retrieved']; conflicts?: Message['conflicts']; difference?: string };
- return { retrieved: meta?.retrieved ?? [], conflicts: meta?.conflicts ?? [], difference: meta?.difference ?? '', kind: (meta?.conflicts?.length ?? 0) >= 2 ? 'conflict' : undefined, action: readAction(value) ?? undefined };
+ return { retrieved: meta?.retrieved ?? [], conflicts: meta?.conflicts ?? [], difference: meta?.difference ?? '', kind: (meta?.conflicts?.length ?? 0) >= 2 ? 'conflict' : undefined, action: readAction(value) ?? undefined, visual: readVisual(value) ?? undefined };
 }

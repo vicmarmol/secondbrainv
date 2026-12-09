@@ -24,9 +24,9 @@ const connectionSources: ConnectionSource[] = [
  { source: 'Notion', name: 'Notion', description: 'Tus notas y páginas', available: true },
  { source: 'Drive', name: 'Google Drive', description: 'Tus documentos y archivos', available: true },
  { source: 'Calendar', name: 'Google Calendar', description: 'Tus eventos y reuniones', available: true },
+ { source: 'Garmin', name: 'Garmin Connect', description: 'Tu actividad deportiva', available: true },
  { source: 'Granola', name: 'Granola', description: 'Notas de tus reuniones', available: false },
  { source: 'Dropbox', name: 'Dropbox', description: 'Tus archivos', available: false },
- { source: 'Garmin', name: 'Garmin / Strava', description: 'Tu actividad deportiva', available: false },
  { source: 'Gmail', name: 'Gmail', description: 'Tus correos', available: false },
  { source: 'WhatsApp', name: 'WhatsApp', description: 'Tus mensajes', available: false },
 ];

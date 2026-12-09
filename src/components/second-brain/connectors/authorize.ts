@@ -1,3 +1,6 @@
+/** The user closed the authorisation step on purpose: nothing changed and the card shows no error. */
+export class AuthorizeCancelled extends Error {}
+
 /**
  * Step "autorizar" of every integration: opens the provider's consent window and hands the one-time code back.
  * The exchange itself always happens in an authenticated server function supplied by the caller.
