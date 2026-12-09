@@ -10,6 +10,7 @@ export const HEALTH_NAMES: Record<HealthKind, string> = { sleep: 'sueño', steps
 /** The first sync walks back in stretches of this many days; a stretch Garmin refuses as too large (400) is retried at the small size. */
 export const HEALTH_CHUNK_DAYS = 30;
 export const SMALL_CHUNK_DAYS = 7;
+/** The history goes back at least this far, and further when the oldest stored activity is older. */
 export const HEALTH_YEARS = 3;
 /** Three 30-day stretches in a row without data end the history of that kind of data. */
 export const EMPTY_STOP_DAYS = 3 * HEALTH_CHUNK_DAYS;
@@ -97,11 +98,19 @@ export function healthProgressOf(progress: unknown): HealthProgress | null {
  return parsed.success && parsed.data.mode ? parsed.data : null;
 }
 
-/** The first health sync of a connection walks back up to three years; later ones only refresh the last days. */
-export function startHealth(health: HealthProgress, options: { backfilled: boolean; today: string; stored: Partial<Record<HealthKind, string | null>> }) {
+/** The day the history walks back to: the oldest stored activity, and never less than three years. */
+export function healthFloor(today: string, oldestActivity: string | null) {
+ const years = addDays(today, -HEALTH_YEARS * 365);
+ return oldestActivity && oldestActivity < years ? oldestActivity : years;
+}
+/**
+ * A connection's history is walked once, back to its floor; later syncs only refresh the last days. A history that
+ * stopped short of the floor (an interruption, or an earlier, nearer floor) is walked again from the oldest day stored.
+ */
+export function startHealth(health: HealthProgress, options: { backfilled: boolean; today: string; floor: string; stored: Partial<Record<HealthKind, string | null>> }) {
  health.mode = options.backfilled ? 'reciente' : 'historico';
  health.today = options.today;
- health.floor = addDays(options.today, -HEALTH_YEARS * 365);
+ health.floor = options.floor;
  for (const kind of HEALTH_KINDS) health.kinds[kind].resume = options.stored[kind] ?? null;
 }
 const spanDays = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;

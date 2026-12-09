@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_STOP_DAYS, HEALTH_KINDS, HEALTH_READERS, applyResult, coverageText, healthDone, healthProgressSchema, healthUrl, nextChunk, startHealth, type HealthRow } from './garmin-health';
+import { EMPTY_STOP_DAYS, HEALTH_KINDS, HEALTH_READERS, applyResult, coverageText, healthDone, healthFloor, healthProgressSchema, healthUrl, nextChunk, startHealth, type HealthRow } from './garmin-health';
 
-const fresh = (backfilled = false, stored = {}) => { const health = healthProgressSchema.parse({}); startHealth(health, { backfilled, today: '2026-12-09', stored }); return health; };
+const fresh = (backfilled = false, stored = {}, oldestActivity: string | null = null) => { const health = healthProgressSchema.parse({}); startHealth(health, { backfilled, today: '2026-12-09', floor: healthFloor('2026-12-09', oldestActivity), stored }); return health; };
 const row = (day: string): HealthRow => ({ day, steps: 1 });
 
 describe('lo que se guarda de cada dato de salud', () => {
@@ -23,6 +23,25 @@ describe('lo que se guarda de cada dato de salud', () => {
 });
 
 describe('primera sincronización: histórico de 30 en 30 días', () => {
+ it('el histórico llega hasta la actividad más antigua guardada, y como mínimo 3 años', () => {
+  expect(healthFloor('2026-12-09', '2015-08-13')).toBe('2015-08-13');
+  expect(healthFloor('2026-12-09', '2025-03-01')).toBe('2023-12-10');
+  expect(healthFloor('2026-12-09', null)).toBe('2023-12-10');
+ });
+ it('un histórico que se quedó en 3 años continúa hacia atrás desde el día más antiguo guardado, hasta la actividad más antigua', () => {
+  const health = fresh(false, { sleep: '2023-12-10' }, '2015-08-13');
+  applyResult(health, 'sleep', nextChunk(health, 'sleep')!, 200, [row('2026-12-01')]);
+  expect(nextChunk(health, 'sleep')).toEqual({ from: '2023-11-10', to: '2023-12-09' });
+  for (let chunk = nextChunk(health, 'sleep'); chunk; chunk = nextChunk(health, 'sleep')) applyResult(health, 'sleep', chunk, 200, [row(chunk.from)]);
+  expect(health.kinds.sleep.oldest).toBe('2015-08-13');
+ });
+ it('al continuar también para tras 90 días seguidos sin datos', () => {
+  const health = fresh(false, { sleep: '2023-12-10' }, '2015-08-13');
+  applyResult(health, 'sleep', nextChunk(health, 'sleep')!, 200, [row('2026-12-01')]);
+  for (let i = 0; i < 3; i++) { expect(health.kinds.sleep.done).toBe(false); applyResult(health, 'sleep', nextChunk(health, 'sleep')!, 200, []); }
+  expect(health.kinds.sleep.done).toBe(true);
+  expect(nextChunk(health, 'sleep')).toBeNull();
+ });
  it('empieza hoy y retrocede en tramos de 30 días hasta 3 años', () => {
   const health = fresh();
   expect(health.mode).toBe('historico');

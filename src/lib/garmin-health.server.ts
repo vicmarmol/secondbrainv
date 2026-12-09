@@ -1,6 +1,6 @@
 import { GarminError } from './garmin';
 import { GarminLimitError, LIMIT_TEXT, PAGE_PAUSE_MS, type GarminProgress } from './garmin-activities';
-import { HEALTH_KINDS, HEALTH_MARKER, HEALTH_READERS, NO_HEALTH, applyResult, healthDone, healthUrl, nextChunk, startHealth, type HealthCoverage, type HealthKind, type HealthRow } from './garmin-health';
+import { HEALTH_KINDS, HEALTH_MARKER, HEALTH_READERS, NO_HEALTH, applyResult, healthDone, healthFloor, healthUrl, nextChunk, startHealth, type HealthCoverage, type HealthKind, type HealthRow } from './garmin-health';
 import { garminAccessToken } from './garmin.server';
 import { madridDate } from './calendar-events';
 import type { ConnectionRow, Db } from './sync/types';
@@ -34,16 +34,21 @@ export async function healthCoverage(db: Db, userId: string): Promise<HealthCove
 }
 
 /**
- * Daily health data inside the Garmin sync: the first time, each kind is walked back in 30-day stretches up to three
- * years (stopping after three empty ones); afterwards only the last days are refreshed. One second between requests.
+ * Daily health data inside the Garmin sync: the first time, each kind is walked back in 30-day stretches to the oldest
+ * stored activity, at least three years (stopping after 90 days without data); afterwards only the last days are refreshed. One second between requests.
  * A 429 or 5xx stops the run until the next sync; 204, 403 and 404 simply leave that data out.
  */
 export async function syncHealth(db: Db, userId: string, connection: ConnectionRow, progress: GarminProgress, deadline: number) {
  const health = progress.health;
  if (!health.mode) {
-  const { data: earlier } = await db.from('sync_runs').select('id').eq('connection_id', connection.id).eq('user_id', userId).eq('status', 'completada').eq('progress->health->>mode', 'historico').limit(1);
+  // The activity list of this same run is already stored, so a first sync knows its oldest activity here.
+  const { data: first } = await db.from('documents').select('activity->>startLocal').eq('user_id', userId).eq('source', 'garmin').eq('is_sample', false).order('source_modified_at').limit(1).maybeSingle();
+  const startLocal = first && typeof first === 'object' ? (first as { startLocal?: string | null }).startLocal : null;
+  const today = madridDate(new Date()), floor = healthFloor(today, typeof startLocal === 'string' && /^\d{4}-\d{2}-\d{2}/.test(startLocal) ? startLocal.slice(0, 10) : null);
+  // Done only when a completed history reached at least this far back: one that ended at a nearer floor is continued.
+  const { data: earlier } = await db.from('sync_runs').select('id').eq('connection_id', connection.id).eq('user_id', userId).eq('status', 'completada').eq('progress->health->>mode', 'historico').lte('progress->health->>floor', floor).limit(1);
   const stored = await healthCoverage(db, userId);
-  startHealth(health, { backfilled: !!earlier?.length, today: madridDate(new Date()), stored: stored.kinds });
+  startHealth(health, { backfilled: !!earlier?.length, today, floor, stored: stored.kinds });
  }
  for (const kind of HEALTH_KINDS) {
   for (let chunk = nextChunk(health, kind); chunk && Date.now() < deadline; chunk = nextChunk(health, kind)) {
