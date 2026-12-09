@@ -230,6 +230,7 @@
 .welcome-source h2 { font-size: 17px; line-height: 1.4; font-weight: 600; }
 .welcome-source > p { margin-top: 6px; font-size: 13px; color: var(--muted-foreground); line-height: 1.65; }
 .welcome-connect { width: 100%; margin-top: 21px; }
+.welcome-later { margin: 16px auto 0; max-width: 34rem; text-align: center; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
 .welcome-source > .welcome-source-help { font-size: 11px; line-height: 1.7; margin-top: 12px; }
 .welcome-soon { background: var(--muted); color: var(--muted-foreground); }
 .welcome-soon-label { display: inline-block; margin-top: 22px; font-size: 11px; }
