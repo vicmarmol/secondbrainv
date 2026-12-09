@@ -33,7 +33,7 @@ describe('Periodo de una pregunta sobre actividades', () => {
 
 const sums = (activities: number, km: number, over: object = {}) => ({ activities, distance: km * 1000, duration: km * 150, moving: km * 140, gain: km * 10, calories: km * 20, hr_x: null, hr_t: null, sp_d: km * 1000, sp_t: km * 140, ...over });
 const stats = (groups: object[], totals: object, top: StoredActivity[] = []) => activityStatsSchema.parse({ totals: { first_day: '2026-10-20', last_day: '2026-12-08', without_zone: 0, ...totals }, groups, top: top.map(item => ({ id: item.id, title: item.title, activity: item.details })) });
-const ask = (over: Partial<ActivityAsk> = {}): ActivityAsk => ({ activities: true, sports: ['bici'], zone: '', order: 'fecha', view: 'dato', metric: 'distancia', by: 'semana', cumulative: false, limit: 10, ...over });
+const ask = (over: Partial<ActivityAsk> = {}): ActivityAsk => ({ activities: true, sports: ['bici'], zone: '', order: 'fecha', view: 'dato', metric: 'distancia', by: 'semana', cumulative: false, limit: 10, health: false, healthMetric: 'sueno', nightsBefore: false, minKm: 0, ...over });
 
 describe('Formato de la respuesta según la pregunta', () => {
  it('un solo dato es solo texto; comparar son barras; evolución, línea; reparto, barras horizontales; ranking y listado, tabla', () => {

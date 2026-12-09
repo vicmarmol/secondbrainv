@@ -110,8 +110,10 @@ export async function garminState(db: Db, userId: string, now = new Date()) {
   own(), own().is('activity->>zone', null).not('activity->>lat', 'is', null),
   db.from('documents').select('activity->>startLocal').eq('user_id', userId).eq('source', 'garmin').eq('is_sample', false).order('source_modified_at').limit(1).maybeSingle(),
  ]);
+ const { healthCoverage } = await import('./garmin-health.server');
+ const health = await healthCoverage(db, userId).catch(() => null);
  const oldest = first.data && typeof first.data === 'object' ? (first.data as { startLocal?: string | null }).startLocal ?? null : null;
- return { connected, linked, last4: connected ? creds.data?.key_last4 ?? null : null, connectedAt: row.connected_at, expired, activities: { total: total.count ?? 0, withoutZone: pending.count ?? 0, oldest: oldest ? oldest.slice(0, 10) : null } };
+ return { connected, linked, last4: connected ? creds.data?.key_last4 ?? null : null, connectedAt: row.connected_at, expired, activities: { total: total.count ?? 0, withoutZone: pending.count ?? 0, oldest: oldest ? oldest.slice(0, 10) : null }, health };
 }
 
 /** Disconnecting erases the key and its tokens completely. */

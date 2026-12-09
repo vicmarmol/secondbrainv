@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { madridDate } from './calendar-events';
 import { addDays, agendaRange } from './chat-agenda';
 import { MAX_POINTS, MAX_ROWS, type ChatVisual } from './chat-visual';
+import { HEALTH_METRIC_KEYS } from './garmin-health';
 import { SPORTS, ZONE_NOTE, activityDetailsOf, dayText, durationText, kmText, speedText, sportLabel, sportOf, startText, zoneText, type ActivityDetails, type Sport } from './garmin-activities';
 
 /** Activities sent to the model as documents for a single-figure answer; totals always cover every matching activity. */
@@ -23,6 +24,10 @@ export const activityAskSchema = z.object({
  cumulative: z.boolean(),
  /** Rows asked for in a ranking or listing ("las 5 salidas…"); clamped to the table size in code. */
  limit: z.number(),
+ /** Daily health data (sleep, steps, resting heart rate, HRV, VO2 máx…) instead of activities, and which measure. */
+ health: z.boolean(), healthMetric: z.enum(HEALTH_METRIC_KEYS),
+ /** Sleep crossed with activities ("las noches antes de mis salidas de más de 100 km") and their minimum distance in km (0: none). */
+ nightsBefore: z.boolean(), minKm: z.number(),
 });
 export type ActivityAsk = z.infer<typeof activityAskSchema>;
 export interface ActivityRange { from: string; to: string; label: string }
@@ -138,7 +143,7 @@ export function promptActivity(item: StoredActivity) {
   ...(zone ? { start_zone: zone } : {}), ...(d.favorite ? { favorite: true } : {}), ...(d.description ? { description: d.description.slice(0, 400) } : {}),
  };
 }
-const sportsText = (sports: Sport[]) => sports.length ? ` ${sports.map(sport => SPORT_NAMES[sport]).join(' o ')}` : '';
+export const sportsText = (sports: Sport[]) => sports.length ? ` ${sports.map(sport => SPORT_NAMES[sport]).join(' o ')}` : '';
 /** What the filters were, in words, for the model and for the fixed answers. */
 export const filterText = (ask: Pick<ActivityAsk, 'sports' | 'zone'>, range: ActivityRange | null) => `actividades${sportsText(ask.sports)}${ask.zone ? ` con inicio en la zona de «${ask.zone}»` : ''}${range ? ` ${range.label}` : ' en todo lo guardado'}`;
 
@@ -181,7 +186,7 @@ export function activityPlan(ask: Pick<ActivityAsk, 'view' | 'metric' | 'by' | '
  return { ...base, kind: 'dato', by: 'deporte' };
 }
 const monday = (day: string) => addDays(day, -((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7));
-const bucketOf = (day: string, by: TimeBucket) => by === 'dia' ? day : by === 'semana' ? monday(day) : by === 'mes' ? day.slice(0, 7) : day.slice(0, 4);
+export const bucketOf = (day: string, by: TimeBucket) => by === 'dia' ? day : by === 'semana' ? monday(day) : by === 'mes' ? day.slice(0, 7) : day.slice(0, 4);
 const nextBucket = (key: string, by: TimeBucket) => {
  if (by === 'dia') return addDays(key, 1);
  if (by === 'semana') return addDays(key, 7);
@@ -224,8 +229,8 @@ const shortMonth = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', month: 's
 const noon = (day: string) => new Date(`${day}T12:00:00Z`);
 const onlyMonth = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', month: 'short' });
 /** Months carry their year only when the chart spans more than one, so «ene 26» is never read as a day. */
-const bucketLabel = (key: string, by: TimeBucket, oneYear: boolean) => by === 'año' ? key : by === 'mes' ? (oneYear ? onlyMonth : shortMonth).format(noon(`${key}-01`)) : shortDay.format(noon(key));
-const BUCKETS: Record<TimeBucket, { axis: string; per: string; the: string; least: string; of: (label: string) => string }> = {
+export const bucketLabel = (key: string, by: TimeBucket, oneYear: boolean) => by === 'año' ? key : by === 'mes' ? (oneYear ? onlyMonth : shortMonth).format(noon(`${key}-01`)) : shortDay.format(noon(key));
+export const BUCKETS: Record<TimeBucket, { axis: string; per: string; the: string; least: string; of: (label: string) => string }> = {
  dia: { axis: 'Día', per: 'por día', the: 'El día', least: 'el de menos', of: label => `el ${label}` },
  semana: { axis: 'Semana (empieza el lunes indicado)', per: 'por semana', the: 'La semana', least: 'la de menos', of: label => `la del ${label}` },
  mes: { axis: 'Mes', per: 'por mes', the: 'El mes', least: 'el de menos', of: label => label },

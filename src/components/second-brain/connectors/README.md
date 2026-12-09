@@ -52,7 +52,7 @@ Notices with `tone: 'warning'` are a highlighted box, for something to act on so
    citation of a deleted document; the chat shows it as "Ya no está en tu biblioteca" with the link to the original.
 4. Reconnecting starts the flow above from step 1 and indexes everything again from scratch.
 
-Exception asked by the owner: Garmin Connect's confirmation has a box "Borrar también las actividades guardadas" (ticked by
+Exception asked by the owner: Garmin Connect's confirmation has a box "Borrar también las actividades y los datos de salud guardados" (ticked by
 default, `keepOption`). Unticked, `disconnectKeeping` runs `disconnectSource` with `keepDocuments`: the connection, key and sync
 state go, the activities stay and the chat can still read them; `disconnectedNote` says so on the disconnected card.
 

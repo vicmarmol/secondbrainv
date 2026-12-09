@@ -21,6 +21,8 @@ export const chatVisualSchema = z.object({
  rowIds: z.array(z.string()).max(MAX_ROWS).optional(),
  /** Matching rows that did not fit in the table. */
  more: z.number().int().min(0).default(0),
+ /** Daily health data instead of activities: only changes the wording of the footnote. */
+ health: z.boolean().optional(),
 });
 export type ChatVisual = z.infer<typeof chatVisualSchema>;
 export function readVisual(metadata: unknown): ChatVisual | null {
@@ -29,7 +31,7 @@ export function readVisual(metadata: unknown): ChatVisual | null {
 }
 const syncedAt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 /** The line under every such answer: period queried, last sync and, when zones are involved, what a zone is. */
-export function visualFootnote(visual: Pick<ChatVisual, 'period' | 'synced' | 'zoneNote'>) {
- const synced = visual.synced && !Number.isNaN(Date.parse(visual.synced)) ? `Última sincronización con Garmin: ${syncedAt.format(new Date(visual.synced))}.` : 'Garmin Connect no está conectado: son las actividades que ya estaban guardadas.';
+export function visualFootnote(visual: Pick<ChatVisual, 'period' | 'synced' | 'zoneNote' | 'health'>) {
+ const synced = visual.synced && !Number.isNaN(Date.parse(visual.synced)) ? `Última sincronización con Garmin: ${syncedAt.format(new Date(visual.synced))}.` : `Garmin Connect no está conectado: son ${visual.health ? 'los datos de salud que ya estaban guardados' : 'las actividades que ya estaban guardadas'}.`;
  return `Periodo consultado: ${visual.period}. ${synced}${visual.zoneNote ? ` ${VISUAL_ZONE_NOTE}` : ''}`;
 }

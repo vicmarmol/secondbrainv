@@ -366,6 +366,91 @@ export type Database = {
         }
         Relationships: []
       }
+      garmin_daily: {
+        Row: {
+          awake_seconds: number | null
+          bed_local: string | null
+          created_at: string
+          day: string
+          deep_seconds: number | null
+          hrv_last_night: number | null
+          hrv_status: string | null
+          hrv_weekly: number | null
+          intensity_moderate: number | null
+          intensity_vigorous: number | null
+          light_seconds: number | null
+          max_hr: number | null
+          min_hr: number | null
+          rem_seconds: number | null
+          resting_hr: number | null
+          sleep_seconds: number | null
+          step_distance: number | null
+          step_goal: number | null
+          steps: number | null
+          stress_avg: number | null
+          updated_at: string
+          user_id: string
+          vo2max: number | null
+          vo2max_cycling: number | null
+          wake_local: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          awake_seconds?: number | null
+          bed_local?: string | null
+          created_at?: string
+          day: string
+          deep_seconds?: number | null
+          hrv_last_night?: number | null
+          hrv_status?: string | null
+          hrv_weekly?: number | null
+          intensity_moderate?: number | null
+          intensity_vigorous?: number | null
+          light_seconds?: number | null
+          max_hr?: number | null
+          min_hr?: number | null
+          rem_seconds?: number | null
+          resting_hr?: number | null
+          sleep_seconds?: number | null
+          step_distance?: number | null
+          step_goal?: number | null
+          steps?: number | null
+          stress_avg?: number | null
+          updated_at?: string
+          user_id?: string
+          vo2max?: number | null
+          vo2max_cycling?: number | null
+          wake_local?: string | null
+        }
+        Update: {
+          awake_seconds?: number | null
+          bed_local?: string | null
+          created_at?: string
+          day?: string
+          deep_seconds?: number | null
+          hrv_last_night?: number | null
+          hrv_status?: string | null
+          hrv_weekly?: number | null
+          intensity_moderate?: number | null
+          intensity_vigorous?: number | null
+          light_seconds?: number | null
+          max_hr?: number | null
+          min_hr?: number | null
+          rem_seconds?: number | null
+          resting_hr?: number | null
+          sleep_seconds?: number | null
+          step_distance?: number | null
+          step_goal?: number | null
+          steps?: number | null
+          stress_avg?: number | null
+          updated_at?: string
+          user_id?: string
+          vo2max?: number | null
+          vo2max_cycling?: number | null
+          wake_local?: string | null
+        }
+        Relationships: []
+      }
       geocode_cache: {
         Row: {
           cell: string
@@ -850,6 +935,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      health_stats: {
+        Args: { p_from: string; p_group: string; p_to: string }
+        Returns: Json
+      }
       load_sample_data: { Args: Record<PropertyKey, never>; Returns: undefined }
       manage_invite_code: {
         Args: { action: string; expected_active_id?: string }
@@ -910,6 +999,16 @@ export type Database = {
       set_test_account: {
         Args: { is_test: boolean; target_user: string }
         Returns: undefined
+      }
+      sleep_before_activities: {
+        Args: {
+          p_from: string
+          p_limit: number
+          p_min_distance: number
+          p_to: string
+          p_types: string[]
+        }
+        Returns: Json
       }
     }
     Enums: {

@@ -14,6 +14,7 @@ import { agendaPlan, agendaRange } from './chat-agenda';
 import { freePlan } from './chat-free';
 import { agendaCalendar, classifyAgenda, resolveAgenda, type AgendaResult } from './chat-agenda.server';
 import { classifyActivities, hasActivities, resolveActivities } from './chat-activities.server';
+import { hasHealth, resolveHealth } from './chat-health.server';
 
 const inputSchema = z.object({ conversationId: z.string().uuid(), message: z.string().trim().min(1).max(20000), messageId: z.string().uuid() });
 export async function handleChatAnswer(request: Request) {
@@ -48,16 +49,20 @@ export async function handleChatAnswer(request: Request) {
  // With Google Calendar connected, an agenda question is answered from its events; any other question never sees them.
  const calendar = await agendaCalendar(db, auth.user.id);
  // With Garmin activities stored, a question about them is answered from those rows; any other question never sees them.
- const activities = await hasActivities(db, auth.user.id);
+ // The same goes for Garmin's daily health data (sleep, steps, heart rate…).
+ const activities = await hasActivities(db, auth.user.id) || await hasHealth(db, auth.user.id);
  const [extracted, classified, sport] = await Promise.all([
   extractSearchQuery(question, apiKey, request.signal, temporal !== null).catch(() => null),
   calendar ? classifyAgenda(question, apiKey, request.signal).catch(() => null) : null,
   activities ? classifyActivities(question, apiKey, request.signal).catch(() => null) : null,
  ]);
  // Free-time questions get their gaps from code (freePlan); the classifier only says that is what is asked.
- const plan = sport?.activities || !calendar || !classified ? null : classified.agenda && classified.mode === 'huecos' ? freePlan(question, agendaRange(question, now), now) : agendaPlan(classified, agendaRange(question, now), now);
+ const plan = sport?.activities || sport?.health || !calendar || !classified ? null : classified.agenda && classified.mode === 'huecos' ? freePlan(question, agendaRange(question, now), now) : agendaPlan(classified, agendaRange(question, now), now);
  let agenda: AgendaResult | null = null;
- if (sport?.activities) {
+ if (sport?.health) {
+  try { agenda = await resolveHealth(db, auth.user.id, question, sport, now); }
+  catch { return Response.json({ error: 'No se han podido consultar tus datos de salud. Inténtalo de nuevo.' }, { status: 502 }); }
+ } else if (sport?.activities) {
   try { agenda = await resolveActivities(db, auth.user.id, question, sport, now); }
   catch { return Response.json({ error: 'No se han podido consultar tus actividades. Inténtalo de nuevo.' }, { status: 502 }); }
  } else if (calendar && plan) {

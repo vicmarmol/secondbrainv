@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { madridDate } from './calendar-events';
 import { addDays, madridMidnight } from './chat-agenda';
 import { GarminError, GarminExpiredError } from './garmin';
+import { healthProgressSchema } from './garmin-health';
 
 /** Garmin Connect Personal API, activity list only (no detail, no .FIT files). Read-only. */
 export const GARMIN_ACTIVITIES_URL = 'https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities';
@@ -199,6 +200,8 @@ export const garminProgressSchema = z.object({
  offset: z.number().default(0), listed: z.boolean().default(false), lastRequestAt: z.number().default(0),
  zoneCursor: z.string().default(''), zonesDone: z.boolean().default(false), failedCells: z.array(z.string()).default([]),
  summary: garminSummarySchema.default({}),
+ /** Daily health data (sleep, steps, heart rate, HRV, VO2 máx), read after the activity list. */
+ health: healthProgressSchema.default({}),
 });
 export type GarminProgress = z.infer<typeof garminProgressSchema>;
 export function garminSummaryOf(progress: unknown): GarminSummary | null {

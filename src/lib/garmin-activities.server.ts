@@ -5,6 +5,7 @@ import {
  listParams, readActivity, readNominatim, syncPlan, type ActivityDetails, type ActivityZone, type GarminProgress, type IndexedActivity,
 } from './garmin-activities';
 import { garminAccessToken, garminConfigured, markGarminExpired } from './garmin.server';
+import { syncHealth } from './garmin-health.server';
 import { contentHash, SUMMARY_LENGTH } from './notion';
 import type { Json } from '@/integrations/supabase/types';
 import type { Db, SourceConnector } from './sync/types';
@@ -131,7 +132,8 @@ async function assignZones(db: Db, userId: string, progress: GarminProgress, dea
 /**
  * Garmin Connect on the shared engine, read-only: the first run pages through the whole history (99 at a time, newest
  * first, one second apart) until Garmin returns nothing; later runs ask only for the days since the last sync minus
- * three. Activities are upserted by activityId and never removed by a sync. Zones are worked out afterwards.
+ * three. Activities are upserted by activityId and never removed by a sync. Daily health data follows (garmin-health),
+ * and zones are worked out afterwards.
  */
 export const garminConnector: SourceConnector = {
  source: 'garmin',
@@ -174,8 +176,9 @@ export const garminConnector: SourceConnector = {
    newDocuments += stored.added; updatedDocuments += stored.updated;
    progress.offset += body.length;
   }
-  if (progress.listed && !progress.zonesDone && Date.now() < deadline) await assignZones(db, userId, progress, deadline);
-  const done = progress.listed && progress.zonesDone;
+  if (progress.listed && !progress.health.done && Date.now() < deadline) await syncHealth(db, userId, connection, progress, deadline);
+  if (progress.listed && progress.health.done && !progress.zonesDone && Date.now() < deadline) await assignZones(db, userId, progress, deadline);
+  const done = progress.listed && progress.health.done && progress.zonesDone;
   if (done) checked(await db.rpc('finish_garmin_sync', { sync_id: run.id, sync_progress: progress as unknown as Json, new_count: newDocuments, updated_count: updatedDocuments, owner: userId }));
   else checked(await db.from('sync_runs').update({ progress: progress as unknown as NonNullable<Json>, new_documents: newDocuments, updated_documents: updatedDocuments }).eq('id', run.id).eq('user_id', userId));
   return { done, processed: summary.fetched, newDocuments, updatedDocuments, inaccessibleDocuments: 0, hasMore: false };

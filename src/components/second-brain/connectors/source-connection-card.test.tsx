@@ -163,7 +163,7 @@ describe('Tarjeta y recorrido de conexión comunes', () => {
    name: 'Fuente', libraryParam: 'fuente', tagline: 'Tus cosas', loaded: true, loadError: null, connected: true, canDisconnect: true,
    account: 'Clave ••••1234', connectedAt: '2026-12-07T19:35:20Z', needsReauth: false, notices: [], indexed: { summary: null, items: [] },
    selection: 'none', syncReady: true, canSync: true, itemsLabel: 'actividades',
-   keepOption: { label: 'Borrar también las actividades guardadas', keptText: 'Se conservan tus 6 actividades guardadas.' },
+   keepOption: { label: 'Borrar también las actividades y los datos de salud guardados', keptText: 'Se conservan tus 6 actividades guardadas.' },
    async disconnectKeeping() { calls.push('keep'); },
    progressLabel: () => '', resultLines: () => [],
    async authorize() { /* nothing */ }, editSelection() { /* nothing */ },
