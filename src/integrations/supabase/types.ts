@@ -329,6 +329,40 @@ export type Database = {
         }
         Relationships: []
       }
+      garmin_credentials: {
+        Row: {
+          access_token_ciphertext: string | null
+          access_token_expires_at: string | null
+          api_key_ciphertext: string
+          created_at: string
+          key_expires_at: string
+          key_last4: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_token_ciphertext?: string | null
+          access_token_expires_at?: string | null
+          api_key_ciphertext: string
+          created_at?: string
+          key_expires_at: string
+          key_last4: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token_ciphertext?: string | null
+          access_token_expires_at?: string | null
+          api_key_ciphertext?: string
+          created_at?: string
+          key_expires_at?: string
+          key_last4?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       invite_code_attempts: {
         Row: {
           attempted_at: string

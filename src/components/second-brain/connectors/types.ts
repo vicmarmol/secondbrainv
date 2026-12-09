@@ -4,7 +4,7 @@ import type { SyncHistoryRun } from '@/services/sync-history';
 import type { Connection } from '@/types/second-brain';
 
 /** Line 3 of the card: shown only when there is something to tell the user. */
-export interface SourceNotice { id: string; text: string; tone?: 'muted' | 'danger'; action?: { label: string; onClick: () => void } }
+export interface SourceNotice { id: string; text: string; /** 'warning' is a highlighted box, for something the user should act on soon. */ tone?: 'muted' | 'danger' | 'warning'; action?: { label: string; onClick: () => void } }
 
 /** Step shown before the provider's consent window, when the user should know what to expect there. */
 export interface AuthorizeNotice { title: string; text: string; how: string; confirm: string }
@@ -46,6 +46,13 @@ export interface SourceIntegration {
  account: string | null;
  connectedAt: string | null;
  needsReauth: boolean;
+ /**
+  * Own wording for a source whose credential is renewed by hand (a pasted key) instead of a provider window:
+  * the state shown instead of "Conectado", the button that renews it, the explanation and the confirmation.
+  */
+ reauth?: { badge: string; action: string; text: string; done: string };
+ /** Added to the disconnect confirmation when disconnecting erases something more than documents. */
+ disconnectNote?: string;
  notices: SourceNotice[];
  indexed: SourceIndexed;
  /**
@@ -67,6 +74,7 @@ export interface SourceIntegration {
  resultLines(progress: SyncProgress): string[];
  /** When set, the card shows it and only goes to the provider after the user continues. */
  authorizeNotice?: AuthorizeNotice;
+ /** Rejecting with AuthorizeCancelled (authorize.ts) means the user backed out: the card shows no error. */
  authorize(mode: 'connect' | 'reauthorize'): Promise<void>;
  /** Opens the selection step ("Editar"). Must call the `onSelectionSaved` it was given once the choice is saved. */
  editSelection(): void | Promise<void>;

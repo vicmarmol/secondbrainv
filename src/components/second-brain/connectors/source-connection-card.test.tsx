@@ -137,4 +137,24 @@ describe('Tarjeta y recorrido de conexión comunes', () => {
   expect(fake.calls).not.toContain('begin');
   expect(screen.queryByText(/Última sincronización/)).toBeNull();
  });
+ it('una fuente con clave propia muestra su estado y su botón, y cancelar el formulario no da error', async () => {
+  const { AuthorizeCancelled } = await import('./authorize');
+  const use: UseSourceIntegration = () => ({
+   name: 'Fuente', libraryParam: 'fuente', tagline: 'Tus cosas', loaded: true, loadError: null, connected: true, canDisconnect: true,
+   account: 'Clave ••••1234', connectedAt: '2026-12-07T19:35:20Z', needsReauth: true,
+   reauth: { badge: 'Caducada', action: 'Reemplazar clave', text: 'Tu clave ha caducado.', done: 'Clave reemplazada' },
+   notices: [{ id: 'w', text: 'Tu clave caduca pronto.', tone: 'warning' }], indexed: { summary: null, items: [] }, selection: 'none', canSync: false,
+   progressLabel: () => '', resultLines: () => [],
+   async authorize() { throw new AuthorizeCancelled(); }, editSelection() { /* nothing */ },
+   async begin() { return 'run'; }, async step() { return progress({ done: true }); }, async disconnect() { /* nothing */ }, async reload() { /* nothing */ },
+  });
+  renderCard(use, { status: 'Conectado' });
+  expect(screen.getByText('Caducada')).toBeTruthy();
+  expect(screen.queryByText('Conectado')).toBeNull();
+  expect(screen.getByText('Tu clave ha caducado.')).toBeTruthy();
+  expect(screen.getByText('Tu clave caduca pronto.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reemplazar clave' }));
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Reemplazar clave' }) as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.queryByRole('alert')).toBeNull();
+ });
 });

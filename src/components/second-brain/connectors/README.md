@@ -20,6 +20,12 @@ the box "Qué se indexa" works as in every source, but documents and history are
 With `askReady: false` (no source uses it today) step 5 is
 skipped: the first sync ends with the regular result lines. `itemsLabel` renames the count on line 2 ("310 eventos →").
 
+A source that is connected with a credential the user pastes (Garmin Connect's personal API key) uses the same card:
+its `authorize` opens its own form in `extras` instead of a provider window, resolving when the key is saved and
+rejecting with `AuthorizeCancelled` when the user closes it (no error is shown). `reauth` renames the renewal for such a
+source (state «Caducada», button «Reemplazar clave») and `disconnectNote` adds what else disconnecting erases.
+Notices with `tone: 'warning'` are a highlighted box, for something to act on soon.
+
 ## The card (`source-connection-card.tsx`)
 
 1. Line 1: connected account · "Conectado el 7 dic 2026".

@@ -13,6 +13,7 @@ import { shortDate, timeAgo } from '@/lib/relative-time';
 import type { Connection } from '@/types/second-brain';
 import { DocumentCountLink } from '../document-count-link';
 import { SyncHistory } from '../sync-history';
+import { AuthorizeCancelled } from './authorize';
 import { AuthorizeNoticeDialog } from './authorize-notice';
 import { IndexingDone, IndexingProgress } from './indexing-progress';
 import type { SourceNotice, UseSourceIntegration } from './types';
@@ -74,8 +75,9 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   let authorized = false;
   try {
    await integration.authorize(mode); await refresh(); authorized = true;
-   toast.success(mode === 'reauthorize' ? `Permisos de ${name} actualizados` : `Conectado a tu cuenta de ${name}`);
+   toast.success(mode === 'reauthorize' ? integration.reauth?.done ?? `Permisos de ${name} actualizados` : `Conectado a tu cuenta de ${name}`);
   } catch (e) {
+   if (e instanceof AuthorizeCancelled) return;
    const message = e instanceof Error ? e.message : `No se ha podido conectar ${name}.`;
    setError(mode === 'reauthorize' ? `${message} Se mantiene el permiso actual.` : message);
   } finally { setBusy(false); }
@@ -109,7 +111,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  const resumable = history[0]?.run.status === 'en_curso';
  const notices: SourceNotice[] = [
   ...(connected ? integration.notices : []),
-  ...(needsReauth ? [{ id: 'reauth', text: `Tu acceso a ${name} necesita renovarse.`, tone: 'danger' as const }]
+  ...(needsReauth ? [{ id: 'reauth', text: integration.reauth?.text ?? `Tu acceso a ${name} necesita renovarse.`, tone: 'danger' as const }]
    : connection.attention ? [{ id: 'attention', text: connection.attention, tone: 'danger' as const }] : []),
  ];
  const shown = showAll || !indexed.maxItems ? indexed.items : indexed.items.slice(0, indexed.maxItems);
@@ -117,13 +119,13 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  return <li className="min-w-0 rounded-lg border border-border bg-card p-4">
   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
     <div className="flex flex-wrap items-center gap-2 font-medium">{name}
-     <span className={`rounded px-1.5 py-0.5 text-[10px] ${connected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{connected ? 'Conectado' : 'Desconectado'}</span>
-     {(needsReauth || connection.attention) && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">{needsReauth ? 'Necesita reautorizar' : 'Requiere atención'}</span>}
+     {!(needsReauth && integration.reauth) && <span className={`rounded px-1.5 py-0.5 text-[10px] ${connected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{connected ? 'Conectado' : 'Desconectado'}</span>}
+     {(needsReauth || connection.attention) && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">{needsReauth ? integration.reauth?.badge ?? 'Necesita reautorizar' : 'Requiere atención'}</span>}
     </div>
    <div className="flex flex-wrap gap-2">
     {!connected && <Button size="sm" disabled={busy || !integration.loaded} onClick={() => startConnect('connect')}>{busy ? <Loader2 className="animate-spin"/> : <Plug/>}Conectar</Button>}
     {connected && integration.canSync && <Button variant="outline" size="sm" disabled={working || needsReauth} onClick={() => { void sync(); }}>{syncing ? <Loader2 className="animate-spin"/> : <RefreshCw/>}{resumable && !syncing ? 'Reanudar sincronización' : integration.syncLabel ?? 'Sincronizar ahora'}</Button>}
-    {connected && <Button variant={needsReauth ? 'default' : 'outline'} size="sm" disabled={working} onClick={() => startConnect('reauthorize')}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}Reautorizar</Button>}
+    {connected && <Button variant={needsReauth ? 'default' : 'outline'} size="sm" disabled={working} onClick={() => startConnect('reauthorize')}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}{integration.reauth?.action ?? 'Reautorizar'}</Button>}
     {(connected || integration.canDisconnect) && <Button variant="ghost" size="sm" disabled={working} onClick={askDisconnect}><Unplug/>Desconectar</Button>}
    </div>
   </div>
@@ -132,7 +134,9 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
      ? <div className="break-words text-xs text-muted-foreground">{integration.account ?? `Cuenta de ${name}`}{integration.connectedAt && <> · <span className="whitespace-nowrap">Conectado el {shortDate(integration.connectedAt)}</span></>}</div>
      : <div className="text-xs text-muted-foreground">{integration.tagline}</div>}
     {connected && indexes && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount} {...(integration.itemsLabel ? { items: integration.itemsLabel } : {})}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
-    {notices.map(notice => <div key={notice.id} className={`mt-1 text-xs ${notice.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{notice.text}{notice.action && <> · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={notice.action.onClick}>{notice.action.label}</button></>}</div>)}
+    {notices.map(notice => notice.tone === 'warning'
+     ? <p key={notice.id} role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">{notice.text}</p>
+     : <div key={notice.id} className={`mt-1 text-xs ${notice.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{notice.text}{notice.action && <> · <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={notice.action.onClick}>{notice.action.label}</button></>}</div>)}
   </div>
   {connected && selects && <section aria-label="Qué se indexa" className="mt-3 rounded-md border border-border p-3">
    <div className="flex items-center justify-between gap-3">
@@ -166,7 +170,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    <AlertDialogContent>
     <AlertDialogHeader>
      <AlertDialogTitle>¿Desconectar {name}?</AlertDialogTitle>
-     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : disconnectWarning(name, toRemove.visible, toRemove.hidden, integration.removedItems)}</AlertDialogDescription>
+     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : `${disconnectWarning(name, toRemove.visible, toRemove.hidden, integration.removedItems)}${integration.disconnectNote ? ` ${integration.disconnectNote}` : ''}`}</AlertDialogDescription>
     </AlertDialogHeader>
     <AlertDialogFooter>
      <AlertDialogCancel>Cancelar</AlertDialogCancel>

@@ -218,6 +218,13 @@
       "when": 1796757584330,
       "tag": "0030_calendar_events_outside_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796839855408,
+      "tag": "0031_garmin_connection",
+      "breakpoints": true
     }
   ]
 }
