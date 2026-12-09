@@ -246,6 +246,7 @@ export type Database = {
       }
       documents: {
         Row: {
+          activity: Json | null
           content: string
           content_hash: string | null
           created_at: string
@@ -274,6 +275,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          activity?: Json | null
           content?: string
           content_hash?: string | null
           created_at?: string
@@ -301,6 +303,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          activity?: Json | null
           content?: string
           content_hash?: string | null
           created_at?: string
@@ -360,6 +363,50 @@ export type Database = {
           key_last4?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      geocode_cache: {
+        Row: {
+          cell: string
+          country: string | null
+          county: string | null
+          fetched_at: string
+          municipality: string | null
+          province: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cell: string
+          country?: string | null
+          county?: string | null
+          fetched_at?: string
+          municipality?: string | null
+          province?: string | null
+        }
+        Update: {
+          cell?: string
+          country?: string | null
+          county?: string | null
+          fetched_at?: string
+          municipality?: string | null
+          province?: string | null
+        }
+        Relationships: []
+      }
+      geocode_throttle: {
+        Row: {
+          id: boolean
+          next_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          next_at?: string
+        }
+        Update: {
+          id?: boolean
+          next_at?: string
         }
         Relationships: []
       }
@@ -705,6 +752,7 @@ export type Database = {
           overlap: number
         }[]
       }
+      claim_geocode_slot: { Args: Record<PropertyKey, never>; Returns: number }
       decide_user_approval: {
         Args: {
           decision: Database["public"]["Enums"]["approval_status"]
@@ -717,6 +765,7 @@ export type Database = {
         Returns: undefined
       }
       disconnect_source: { Args: { _source: string }; Returns: number }
+      disconnect_source_keeping: { Args: { _source: string }; Returns: number }
       ensure_app_trial: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -742,6 +791,16 @@ export type Database = {
         Returns: number
       }
       finish_drive_sync: {
+        Args: {
+          new_count: number
+          owner: string
+          sync_id: string
+          sync_progress: Json
+          updated_count: number
+        }
+        Returns: number
+      }
+      finish_garmin_sync: {
         Args: {
           new_count: number
           owner: string
@@ -868,6 +927,7 @@ export type Database = {
         | "transcripcion"
         | "presentacion_html"
         | "evento"
+        | "actividad"
       message_role: "user" | "assistant"
       sync_status: "en_curso" | "completada" | "error"
     }
@@ -1026,6 +1086,7 @@ export const Constants = {
         "transcripcion",
         "presentacion_html",
         "evento",
+        "actividad",
       ],
       message_role: ["user", "assistant"],
       sync_status: ["en_curso", "completada", "error"],

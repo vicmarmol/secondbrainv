@@ -14,7 +14,10 @@ same card and the same steps. A new integration never copies the card or writes 
 
 "Editar" in the box "Qué se indexa" re-enters at step 3 and continues with a sync.
 
-A source built in stages can stop early. With `selection: 'none'` it stops after step 2: the card shows only the account,
+A source with nothing to choose (Garmin Connect: every activity is read) uses `selection: 'none'` with `syncReady: true`:
+step 3 is skipped, the first sync starts right after connecting and the card shows count and history without the box "Qué se indexa".
+
+A source built in stages can stop early. With `selection: 'none'` and no `syncReady` it stops after step 2: the card shows only the account,
 Reautorizar and Desconectar. With a real selection and `syncReady: false` it stops after step 3:
 the box "Qué se indexa" works as in every source, but documents and history are hidden and saving starts no sync.
 With `askReady: false` (no source uses it today) step 5 is
@@ -48,6 +51,10 @@ Notices with `tone: 'warning'` are a highlighted box, for something to act on so
 3. Conversations stay. The trigger `keep_removed_citations` stores title, source, type, date and source link in every
    citation of a deleted document; the chat shows it as "Ya no está en tu biblioteca" with the link to the original.
 4. Reconnecting starts the flow above from step 1 and indexes everything again from scratch.
+
+Exception asked by the owner: Garmin Connect's confirmation has a box "Borrar también las actividades guardadas" (ticked by
+default, `keepOption`). Unticked, `disconnectKeeping` runs `disconnectSource` with `keepDocuments`: the connection, key and sync
+state go, the activities stay and the chat can still read them; `disconnectedNote` says so on the disconnected card.
 
 Sample data is not part of a source and is left alone. A new source must not delete documents on its own or keep
 state outside `connections`, `connection_folders`, `sync_runs` and `documents`; if it needs more, add it to

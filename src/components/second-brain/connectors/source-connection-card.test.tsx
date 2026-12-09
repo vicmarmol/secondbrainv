@@ -157,4 +157,30 @@ describe('Tarjeta y recorrido de conexión comunes', () => {
   await waitFor(() => expect((screen.getByRole('button', { name: 'Reemplazar clave' }) as HTMLButtonElement).disabled).toBe(false));
   expect(screen.queryByRole('alert')).toBeNull();
  });
+ it('una fuente que deja conservar lo guardado: por defecto se borra todo; al desmarcar la casilla se conserva', async () => {
+  const calls: string[] = [];
+  const use: UseSourceIntegration = () => ({
+   name: 'Fuente', libraryParam: 'fuente', tagline: 'Tus cosas', loaded: true, loadError: null, connected: true, canDisconnect: true,
+   account: 'Clave ••••1234', connectedAt: '2026-12-07T19:35:20Z', needsReauth: false, notices: [], indexed: { summary: null, items: [] },
+   selection: 'none', syncReady: true, canSync: true, itemsLabel: 'actividades',
+   keepOption: { label: 'Borrar también las actividades guardadas', keptText: 'Se conservan tus 6 actividades guardadas.' },
+   async disconnectKeeping() { calls.push('keep'); },
+   progressLabel: () => '', resultLines: () => [],
+   async authorize() { /* nothing */ }, editSelection() { /* nothing */ },
+   async begin() { return 'run'; }, async step() { return progress({ done: true }); }, async disconnect() { calls.push('erase'); }, async reload() { /* nothing */ },
+  });
+  renderCard(use, { status: 'Conectado', documentCount: 6 });
+  // A source with nothing to choose still shows its count, last sync and "Sincronizar ahora", without the box "Qué se indexa".
+  expect(screen.getByText(/Última sincronización/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Sincronizar ahora' })).toBeTruthy();
+  expect(screen.queryByText('Qué se indexa')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Desconectar' }));
+  const box = await screen.findByRole('checkbox');
+  expect(box.getAttribute('aria-checked')).toBe('true');
+  expect(await screen.findByText(/Se quitarán 6 documentos de tu biblioteca/)).toBeTruthy();
+  fireEvent.click(box);
+  expect(screen.getByText(/Se conservan tus 6 actividades guardadas\./)).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Desconectar' }).at(-1)!);
+  await waitFor(() => expect(calls).toEqual(['keep']));
+ });
 });

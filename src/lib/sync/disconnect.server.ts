@@ -9,6 +9,8 @@ export interface DisconnectTarget {
  gatewayBaseUrl?: string;
  /** For sources that keep their own credential (a pasted key): erases it completely. */
  forget?: () => Promise<void>;
+ /** The user chose to keep what is already saved: the connection and its key go, the documents stay. */
+ keepDocuments?: boolean;
  /** Display name for messages. */
  name: string;
 }
@@ -36,7 +38,12 @@ export async function disconnectSource(db: SupabaseClient<Database>, userId: str
   await deleteConnectionKeyForUser(userId, connectorId);
  }
  if (target.forget) await target.forget();
+ if (target.keepDocuments) {
+  const { data: kept, error } = await db.rpc('disconnect_source_keeping', { _source: target.source });
+  if (error) throw new Error(`No se ha podido desconectar ${target.name}.`);
+  return { ok: true as const, removed: 0, kept: kept ?? 0 };
+ }
  const { data: removed, error } = await db.rpc('disconnect_source', { _source: target.source });
  if (error) throw new Error(`No se ha podido desconectar ${target.name}.`);
- return { ok: true as const, removed: removed ?? 0 };
+ return { ok: true as const, removed: removed ?? 0, kept: 0 };
 }

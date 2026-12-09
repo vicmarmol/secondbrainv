@@ -13,8 +13,9 @@
 
 ## Garmin Connect (por pasos, uno por petición)
 - [x] Conexión con clave API personal: tarjeta en Disponibles, formulario (solo la clave), validación con Garmin antes de guardar, clave cifrada y solo visible por sus últimos 4 caracteres, token de 24 h renovado solo, «Reemplazar clave», estado «Caducada» solo cuando Garmin rechaza la clave (sin fecha de caducidad guardada: Garmin no la devuelve), sin borrar datos y desconexión que borra clave y tokens. Visto en la vista previa con la cuenta de pruebas y claves inventadas (rechazo, aviso, Caducada, reemplazo fallido, desconectar).
+- [x] Lectura del listado de actividades: histórico al conectar, diaria desde las 04:00, «Sincronizar ahora» una vez por hora, zona del punto de inicio (OpenStreetMap con caché), límites de Garmin, preguntas en el chat y opción de conservar las actividades al desconectar. Primera sincronización real hecha el 9 dic 2026.
+- [ ] Pendiente de decisión del titular: mencionar Garmin y OpenStreetMap en la página de privacidad, la bienvenida y la página pública.
 - [ ] Por comprobar con una clave real (lo hace el titular): conectar, reemplazar y que el token se renueve tras 24 horas.
-- [ ] Lectura y sincronización de actividades: sin empezar, a la espera de que el titular lo pida.
 
 ## Google Drive
 - [x] Paso 1: conexión (autorizar, reautorizar, desconectar con confirmación), solo admin; permisos drive.readonly + drive.file + identidad.

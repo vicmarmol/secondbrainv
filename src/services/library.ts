@@ -2,17 +2,20 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import type { Document, DocumentType, Source } from '@/types/second-brain';
 import { eventDay, eventDetailsOf } from '@/lib/calendar-events';
+import { activityDetailsOf } from '@/lib/garmin-activities';
 
 type Row = Database['public']['Tables']['documents']['Row'];
 const sourceLabel: Record<Row['source'], Source> = { notion: 'Notion', drive: 'Drive', calendar: 'Calendar', dropbox: 'Dropbox', granola: 'Granola', garmin: 'Garmin', gmail: 'Gmail' };
-const typeLabel: Record<Row['type'], DocumentType> = { nota: 'nota', pdf: 'PDF', reunion: 'reunión', entreno: 'entreno', documento: 'documento', presentacion: 'presentación', transcripcion: 'transcripción', presentacion_html: 'presentación HTML', evento: 'evento' };
+const typeLabel: Record<Row['type'], DocumentType> = { nota: 'nota', pdf: 'PDF', reunion: 'reunión', entreno: 'entreno', documento: 'documento', presentacion: 'presentación', transcripcion: 'transcripción', presentacion_html: 'presentación HTML', evento: 'evento', actividad: 'actividad' };
 const statusLabel: Record<Row['status'], Document['status']> = { indexado: 'Indexado', procesando: 'Procesando', error: 'Error', sin_texto: 'Sin texto', revisar: 'Revisar' };
 
 export function toDocument(row: Row): Document {
  const modified = row.source_modified_at ?? row.updated_at;
  // An event's date is the day it starts (as written for all-day events, in Spain's time otherwise).
  const event = row.type === 'evento' ? eventDetailsOf(row.event) : null;
- return { ...(event ? { event } : {}), id: row.id, title: row.title, source: sourceLabel[row.source], type: typeLabel[row.type], status: row.inaccessible ? 'Sin acceso' : statusLabel[row.status], inaccessible: row.inaccessible, date: event ? eventDay(event) : modified.slice(0, 10), summary: row.summary, tags: row.tags, content: row.content, externalUrl: row.external_url, folderPath: row.folder_path, originalName: row.original_name, statusReason: row.status_reason, sessionDate: row.type === 'presentacion_html' && row.source_modified_at !== null && Date.parse(row.source_modified_at) !== Date.parse((row.source_version ?? '').split('|')[0] ?? ''), excluded: row.excluded, createdAt: row.created_at, updatedAt: row.updated_at, chunks: [{ id: `chunk-${row.id}`, text: row.content }] };
+ // An activity's date is the local day it started, wherever it was.
+ const activityDay = row.type === 'actividad' ? activityDetailsOf(row.activity)?.startLocal.slice(0, 10) : undefined;
+ return { ...(event ? { event } : {}), id: row.id, title: row.title, source: sourceLabel[row.source], type: typeLabel[row.type], status: row.inaccessible ? 'Sin acceso' : statusLabel[row.status], inaccessible: row.inaccessible, date: event ? eventDay(event) : activityDay ?? modified.slice(0, 10), summary: row.summary, tags: row.tags, content: row.content, externalUrl: row.external_url, folderPath: row.folder_path, originalName: row.original_name, statusReason: row.status_reason, sessionDate: row.type === 'presentacion_html' && row.source_modified_at !== null && Date.parse(row.source_modified_at) !== Date.parse((row.source_version ?? '').split('|')[0] ?? ''), excluded: row.excluded, createdAt: row.created_at, updatedAt: row.updated_at, chunks: [{ id: `chunk-${row.id}`, text: row.content }] };
 }
 
 /** Snapshot kept in a message's citation when its document was removed from the index (see keep_removed_citations). */
@@ -23,14 +26,14 @@ export function removedDocument(id: string, snapshot: RemovedSnapshot): Document
 
 const PAGE = 1000;
 /**
- * Index entries; excluded ones are left out unless requested. Calendar events are a separate view (`events: true`)
+ * Index entries; excluded ones are left out unless requested. Calendar events and Garmin activities are separate views (`events: true`, `activities: true`)
  * and never part of the normal one, so hundreds of events cannot crowd documents out. Read in pages, so nothing is cut off.
  */
-export async function getDocuments(options: { includeExcluded?: boolean; includeInaccessible?: boolean; events?: boolean } = {}): Promise<Document[]> {
+export async function getDocuments(options: { includeExcluded?: boolean; includeInaccessible?: boolean; events?: boolean; /** Garmin activities, also a separate view. */ activities?: boolean } = {}): Promise<Document[]> {
  const rows: Row[] = [];
  for (let from = 0; ; from += PAGE) {
   let query = supabase.from('documents').select('*').order('source_modified_at', { ascending: false }).order('id').range(from, from + PAGE - 1);
-  query = options.events ? query.eq('source', 'calendar') : query.neq('source', 'calendar');
+  query = options.events ? query.eq('source', 'calendar') : options.activities ? query.eq('source', 'garmin') : query.neq('source', 'calendar').neq('source', 'garmin');
   if (!options.includeExcluded) query = query.eq('excluded', false);
   if (!options.includeInaccessible) query = query.eq('inaccessible', false);
   const { data, error } = await query;

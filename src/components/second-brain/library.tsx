@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { EVENTS_SOURCE, activeFilter, filterOptionLabel, isEventsView, libraryFilterOptions, sourceDisplayName, sourceFromParam, sourceParam } from '@/lib/library-links';
+import { ACTIVITIES_SOURCE, activeFilter, filterOptionLabel, separateView, libraryFilterOptions, sourceDisplayName, sourceFromParam, sourceParam } from '@/lib/library-links';
 import { eventMoment } from '@/lib/calendar-events';
+import { ZONE_NOTE } from '@/lib/garmin-activities';
 import { Search, Plug, X, Info, ExternalLink, Plus, EyeOff, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -30,12 +31,14 @@ export function LibraryView() {
  const [helpOpen, setHelpOpen] = useState(false);
  const [selectedId, setSelectedId] = useState<string | null>(null);
  /** Calendar events are never mixed with documents: they are read and shown only in their own view. */
- const eventsView = isEventsView(search.fuente);
- useEffect(() => { setDocs(null); setError(null); setSelectedId(null); getDocuments({ includeExcluded: true, includeInaccessible: true, events: eventsView }).then(setDocs).catch((e: Error) => setError(e.message)); }, [eventsView]);
+ const separate = separateView(search.fuente);
+ const eventsView = separate !== null;
+ const activitiesView = separate === ACTIVITIES_SOURCE;
+ useEffect(() => { setDocs(null); setError(null); setSelectedId(null); getDocuments({ includeExcluded: true, includeInaccessible: true, events: eventsView && !activitiesView, activities: activitiesView }).then(setDocs).catch((e: Error) => setError(e.message)); }, [eventsView, activitiesView]);
  const available = useMemo(() => (docs ?? []).filter(d => (showExcluded || !d.excluded) && (showInaccessible || !d.inaccessible)), [docs, showExcluded, showInaccessible]);
  const options = useMemo(() => libraryFilterOptions(available), [available]);
- const source = eventsView ? EVENTS_SOURCE : sourceFromParam(search.fuente, options.sources);
- const noun = eventsView ? 'eventos' : 'documentos';
+ const source = separate ?? sourceFromParam(search.fuente, options.sources);
+ const noun = activitiesView ? 'actividades' : eventsView ? 'eventos' : 'documentos';
  const type = activeFilter(chosenType, options.types);
  const newest = useMemo(() => Math.max(...(docs ?? []).map(d => Date.parse(d.date)), Date.now()), [docs]);
  const visible = useMemo(() => available.filter(d => {
@@ -59,15 +62,15 @@ export function LibraryView() {
    <div className="library-head"><div><div className="flex items-baseline justify-between gap-3"><h1>Biblioteca</h1><Link to="/conexiones" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Gestionar conexiones</Link></div><p>El índice de lo que vive en tus fuentes. Los documentos se añaden al sincronizar tus conexiones.</p></div><span className="library-count">{docs ? `${visible.length} de ${availableCount} ${noun}` : ''}</span></div>
    <div className="library-filters">
     <label className="library-search"><Search size={15}/><input aria-label="Buscar en la biblioteca" placeholder="Buscar por título, contenido o etiqueta…" value={query} onChange={e => setQuery(e.target.value)}/></label>
-    <select aria-label="Fuente" value={source} onChange={e => setSource(e.target.value)}><option value="all">Todas las fuentes</option>{eventsView ? <option value={EVENTS_SOURCE}>{filterOptionLabel({ value: EVENTS_SOURCE, label: sourceDisplayName(EVENTS_SOURCE), count: availableCount })}</option> : options.sources.map(o => <option key={o.value} value={o.value}>{filterOptionLabel(o)}</option>)}</select>
+    <select aria-label="Fuente" value={source} onChange={e => setSource(e.target.value)}><option value="all">Todas las fuentes</option>{separate ? <option value={separate}>{filterOptionLabel({ value: separate, label: sourceDisplayName(separate), count: availableCount })}</option> : options.sources.map(o => <option key={o.value} value={o.value}>{filterOptionLabel(o)}</option>)}</select>
     <select aria-label="Tipo" value={type} onChange={e => setType(e.target.value)}><option value="all">Todos los tipos</option>{options.types.map(o => <option key={o.value} value={o.value}>{filterOptionLabel(o)}</option>)}</select>
     <select aria-label="Fecha" value={range} onChange={e => setRange(e.target.value)}>{ranges.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     <label className="library-toggle"><Switch checked={showExcluded} onCheckedChange={setShowExcluded} aria-label="Mostrar excluidos"/>Mostrar excluidos{excludedCount > 0 && <span>{excludedCount}</span>}</label>
    </div>
-   {eventsView && <div role="note" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground"><span className="min-w-0 flex-1">Estás viendo solo los eventos de Google Calendar. No aparecen en la vista normal de la Biblioteca.</span><Link to="/biblioteca" className="font-medium text-primary underline-offset-2 hover:underline">Volver a los documentos</Link></div>}
+   {eventsView && <div role="note" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground"><span className="min-w-0 flex-1">{activitiesView ? `Estás viendo solo las actividades de Garmin Connect. No aparecen en la vista normal de la Biblioteca. ${ZONE_NOTE}` : 'Estás viendo solo los eventos de Google Calendar. No aparecen en la vista normal de la Biblioteca.'}</span><Link to="/biblioteca" className="font-medium text-primary underline-offset-2 hover:underline">Volver a los documentos</Link></div>}
    {inaccessibleCount > 0 && <div role="note" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"><Info className="size-4 shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1">{inaccessibleCount} {inaccessibleCount === 1 ? 'página de Notion no se ha podido leer porque no está compartida' : 'páginas de Notion no se han podido leer porque no están compartidas'} con la integración.</span><button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => setHelpOpen(true)}>Cómo solucionarlo</button><button type="button" aria-pressed={showInaccessible} className="font-medium underline-offset-2 hover:underline" onClick={() => setShowInaccessible(v => !v)}>{showInaccessible ? 'Ocultar la lista' : 'Ver la lista'}</button></div>}
    <InaccessibleHelpDialog open={helpOpen} onOpenChange={setHelpOpen}/>
-   {error ? <p className="library-empty">{error}</p> : !docs ? <p className="library-empty">Cargando la biblioteca…</p> : !visible.length ? <p className="library-empty">{eventsView && !availableCount ? 'Todavía no hay eventos indexados.' : `No hay ${noun} que coincidan con estos filtros.`}</p> :
+   {error ? <p className="library-empty">{error}</p> : !docs ? <p className="library-empty">Cargando la biblioteca…</p> : !visible.length ? <p className="library-empty">{eventsView && !availableCount ? `Todavía no hay ${noun} guardados.` : `No hay ${noun} que coincidan con estos filtros.`}</p> :
    <div className="library-table" role="table" aria-label="Documentos indexados">
     <div className="library-row library-row-head" role="row"><span role="columnheader">Título</span><span role="columnheader">Fuente</span><span role="columnheader">Tipo</span><span role="columnheader">{eventsView ? 'Inicio' : 'Modificado en la fuente'}</span><span role="columnheader">Estado</span></div>
     {visible.map(d => <button key={d.id} type="button" role="row" className="library-row" data-selected={d.id === selectedId} data-excluded={d.excluded} onClick={() => setSelectedId(d.id)}>

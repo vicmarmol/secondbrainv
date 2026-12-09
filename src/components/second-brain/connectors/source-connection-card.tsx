@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { CheckCircle2, FolderOpen, KeyRound, Loader2, Plug, RefreshCw, Unplug } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { runSourceSync, type SyncProgress } from '@/services/source-sync';
 import { getSyncHistory, type SyncHistoryLine } from '@/services/sync-history';
@@ -33,6 +34,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  const [first, setFirst] = useState(false);
  const [error, setError] = useState<string | null>(null);
  const [confirmOpen, setConfirmOpen] = useState(false);
+ /** Only for sources with `keepOption`: the box "Borrar también…" is ticked by default. */
+ const [erase, setErase] = useState(true);
  /** Exact number of documents the disconnection removes, read when the confirmation opens. */
  const [toRemove, setToRemove] = useState<{ visible: number; hidden: number } | 'error' | null>(null);
  const [showAll, setShowAll] = useState(false);
@@ -82,7 +85,8 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    setError(mode === 'reauthorize' ? `${message} Se mantiene el permiso actual.` : message);
   } finally { setBusy(false); }
   if (!authorized || mode !== 'connect') return;
-  if (integration.selection === 'picker') void integration.editSelection(); else if (integration.selection === 'provider' && integration.syncReady !== false) void sync();
+  if (integration.selection === 'picker') void integration.editSelection();
+  else if (integration.selection === 'provider' ? integration.syncReady !== false : integration.syncReady === true) void sync();
  }
  /** Step "autorizar": through the integration's notice first, when it has one. */
  function startConnect(mode: 'connect' | 'reauthorize') { if (integration.authorizeNotice) setNoticeFor(mode); else void connect(mode); }
@@ -93,12 +97,12 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   finally { setBusy(false); }
  }
  function askDisconnect() {
-  setToRemove(null); setConfirmOpen(true);
+  setToRemove(null); setErase(true); setConfirmOpen(true);
   countSourceDocuments(integration.libraryParam).then(setToRemove).catch(() => setToRemove('error'));
  }
  async function unlink() {
   setConfirmOpen(false); setBusy(true); setError(null);
-  try { await integration.disconnect(); setProgress(null); await refresh(); toast.success(`${name} desconectado`); }
+  try { await (keeping && integration.disconnectKeeping ? integration.disconnectKeeping() : integration.disconnect()); setProgress(null); await refresh(); toast.success(`${name} desconectado`); }
   catch (e) { setError(e instanceof Error ? e.message : `No se ha podido desconectar ${name}.`); }
   finally { setBusy(false); }
  }
@@ -107,7 +111,9 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  const working = busy || syncing;
  /** A source that is only connected so far has no selection to show; one that is not read yet has no documents or history. */
  const selects = integration.selection !== 'none';
- const indexes = selects && integration.syncReady !== false;
+ const indexes = selects ? integration.syncReady !== false : integration.syncReady === true;
+ /** The user unticked "Borrar también…": what is saved stays. */
+ const keeping = !!integration.keepOption && !erase;
  const resumable = history[0]?.run.status === 'en_curso';
  const notices: SourceNotice[] = [
   ...(connected ? integration.notices : []),
@@ -133,6 +139,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
     {connected
      ? <div className="break-words text-xs text-muted-foreground">{integration.account ?? `Cuenta de ${name}`}{integration.connectedAt && <> · <span className="whitespace-nowrap">Conectado el {shortDate(integration.connectedAt)}</span></>}</div>
      : <div className="text-xs text-muted-foreground">{integration.tagline}</div>}
+    {!connected && integration.disconnectedNote && <div className="mt-1 text-xs text-muted-foreground">{integration.disconnectedNote}</div>}
     {connected && indexes && <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={connection.source} count={connection.documentCount} {...(integration.itemsLabel ? { items: integration.itemsLabel } : {})}/> · Última sincronización: <span title={fullDate(connection.lastSync)}>{timeAgo(connection.lastSync)}</span>{connection.lastSync && connection.lastSyncTrigger && ` (${connection.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>}
     {notices.map(notice => notice.tone === 'warning'
      ? <p key={notice.id} role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">{notice.text}</p>
@@ -170,8 +177,9 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
    <AlertDialogContent>
     <AlertDialogHeader>
      <AlertDialogTitle>¿Desconectar {name}?</AlertDialogTitle>
-     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : `${disconnectWarning(name, toRemove.visible, toRemove.hidden, integration.removedItems)}${integration.disconnectNote ? ` ${integration.disconnectNote}` : ''}`}</AlertDialogDescription>
+     <AlertDialogDescription>{toRemove === null ? 'Contando tus documentos…' : toRemove === 'error' ? 'No se ha podido contar tus documentos. Cierra este aviso y vuelve a intentarlo.' : `${keeping && integration.keepOption ? integration.keepOption.keptText : disconnectWarning(name, toRemove.visible, toRemove.hidden, integration.removedItems)}${integration.disconnectNote ? ` ${integration.disconnectNote}` : ''}`}</AlertDialogDescription>
     </AlertDialogHeader>
+    {integration.keepOption && <label className="flex items-center gap-2 text-sm"><Checkbox checked={erase} onCheckedChange={value => setErase(value === true)}/>{integration.keepOption.label}</label>}
     <AlertDialogFooter>
      <AlertDialogCancel>Cancelar</AlertDialogCancel>
      <AlertDialogAction disabled={toRemove === null || toRemove === 'error'} onClick={() => { void unlink(); }}>Desconectar</AlertDialogAction>

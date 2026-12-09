@@ -1,6 +1,6 @@
 import { paidAccess, trialAccess } from '../billing';
 import { approvalAllowsAccess } from '../approval';
-import { registeredSources } from './registry.server';
+import { connectorFor, registeredSources } from './registry.server';
 import { startSync, stepSync } from './engine.server';
 import type { Db } from './types';
 
@@ -20,12 +20,15 @@ async function hasAccess(db: Db, userId: string) {
 
 /** Hourly tick: start an automatic run for every active connection of a registered source. */
 export async function startScheduledRuns(db: Db) {
- const { data, error } = await db.from('connections').select('id,user_id').eq('status', 'conectado').in('source', registeredSources);
+ const { data, error } = await db.from('connections').select('*').eq('status', 'conectado').in('source', registeredSources);
  if (error) throw error;
  let started = 0, skipped = 0, failed = 0;
  for (const c of data ?? []) {
   try {
    if (!await hasAccess(db, c.user_id)) { skipped++; continue; }
+   // Some sources (Garmin) sync once a day, not on every tick.
+   const connector = connectorFor(c.source);
+   if (connector?.autoDue && !await connector.autoDue({ db, connection: c, now: new Date() })) { skipped++; continue; }
    (await startSync(db, c.user_id, c.id, 'automatica')) ? started++ : skipped++;
   } catch (e) {
    failed++;

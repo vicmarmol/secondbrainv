@@ -53,11 +53,21 @@ export interface SourceIntegration {
  reauth?: { badge: string; action: string; text: string; done: string };
  /** Added to the disconnect confirmation when disconnecting erases something more than documents. */
  disconnectNote?: string;
+ /**
+  * Only for a source whose owner asked for it (Garmin): the confirmation offers to keep what is already saved.
+  * `label` is the ticked-by-default box ("Borrar también…"); `keptText` replaces the count when it is unticked.
+  */
+ keepOption?: { label: string; keptText: string };
+ /** Disconnects through `disconnectSource` with `keepDocuments`; required with `keepOption`. */
+ disconnectKeeping?: () => Promise<unknown>;
+ /** Shown while disconnected, for a source that kept saved items. */
+ disconnectedNote?: string | null;
  notices: SourceNotice[];
  indexed: SourceIndexed;
  /**
   * Where "elegir qué indexar" happens: in the provider's own window during authorisation, or in a picker of ours.
-  * 'none' is a source that is only connected so far: the card shows no documents, selection or history, and nothing is synced.
+  * 'none' is a source with nothing to choose. With `syncReady: true` it reads everything (Garmin): the first sync starts right after
+  * connecting and the card shows count and history without the box "Qué se indexa". Otherwise it is only connected so far: no documents, history or sync.
   */
  selection: 'provider' | 'picker' | 'none';
  /** False for a source built in stages whose reading is not built yet: the selection is saved, but nothing is synced and the card shows no documents or history. */

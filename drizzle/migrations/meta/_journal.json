@@ -232,6 +232,20 @@
       "when": 1796841858554,
       "tag": "0032_garmin_drop_key_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796842673824,
+      "tag": "0033_garmin_activities",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796842760846,
+      "tag": "0034_geocode_slot_wait",
+      "breakpoints": true
     }
   ]
 }

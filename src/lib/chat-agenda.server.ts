@@ -25,6 +25,8 @@ const EXCERPT_CHARS = 1500;
 export interface AgendaCalendar { connectionId: string; needsReauth: boolean; syncedAt: string | null; calendars: { id: string; name: string }[] }
 export interface AgendaResult {
  documents: ContextDocument[]; promptDocuments: object[]; context: object; instructions: string;
+ /** Name of `context` in the prompt; «agenda» when omitted. */
+ contextName?: string;
  /** Fixed answer when a day or period has no events; null otherwise. */
  emptyText: string | null;
  /** Answer written by the app (free time), saved as is without asking the model; null otherwise. */

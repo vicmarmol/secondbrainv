@@ -33,6 +33,8 @@ export interface SourceConnector {
  initialProgress(connection: ConnectionRow): unknown;
  /** Advance the run a little; must persist progress or finish the run itself. Never use AI; skip unchanged hashes. */
  step(ctx: { db: Db; userId: string; run: SyncRunRow; connection: ConnectionRow }): Promise<StepOutcome>;
+ /** Only for sources that do not sync on every scheduled tick: false skips this tick. */
+ autoDue?(ctx: { db: Db; connection: ConnectionRow; now: Date }): Promise<boolean>;
  /** Translate an error to a user message; `disconnect` when re-authorisation is required. */
  describeError(error: unknown): { message: string; disconnect: boolean };
 }

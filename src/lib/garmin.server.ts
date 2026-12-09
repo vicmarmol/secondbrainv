@@ -35,15 +35,15 @@ export async function requestGarminToken(key: string, now = new Date(), fetcher:
 
 async function admin() { return (await import('@/integrations/supabase/client.server')).supabaseAdmin; }
 
-async function markExpired(db: Db, userId: string) {
+export async function markGarminExpired(db: Db, userId: string) {
  await db.from('connections').update({ needs_reauth: true, attention_message: GARMIN_TEXT.expired }).eq('user_id', userId).eq('source', 'garmin');
 }
 
 /** Every Garmin read will take its token from here: reused while valid, renewed with the same key when not. */
-export async function garminAccessToken(db: Db, userId: string, now = new Date()): Promise<string> {
+export async function garminAccessToken(db: Db, userId: string, now = new Date(), options: { force?: boolean } = {}): Promise<string> {
  const store = await admin();
  return resolveAccessToken({
-  now,
+  now, ...(options.force ? { force: true } : {}),
   async load() {
    const { data, error } = await store.from('garmin_credentials').select('api_key_ciphertext,access_token_ciphertext,access_token_expires_at').eq('user_id', userId).maybeSingle();
    if (error) throw new Error('No se ha podido leer tu conexión de Garmin.');
@@ -54,7 +54,7 @@ export async function garminAccessToken(db: Db, userId: string, now = new Date()
    const { error } = await store.from('garmin_credentials').update({ access_token_ciphertext: seal(token), access_token_expires_at: expiresAt, updated_at: now.toISOString() }).eq('user_id', userId);
    if (error) throw new Error('No se ha podido guardar el acceso a Garmin.');
   },
-  markExpired: () => markExpired(db, userId),
+  markExpired: () => markGarminExpired(db, userId),
  });
 }
 
@@ -83,6 +83,13 @@ export async function saveGarminKey(db: Db, userId: string, key: string, now = n
  });
 }
 
+/** True when this user has a stored key (the connection can be read). */
+export async function garminConfigured(userId: string) {
+ const store = await admin();
+ const { data } = await store.from('garmin_credentials').select('user_id').eq('user_id', userId).maybeSingle();
+ return !!data;
+}
+
 /** What the card may know: the last four characters and the connection date. Never the key, its ciphertext or a token. */
 export async function garminState(db: Db, userId: string, now = new Date()) {
  const { data: row, error } = await db.from('connections').select('status,connected_at,needs_reauth').eq('user_id', userId).eq('source', 'garmin').single();
@@ -97,7 +104,14 @@ export async function garminState(db: Db, userId: string, now = new Date()) {
   // Keeps the 24-hour token renewed and notices a key Garmin no longer accepts; an outage changes nothing.
   try { await garminAccessToken(db, userId, now); } catch (e) { if (e instanceof GarminExpiredError) expired = true; }
  }
- return { connected, linked, last4: connected ? creds.data?.key_last4 ?? null : null, connectedAt: row.connected_at, expired };
+ // What is stored, read with the user's own access: how many activities, since when, and how many still lack a zone.
+ const own = () => db.from('documents').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('source', 'garmin').eq('is_sample', false);
+ const [total, pending, first] = await Promise.all([
+  own(), own().is('activity->>zone', null).not('activity->>lat', 'is', null),
+  db.from('documents').select('activity->>startLocal').eq('user_id', userId).eq('source', 'garmin').eq('is_sample', false).order('source_modified_at').limit(1).maybeSingle(),
+ ]);
+ const oldest = first.data && typeof first.data === 'object' ? (first.data as { startLocal?: string | null }).startLocal ?? null : null;
+ return { connected, linked, last4: connected ? creds.data?.key_last4 ?? null : null, connectedAt: row.connected_at, expired, activities: { total: total.count ?? 0, withoutZone: pending.count ?? 0, oldest: oldest ? oldest.slice(0, 10) : null } };
 }
 
 /** Disconnecting erases the key and its tokens completely. */
