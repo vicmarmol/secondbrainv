@@ -274,6 +274,13 @@
       "when": 1796857864888,
       "tag": "0038_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796859772082,
+      "tag": "0039_goal_conversations_and_auto_runs",
+      "breakpoints": true
     }
   ]
 }

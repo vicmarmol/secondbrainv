@@ -10,6 +10,8 @@ export const WEEKLY_TRAINING = 'entreno_semanal';
 export const SESSION_MINUTES = 60;
 /** Sessions in one day at most, counting the activities already done and the proposed ones. */
 export const MAX_PER_DAY = 2;
+/** Two sessions on the same day, done or proposed, leave at least this long between the end of one and the start of the next. */
+export const MIN_GAP_MINUTES = 120;
 export const WEEKDAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] as const;
 export const WEEKDAY_SHORT = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
 
@@ -77,7 +79,7 @@ export function goalText(result: Pick<GoalResult, 'target' | 'done' | 'remaining
  return `${progress} ${compared} ${fit}`;
 }
 
-const SESSION_MS = SESSION_MINUTES * 60_000;
+const SESSION_MS = SESSION_MINUTES * 60_000, GAP_MS = MIN_GAP_MINUTES * 60_000;
 /** First whole session inside the gaps that starts at or after `after`: on a round quarter when the gap allows it, so it never starts at 18:07. */
 function sessionStart(slots: FreeSlot[], after: number): number | null {
  for (const slot of slots) {
@@ -92,15 +94,22 @@ function sessionStart(slots: FreeSlot[], after: number): number | null {
 /**
  * Progress of the week, the same point of the week before, and where the remaining sessions fit: from now to Sunday,
  * inside the user's hours, one hour each and at most two a day counting the activities already done. Days without a
- * session get one first; only when that is not enough, days with one (done or proposed) get a second, latest day first.
- * `activityStarts` are the start instants of the stored Garmin activities (daily health data is never among them);
- * gaps come from the Calendar free-time rule, so a proposal never overlaps an event or another proposal.
+ * session get one first; only when that is not enough, days with one (done or proposed) get a second, latest day first,
+ * never sooner than MIN_GAP_MINUTES after the first one ends.
+ * `activities` are the stored Garmin activities (daily health data is never among them), by start instant and, when
+ * known, end; gaps come from the Calendar free-time rule, so a proposal never overlaps an event or another proposal.
  */
-export function weeklyTraining(settings: GoalSettings, activityStarts: string[], events: AgendaEvent[], now: Date, synced: { calendar: string | null; garmin: string | null; calendarStale?: boolean }): GoalResult {
+export function weeklyTraining(settings: GoalSettings, activities: (string | { start: string; end?: string | null })[], events: AgendaEvent[], now: Date, synced: { calendar: string | null; garmin: string | null; calendarStale?: boolean }): GoalResult {
  const today = madridDate(now), monday = weekStart(today), previousMonday = addDays(monday, -7);
- const starts = activityStarts.map(start => Date.parse(start)).filter(start => !Number.isNaN(start) && start <= now.getTime());
- const perDay = new Map<string, number>();
- for (const start of starts) { const day = madridDate(new Date(start)); perDay.set(day, (perDay.get(day) ?? 0) + 1); }
+ const finished = activities.map(item => typeof item === 'string' ? { start: Date.parse(item), end: NaN } : { start: Date.parse(item.start), end: Date.parse(item.end ?? '') })
+  .filter(item => !Number.isNaN(item.start) && item.start <= now.getTime());
+ const starts = finished.map(item => item.start);
+ const perDay = new Map<string, number>(), lastEnd = new Map<string, number>();
+ for (const item of finished) {
+  const day = madridDate(new Date(item.start));
+  perDay.set(day, (perDay.get(day) ?? 0) + 1);
+  lastEnd.set(day, Math.max(lastEnd.get(day) ?? -Infinity, Number.isNaN(item.end) ? item.start : Math.max(item.start, item.end)));
+ }
  const days = WEEKDAY_SHORT.map((label, index) => ({ label, current: perDay.get(addDays(monday, index)) ?? 0, previous: perDay.get(addDays(previousMonday, index)) ?? 0 }));
  const done = days.reduce((sum, day) => sum + day.current, 0), previousTotal = days.reduce((sum, day) => sum + day.previous, 0);
  // Same weekday and same clock time a week ago, also across a clock change.
@@ -108,18 +117,34 @@ export function weeklyTraining(settings: GoalSettings, activityStarts: string[],
  const previousFrom = madridInstant(previousMonday, 0);
  const previousByNow = starts.filter(start => start >= previousFrom && start <= previousNow).length;
  const remaining = Math.max(0, settings.target - done);
- const open: { day: string; done: number; slots: FreeSlot[]; picked: number[] }[] = [];
+ const open: { day: string; done: number; rested: number; slots: FreeSlot[]; picked: number[] }[] = [];
  for (let index = weekdayOf(today); index < 7; index++) {
   const day = addDays(monday, index);
   const window = index < 5 ? settings.weekdays : settings.weekend;
   const [free] = freeDays({ from: day, to: day }, { windows: [{ from: minutesOf(window.from), to: minutesOf(window.to) }], label: '', minutes: SESSION_MINUTES }, events, now);
-  open.push({ day, done: perDay.get(day) ?? 0, slots: free?.slots ?? [], picked: [] });
+  open.push({ day, done: perDay.get(day) ?? 0, rested: (lastEnd.get(day) ?? -Infinity) + GAP_MS, slots: free?.slots ?? [], picked: [] });
  }
  let left = remaining;
  const place = (item: (typeof open)[number], after: number) => { const start = left > 0 ? sessionStart(item.slots, after) : null; if (start !== null) { item.picked.push(start); left--; } };
  for (const item of open) if (item.done === 0) place(item, -Infinity);
- for (const item of [...open].reverse()) if (item.done + item.picked.length === MAX_PER_DAY - 1) place(item, item.picked[0] === undefined ? -Infinity : item.picked[0] + SESSION_MS);
+ for (const item of [...open].reverse()) if (item.done + item.picked.length === MAX_PER_DAY - 1) place(item, item.picked[0] === undefined ? item.rested : item.picked[0] + SESSION_MS + GAP_MS);
  const proposals = open.flatMap(item => item.picked.map(start => ({ day: item.day, start: new Date(start).toISOString(), end: new Date(start + SESSION_MS).toISOString() })));
  const base = { target: settings.target, done, remaining, previousByNow };
  return { ranAt: now.toISOString(), ...base, previousTotal, days, today: weekdayOf(today), proposals, unplaced: left, text: goalText({ ...base, fits: proposals.length }), calendarStale: synced.calendarStale === true, calendarSyncedAt: synced.calendar, garminSyncedAt: synced.garmin };
+}
+
+const longDay = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+const slotDay = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' });
+const slotClock = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false });
+/** Title of the week's goal conversation: «Entreno · semana del 7 de diciembre», by the Monday of that week. */
+export const goalConversationTitle = (monday: string) => `Entreno · semana del ${longDay.format(noon(monday))}`;
+/** Plain text kept with a goal message, so it can be copied and later questions in the conversation have its figures. */
+export function goalMessageText(result: GoalResult): string {
+ const lines = result.proposals.map(slot => `- ${slotDay.format(new Date(slot.start))}, ${slotClock.format(new Date(slot.start))}–${slotClock.format(new Date(slot.end))}`);
+ return lines.length ? `${result.text}\n\nHuecos propuestos:\n${lines.join('\n')}` : result.text;
+}
+/** A reminder runs once on each chosen weekday, from the chosen time on (Spain); `ranOn` is the day already done. */
+export function reminderDue(settings: GoalSettings, now: Date, ranOn: string | null): boolean {
+ const today = madridDate(now);
+ return ranOn !== today && settings.reminderDays.includes(weekdayOf(today)) && madridMinutes(now) >= minutesOf(settings.reminderTime);
 }

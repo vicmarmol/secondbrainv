@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgendaEvent } from './chat-agenda';
-import { DEFAULT_GOAL_SETTINGS, goalSettingsSchema, weeklyTraining } from './goals';
+import { DEFAULT_GOAL_SETTINGS, goalConversationTitle, goalSettingsSchema, reminderDue, weeklyTraining } from './goals';
 
 // Wednesday 9 December 2026, 10:00 in Spain (UTC+1). The week runs Monday 7 to Sunday 13.
 const NOW = new Date('2026-12-09T09:00:00Z');
@@ -50,7 +50,7 @@ describe('entreno semanal', () => {
   const result = run([], [], { ...DEFAULT_GOAL_SETTINGS, target: 7 });
   expect(result.proposals.map(slot => slot.start)).toEqual([
    '2026-12-09T17:00:00.000Z', '2026-12-10T17:00:00.000Z', '2026-12-11T17:00:00.000Z',
-   '2026-12-12T07:00:00.000Z', '2026-12-12T08:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T08:00:00.000Z',
+   '2026-12-12T07:00:00.000Z', '2026-12-12T10:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T10:00:00.000Z',
   ]);
   expect(result.unplaced).toBe(0);
  });
@@ -59,7 +59,7 @@ describe('entreno semanal', () => {
   const now = new Date('2026-12-11T11:00:00Z');
   const result = run(['2026-12-11T07:00:00Z'], [], { ...DEFAULT_GOAL_SETTINGS, target: 9 }, now);
   expect(result.remaining).toBe(8);
-  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-11T17:00:00.000Z', '2026-12-12T07:00:00.000Z', '2026-12-12T08:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T08:00:00.000Z']);
+  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-11T17:00:00.000Z', '2026-12-12T07:00:00.000Z', '2026-12-12T10:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T10:00:00.000Z']);
   expect(result.unplaced).toBe(3);
   const two = run(['2026-12-11T06:00:00Z', '2026-12-11T07:00:00Z'], [], { ...DEFAULT_GOAL_SETTINGS, target: 9 }, now);
   expect(two.proposals.some(slot => slot.day === '2026-12-11')).toBe(false);
@@ -68,6 +68,30 @@ describe('entreno semanal', () => {
   // Sunday 13 at 7:00: free 8:00–9:30 and 11:00–15:00, so the second session waits for the later gap.
   const result = run([], [event('2026-12-13T08:30:00Z', '2026-12-13T10:00:00Z')], { ...DEFAULT_GOAL_SETTINGS, target: 2 }, new Date('2026-12-13T06:00:00Z'));
   expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-13T07:00:00.000Z', '2026-12-13T10:00:00.000Z']);
+ });
+ it('leaves two hours between two sessions of the same day, done or proposed', () => {
+  // Proposed and proposed: Saturday 8:00–9:00, so the second cannot start before 11:00.
+  const both = run([], [], { ...DEFAULT_GOAL_SETTINGS, target: 7 });
+  expect(both.proposals.filter(slot => slot.day === '2026-12-12').map(slot => slot.start)).toEqual(['2026-12-12T07:00:00.000Z', '2026-12-12T10:00:00.000Z']);
+  // Done and proposed: Wednesday 18:30, an activity ended at 18:00, so today's session waits until 20:00.
+  const now = new Date('2026-12-09T17:30:00Z');
+  const after = weeklyTraining({ ...DEFAULT_GOAL_SETTINGS, target: 12 }, [{ start: '2026-12-09T16:00:00Z', end: '2026-12-09T17:00:00Z' }], [], now, synced);
+  expect(after.proposals.filter(slot => slot.day === '2026-12-09').map(slot => slot.start)).toEqual(['2026-12-09T19:00:00.000Z']);
+  // It ended at 19:30: two hours later there is no whole hour left before 22:00.
+  const late = weeklyTraining({ ...DEFAULT_GOAL_SETTINGS, target: 12 }, [{ start: '2026-12-09T17:30:00Z', end: '2026-12-09T18:30:00Z' }], [], new Date('2026-12-09T18:40:00Z'), synced);
+  expect(late.proposals.some(slot => slot.day === '2026-12-09')).toBe(false);
+ });
+ it('runs the reminder once on its days, from its time on, in Spain', () => {
+  // Defaults: Tuesday, Thursday and Saturday at 8:00. Thursday 10 December 2026.
+  expect(reminderDue(DEFAULT_GOAL_SETTINGS, new Date('2026-12-10T06:59:00Z'), null)).toBe(false);
+  expect(reminderDue(DEFAULT_GOAL_SETTINGS, new Date('2026-12-10T07:00:10Z'), null)).toBe(true);
+  expect(reminderDue(DEFAULT_GOAL_SETTINGS, new Date('2026-12-10T15:00:00Z'), '2026-12-08')).toBe(true);
+  expect(reminderDue(DEFAULT_GOAL_SETTINGS, new Date('2026-12-10T15:00:00Z'), '2026-12-10')).toBe(false);
+  expect(reminderDue(DEFAULT_GOAL_SETTINGS, new Date('2026-12-09T07:00:10Z'), null)).toBe(false);
+  expect(reminderDue({ ...DEFAULT_GOAL_SETTINGS, reminderDays: [] }, new Date('2026-12-10T07:00:10Z'), null)).toBe(false);
+ });
+ it('names the weekly conversation after its Monday', () => {
+  expect(goalConversationTitle('2026-12-07')).toBe('Entreno · semana del 7 de diciembre');
  });
  it('says which weekday it is and whether the calendar could not be refreshed', () => {
   expect(run([]).today).toBe(2);
@@ -79,7 +103,7 @@ describe('entreno semanal', () => {
   const result = run(['2026-12-07T08:00:00Z', '2026-12-08T08:00:00Z'], busy);
   // Wednesday is full, Thursday has one hour from 21:00, Friday has no whole hour, Saturday is taken, Sunday is free.
   // Not enough with one a day, so Sunday takes a second one.
-  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-10T20:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T08:00:00.000Z']);
+  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-10T20:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T10:00:00.000Z']);
   expect(result.text).toContain('Caben 3 de los 4 que te quedan.');
   expect(result.unplaced).toBe(1);
  });

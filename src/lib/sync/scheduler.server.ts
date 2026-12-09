@@ -6,7 +6,8 @@ import type { Db } from './types';
 
 const SLICE_MS = 20_000;
 
-async function hasAccess(db: Db, userId: string) {
+/** Whether scheduled work may run for this owner: the same approval, trial and payment rule as the signed-in app. */
+export async function hasAccess(db: Db, userId: string) {
  const roles = (await db.from('user_roles').select('role').eq('user_id', userId)).data ?? [];
  if (roles.some(r => r.role === 'admin')) return true;
  if (!roles.some(r => r.role === 'user')) return false;

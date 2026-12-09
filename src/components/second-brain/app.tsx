@@ -5,6 +5,8 @@ import { Brain, Plus, MessageSquare, Library, Plug, ChevronDown, ChevronRight, A
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { getConversations, sendMessage, createConversation, saveMessage, renameConversation, deleteConversation, groupFor, signOut, getCurrentEmail } from '@/services';
+import { markConversationRead } from '@/services/chat';
+import { GoalMessage } from './goal-result';
 import { SettingsView } from './settings';
 import { ConnectionsView } from './connections';
 import type { Conversation, Message, Citation } from '@/types/second-brain';
@@ -113,6 +115,13 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  }, [view]);
  useEffect(() => { if (view === 'billing') return; const timer = window.setInterval(() => { getBilling().then(state => { if (!state.freeAccess && state.approvalStatus !== 'aprobado') navigate({ to: '/aprobacion', replace: true }); else if (!state.hasAccess) navigate({ to: '/suscripcion', replace: true }); }).catch(() => {}); }, 15000); return () => window.clearInterval(timer); }, [view, navigate]);
  useEffect(() => { document.documentElement.classList.toggle('dark', dark); }, [dark]);
+ // A goal conversation loses its unread dot as soon as it is the one open in the chat.
+ const unreadOpen = view === 'chat' && active && conversations.some(c => c.id === active && c.unread) ? active : null;
+ useEffect(() => {
+  if (!unreadOpen) return;
+  setConversations(prev => prev.map(c => c.id === unreadOpen ? { ...c, unread: false } : c));
+  markConversationRead(unreadOpen).catch(() => {});
+ }, [unreadOpen]);
  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [messages.length, pending]);
  function activateConversation(id: string | null) {
   setActive(id); setCitation(null); setMobile(false);
@@ -179,8 +188,11 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
     touch(id, reply);
     return;
    }
-   await sendMessage(id, text.trim(), user.id, setPartial);
-   setConversations(await getConversations());
+   const opened = await sendMessage(id, text.trim(), user.id, setPartial);
+   const latest = await getConversations();
+   setConversations(latest);
+   // A question about the training goal is answered in the week's goal conversation: open it.
+   if (opened && latest.some(c => c.id === opened)) { setActive(opened); rememberLastConversation(opened); }
   } catch (e) { toast.error((e as Error).message); setInput(text); try { setConversations(await getConversations()); } catch { /* Keep visible state if refresh fails. */ } }
   finally { setPending(null); setPartial(''); }
  }
@@ -197,8 +209,23 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
   catch (e) { toast.error((e as Error).message); }
  }
  const title = view === 'chat' ? 'Chat' : view === 'library' ? 'Biblioteca' : view === 'settings' ? 'Ajustes' : view === 'billing' ? 'Suscripción' : view === 'goals' ? 'Objetivos' : 'Conexiones';
+ const historyRow = (c: Conversation) => {
+  const goal = c.kind === 'objetivo';
+  const mark = goal ? <Target size={13}/> : <MessageSquare size={13}/>;
+  const dot = goal && c.unread ? <span className="history-unread" role="img" aria-label="Sin abrir"/> : null;
+  return editing?.id === c.id ? <form key={c.id} className="history-row" onSubmit={e => { e.preventDefault(); rename(); }}>
+     <input autoFocus aria-label="Nuevo título" className="history-rename" value={editing.title} onChange={e => setEditing({ id: c.id, title: e.target.value })} onKeyDown={e => { if (e.key === 'Escape') setEditing(null); }}/>
+     <Button type="submit" variant="ghost" size="icon" aria-label="Guardar título"><Check/></Button>
+    </form> : <div key={c.id} className="history-row">
+     <Button variant="ghost" className="history-item" aria-pressed={active === c.id} title={c.title} onClick={() => openConversation(c.id)} asChild={view !== 'chat'}>
+      {view !== 'chat' ? <Link to="/chat">{mark}<span>{c.title}</span>{dot}</Link> : <>{mark}<span>{c.title}</span>{dot}</>}
+     </Button>
+     <span className="history-actions"><Button variant="ghost" size="icon" aria-label={`Renombrar ${c.title}`} onClick={() => setEditing({ id: c.id, title: c.title })}><Pencil/></Button><Button variant="ghost" size="icon" aria-label={`Borrar ${c.title}`} onClick={() => remove(c)}><Trash2/></Button></span>
+    </div>;
+ };
+ const goalHistory = conversations.filter(c => c.kind === 'objetivo');
  const groupedHistory = (['Hoy', 'Ayer', 'Anteriores'] as const)
-  .map(group => ({ group, items: conversations.filter(c => (c.updatedAt ? groupFor(c.updatedAt) : c.group) === group) }))
+  .map(group => ({ group, items: conversations.filter(c => c.kind !== 'objetivo' && (c.updatedAt ? groupFor(c.updatedAt) : c.group) === group) }))
   .filter(group => group.items.length > 0);
  return <div className="app-frame">
  {viewAs && <div className="view-as-banner" role="status"><span>Estás viendo la app como: <strong>{viewAsLabel(viewAs)}</strong></span><Button size="sm" variant="outline" onClick={() => setViewAs(null)}>Volver a mi vista</Button></div>}
@@ -209,26 +236,19 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
   <Button variant="ghost" className="new-chat" onClick={newChat} asChild={view !== 'chat'}>{view === 'chat' ? <><Plus/>Nueva conversación</> : <Link to="/chat"><Plus/>Nueva conversación</Link>}</Button>
   <nav aria-label="Navegación principal"><Button variant="ghost" className="nav-item" data-active={view === 'chat'} asChild><Link to="/chat" onClick={openLastChat}><MessageSquare/>Chat{view === 'chat' && <span className="nav-tail"/>}</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'goals'} asChild><Link to="/objetivos" onClick={() => setMobile(false)}><Target/>Objetivos</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'library'} asChild><Link to="/biblioteca" onClick={() => setMobile(false)}><Library/>Biblioteca</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'connections'} asChild><Link to="/conexiones" onClick={() => setMobile(false)}><Plug/>Conexiones</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'settings'} asChild><Link to="/ajustes" onClick={() => setMobile(false)}><Settings/>Ajustes{isAdmin && !viewAs && !!approvals.data?.length && <span className="ml-auto text-xs font-semibold text-primary" aria-label={`${approvals.data.length} solicitudes pendientes`}>{approvals.data.length}</span>}</Link></Button></nav>
   <div className="history">
+   {!loading && goalHistory.length > 0 && <div className="history-goals" role="group" aria-label="Conversaciones de objetivos"><div className="history-label">Objetivos</div>{goalHistory.map(historyRow)}</div>}
    <div className="history-label">Conversaciones recientes</div>
    {loading ? <p className="px-3 text-xs text-muted-foreground">Cargando conversaciones…</p> : groupedHistory.map(({ group, items }) => <div key={group}>
     <div className="history-group">{group}</div>
-    {items.map(c => editing?.id === c.id ? <form key={c.id} className="history-row" onSubmit={e => { e.preventDefault(); rename(); }}>
-     <input autoFocus aria-label="Nuevo título" className="history-rename" value={editing.title} onChange={e => setEditing({ id: c.id, title: e.target.value })} onKeyDown={e => { if (e.key === 'Escape') setEditing(null); }}/>
-     <Button type="submit" variant="ghost" size="icon" aria-label="Guardar título"><Check/></Button>
-    </form> : <div key={c.id} className="history-row">
-     <Button variant="ghost" className="history-item" aria-pressed={active === c.id} title={c.title} onClick={() => openConversation(c.id)} asChild={view !== 'chat'}>
-      {view !== 'chat' ? <Link to="/chat"><MessageSquare size={13}/><span>{c.title}</span></Link> : <><MessageSquare size={13}/><span>{c.title}</span></>}
-     </Button>
-     <span className="history-actions"><Button variant="ghost" size="icon" aria-label={`Renombrar ${c.title}`} onClick={() => setEditing({ id: c.id, title: c.title })}><Pencil/></Button><Button variant="ghost" size="icon" aria-label={`Borrar ${c.title}`} onClick={() => remove(c)}><Trash2/></Button></span>
-    </div>)}
+    {items.map(historyRow)}
    </div>)}
   </div>
   <div className="sidebar-bottom"><Button variant="ghost" className="nav-item" data-active={view === 'billing'} asChild><Link to="/suscripcion" onClick={() => setMobile(false)}><CreditCard/>Suscripción</Link></Button><div className="profile"><div className="avatar">{(email ?? '?').slice(0, 2).toUpperCase()}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-medium" title={email ?? undefined}>{email ?? '…'}</div><div className="text-[10px] text-muted-foreground mt-1">Espacio personal</div></div><Button variant="ghost" size="icon" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={logout}><LogOut/></Button></div></div>
  </aside>
  <main className={`workspace ${citation ? 'preview-open' : ''}`}><header className="topbar"><div className="breadcrumb"><Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir menú" onClick={() => setMobile(!mobile)}>{mobile ? <X/> : <Menu/>}</Button><span>Mi espacio</span><ChevronRight size={12}/><span className="text-foreground font-medium">{title}</span></div><div className="top-status"><SyncIndicator/></div></header>
- {view === 'billing' ? <BillingView/> : view === 'goals' ? <GoalsView/> : view === 'library' ? <LibraryView/> : view === 'settings' ? <SettingsView admin={isAdmin && !viewAs} dark={dark} onDarkChange={setDark} pendingCount={approvals.data?.length ?? 0}/> : view === 'connections' ? <ConnectionsView/> : view !== 'chat' ? <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><h1>{title}</h1><p>Tus fuentes de información, en un solo lugar.</p><span className="text-xs text-muted-foreground">Disponible en la siguiente etapa del prototipo</span><div className="mt-7"><Button variant="outline" asChild><Link to="/">Volver al chat</Link></Button></div></div> : <>
+ {view === 'billing' ? <BillingView/> : view === 'goals' ? <GoalsView onRun={() => { getConversations().then(setConversations).catch(() => {}); }}/> : view === 'library' ? <LibraryView/> : view === 'settings' ? <SettingsView admin={isAdmin && !viewAs} dark={dark} onDarkChange={setDark} pendingCount={approvals.data?.length ?? 0}/> : view === 'connections' ? <ConnectionsView/> : view !== 'chat' ? <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><h1>{title}</h1><p>Tus fuentes de información, en un solo lugar.</p><span className="text-xs text-muted-foreground">Disponible en la siguiente etapa del prototipo</span><div className="mt-7"><Button variant="outline" asChild><Link to="/">Volver al chat</Link></Button></div></div> : <>
  <div className="chat-body" ref={bodyRef}>
- {!messages.length ? <section className="empty-chat"><div className="empty-symbol"><Brain size={30} strokeWidth={1.5}/></div><h1>¿Qué necesitas recordar?</h1><p className="intro">Tus ideas, reuniones y conocimientos. Todo conectado.<br/>Pregunta algo y encuentra la respuesta en tus fuentes.</p>{noDocuments ? <div className="empty-sources-card"><h2>Conecta una fuente para empezar</h2><p>Second Brain responde con lo que hay en tus fuentes.</p><Button asChild><Link to="/conexiones">Ir a Conexiones</Link></Button></div> : home && home.suggestions.length > 0 && <div className="suggestions">{home.suggestions.map(s => { const Icon = suggestionIcons[s.kind]; return <Button key={s.kind} variant="ghost" className="suggestion" disabled={!!pending} onClick={() => pickSuggestion(s)}><span className="suggestion-top"><Icon size={15}/>{s.kind}<ArrowUpRight/></span><span>{s.label}</span></Button>; })}</div>}{home && home.connectedSources.some(x => sourceLogos[x]) && <div className="source-row"><span>Tu conocimiento, conectado con</span><div className="source-logos" aria-label={home.connectedSources.filter(x => sourceLogos[x]).map(x => sourceLogos[x]!.title).join(', ')}>{home.connectedSources.filter(x => sourceLogos[x]).map(x => <span key={x} className="contents">{sourceLogos[x]!.node}</span>)}</div></div>}</section> : <div className="messages">{messages.map(m => m.role === 'user' ? <div key={m.id} className="user-message">{m.content}</div> : m.action ? <ActionMessage key={m.id} message={m} action={m.action} onResult={action => { if (active) setAction(active, m.id, action); }}/> : <AssistantMessage key={m.id} message={m} animate={animatedIds.includes(m.id)} onCitation={setCitation} onFeedback={value => setConversations(prev => prev.map(c => c.id === active ? { ...c, messages: c.messages.map(item => item.id === m.id ? { ...item, feedback: item.feedback === value ? undefined : value } : item) } : c))}/>)}{pending === active && <div className="assistant-message" role="status"><div className="assistant-heading"><Brain size={19} className="text-primary"/>{reading ? 'Un momento…' : 'Buscando en tus fuentes…'}</div><AssistantMarkdown content={partial}/><div className="loading-dots"><span/><span/><span/></div></div>}</div>}
+ {!messages.length ? <section className="empty-chat"><div className="empty-symbol"><Brain size={30} strokeWidth={1.5}/></div><h1>¿Qué necesitas recordar?</h1><p className="intro">Tus ideas, reuniones y conocimientos. Todo conectado.<br/>Pregunta algo y encuentra la respuesta en tus fuentes.</p>{noDocuments ? <div className="empty-sources-card"><h2>Conecta una fuente para empezar</h2><p>Second Brain responde con lo que hay en tus fuentes.</p><Button asChild><Link to="/conexiones">Ir a Conexiones</Link></Button></div> : home && home.suggestions.length > 0 && <div className="suggestions">{home.suggestions.map(s => { const Icon = suggestionIcons[s.kind]; return <Button key={s.kind} variant="ghost" className="suggestion" disabled={!!pending} onClick={() => pickSuggestion(s)}><span className="suggestion-top"><Icon size={15}/>{s.kind}<ArrowUpRight/></span><span>{s.label}</span></Button>; })}</div>}{home && home.connectedSources.some(x => sourceLogos[x]) && <div className="source-row"><span>Tu conocimiento, conectado con</span><div className="source-logos" aria-label={home.connectedSources.filter(x => sourceLogos[x]).map(x => sourceLogos[x]!.title).join(', ')}>{home.connectedSources.filter(x => sourceLogos[x]).map(x => <span key={x} className="contents">{sourceLogos[x]!.node}</span>)}</div></div>}</section> : <div className="messages">{messages.map(m => m.role === 'user' ? <div key={m.id} className="user-message">{m.content}</div> : m.goal ? <GoalMessage key={m.id} result={m.goal}/> : m.action ? <ActionMessage key={m.id} message={m} action={m.action} onResult={action => { if (active) setAction(active, m.id, action); }}/> : <AssistantMessage key={m.id} message={m} animate={animatedIds.includes(m.id)} onCitation={setCitation} onFeedback={value => setConversations(prev => prev.map(c => c.id === active ? { ...c, messages: c.messages.map(item => item.id === m.id ? { ...item, feedback: item.feedback === value ? undefined : value } : item) } : c))}/>)}{pending === active && <div className="assistant-message" role="status"><div className="assistant-heading"><Brain size={19} className="text-primary"/>{reading ? 'Un momento…' : 'Buscando en tus fuentes…'}</div><AssistantMarkdown content={partial}/><div className="loading-dots"><span/><span/><span/></div></div>}</div>}
  </div>
  {!noDocuments && <div className="composer-wrap"><form className="composer" onSubmit={event => { event.preventDefault(); send(input); }}><textarea ref={textareaRef} aria-label="Pregunta a Second Brain" placeholder="Pregunta a tu Second Brain…" value={input} rows={2} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}/><div className="composer-tools"><div className="composer-sources"><Settings2/><span>Todas las fuentes</span><ChevronDown size={12}/></div><Button size="icon" type="submit" disabled={!input.trim() || !!pending} aria-label="Enviar mensaje" title="Enviar mensaje"><ArrowUp/></Button></div></form><p className="composer-note">Las respuestas se basan en tus fuentes. Revisa las citas para comprobar la información.</p></div>}
  </>}

@@ -180,26 +180,35 @@ export type Database = {
       conversations: {
         Row: {
           created_at: string
+          goal_week: string | null
           id: string
           is_sample: boolean
+          kind: string
           title: string
+          unread: boolean
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          goal_week?: string | null
           id?: string
           is_sample?: boolean
+          kind?: string
           title: string
+          unread?: boolean
           updated_at?: string
           user_id?: string
         }
         Update: {
           created_at?: string
+          goal_week?: string | null
           id?: string
           is_sample?: boolean
+          kind?: string
           title?: string
+          unread?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -501,6 +510,7 @@ export type Database = {
           kind: string
           ran_at: string
           result: NonNullable<Json>
+          trigger: string
           user_id: string
         }
         ComputedFields: never
@@ -509,6 +519,7 @@ export type Database = {
           kind: string
           ran_at?: string
           result: NonNullable<Json>
+          trigger?: string
           user_id?: string
         }
         Update: {
@@ -516,6 +527,7 @@ export type Database = {
           kind?: string
           ran_at?: string
           result?: NonNullable<Json>
+          trigger?: string
           user_id?: string
         }
         Relationships: []
@@ -523,6 +535,7 @@ export type Database = {
       goals: {
         Row: {
           active: boolean
+          auto_ran_on: string | null
           created_at: string
           kind: string
           settings: NonNullable<Json>
@@ -532,6 +545,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          auto_ran_on?: string | null
           created_at?: string
           kind: string
           settings?: NonNullable<Json>
@@ -540,6 +554,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          auto_ran_on?: string | null
           created_at?: string
           kind?: string
           settings?: NonNullable<Json>
