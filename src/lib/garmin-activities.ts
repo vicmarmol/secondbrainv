@@ -200,7 +200,7 @@ export const garminProgressSchema = z.object({
  offset: z.number().default(0), listed: z.boolean().default(false), lastRequestAt: z.number().default(0),
  zoneCursor: z.string().default(''), zonesDone: z.boolean().default(false), failedCells: z.array(z.string()).default([]),
  summary: garminSummarySchema.default({}),
- /** Daily health data (sleep, steps, heart rate, HRV, VO2 máx), read after the activity list. */
+ /** Daily health data (sleep, steps, heart rate, VO2 máx), read after the activity list. */
  health: healthProgressSchema.default({}),
 });
 export type GarminProgress = z.infer<typeof garminProgressSchema>;

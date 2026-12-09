@@ -260,6 +260,13 @@
       "when": 1796847701174,
       "tag": "0036_garmin_daily_health",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796853948684,
+      "tag": "0037_remove_garmin_hrv",
+      "breakpoints": true
     }
   ]
 }

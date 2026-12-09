@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { healthAnswer, healthPlan, healthStatsSchema, nightsAnswer, nightsSchema } from './chat-health';
+import { HEALTH_ASK_KEYS, HEALTH_METRIC_KEYS } from './garmin-health';
+import { NO_HRV_ANSWER, healthAnswer, healthPlan, healthStatsSchema, nightsAnswer, nightsSchema } from './chat-health';
 
-const empty = { days: 0, first_day: null, last_day: null, sleep: null, sleep_n: 0, deep: null, light: null, rem: null, awake: null, bed: null, wake: null, steps: null, steps_sum: null, steps_n: 0, distance_sum: null, goal: null, resting: null, resting_n: 0, hr_min: null, hr_min_n: 0, hr_max: null, hr_max_n: 0, hrv: null, hrv_n: 0, hrv_weekly: null, hrv_status: null, vo2: null, vo2_n: 0, vo2_cycling: null, vo2_cycling_n: 0, stress: null, stress_n: 0, intensity: null, intensity_sum: null, intensity_n: 0 };
+const empty = { days: 0, first_day: null, last_day: null, sleep: null, sleep_n: 0, deep: null, light: null, rem: null, awake: null, bed: null, wake: null, steps: null, steps_sum: null, steps_n: 0, distance_sum: null, goal: null, resting: null, resting_n: 0, hr_min: null, hr_min_n: 0, hr_max: null, hr_max_n: 0, vo2: null, vo2_n: 0, vo2_cycling: null, vo2_cycling_n: 0, stress: null, stress_n: 0, intensity: null, intensity_sum: null, intensity_n: 0 };
 const stats = (totals: object, groups: object[]) => healthStatsSchema.parse({ totals: { ...empty, ...totals }, groups: groups.map(group => ({ ...empty, ...group })) });
 const week = { from: '2026-12-07', to: '2026-12-09', label: 'esta semana' };
 
@@ -19,9 +20,14 @@ describe('formato de las respuestas de salud', () => {
   expect(answer.text).toBe('Dormiste de media **7 h 32 min** por noche esta semana (3 noches con datos): 1 h 10 min de sueño profundo, 4 h 43 min ligero, 1 h 39 min REM y 5 min despierto. La noche con más fue la que terminó el 8 de diciembre de 2026 (7 h 51 min) y la de menos, la del 7 de diciembre de 2026 (7 h 00 min).');
  });
  it('sin datos en el periodo lo dice en texto y no dibuja nada', () => {
-  const answer = healthAnswer({ kind: 'line', metric: 'hrv', by: 'semana' }, stats({}, []), week, '2026-12-09');
+  const answer = healthAnswer({ kind: 'line', metric: 'estres', by: 'semana' }, stats({}, []), week, '2026-12-09');
   expect(answer.visual).toBeNull();
-  expect(answer.text).toBe('No hay datos de HRV de la última noche esta semana. Solo consulto los datos de salud de Garmin Connect guardados en Second Brain.');
+  expect(answer.text).toBe('No hay datos de estrés esta semana. Solo consulto los datos de salud de Garmin Connect guardados en Second Brain.');
+ });
+ it('si preguntan por la HRV, la respuesta es que no hay datos de HRV', () => {
+  expect(NO_HRV_ANSWER).toBe('No hay datos de HRV. Solo consulto los datos de salud de Garmin Connect guardados en Second Brain.');
+  expect(HEALTH_ASK_KEYS).toContain('hrv');
+  expect(HEALTH_METRIC_KEYS).not.toContain('hrv');
  });
  it('una evolución dibuja una línea con unidad, y un periodo sin dato queda vacío en vez de inventarse', () => {
   const answer = healthAnswer({ kind: 'line', metric: 'pulso_reposo', by: 'mes' }, stats({ days: 60, resting: 51.5, resting_n: 60 }, [{ key: '2026-10', resting: 53, resting_n: 31 }, { key: '2026-12', resting: 50, resting_n: 9 }]), { from: '2026-10-01', to: '2026-12-09', label: 'en los últimos 3 meses' }, '2026-12-09');

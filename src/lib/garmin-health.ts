@@ -4,9 +4,9 @@ import { addDays } from './chat-agenda';
 /** Garmin Connect Personal API, daily health data. Read-only, with the same key and token as the activity list. */
 export const GARMIN_API = 'https://personal.connectapi.garmin.com';
 /** One Garmin endpoint each; «heart» is the daily summary (heart rate, stress and intensity minutes). */
-export const HEALTH_KINDS = ['sleep', 'steps', 'heart', 'hrv', 'vo2'] as const;
+export const HEALTH_KINDS = ['sleep', 'steps', 'heart', 'vo2'] as const;
 export type HealthKind = typeof HEALTH_KINDS[number];
-export const HEALTH_NAMES: Record<HealthKind, string> = { sleep: 'sueño', steps: 'pasos', heart: 'pulsaciones', hrv: 'HRV', vo2: 'VO2 máx' };
+export const HEALTH_NAMES: Record<HealthKind, string> = { sleep: 'sueño', steps: 'pasos', heart: 'pulsaciones', vo2: 'VO2 máx' };
 /** The first sync walks back in stretches of this many days; a stretch Garmin refuses as too large (400) is retried at the small size. */
 export const HEALTH_CHUNK_DAYS = 30;
 export const SMALL_CHUNK_DAYS = 7;
@@ -16,15 +16,16 @@ export const EMPTY_STOP_DAYS = 3 * HEALTH_CHUNK_DAYS;
 /** A daily sync asks again for the last days, so last night's sleep and late uploads are updated. */
 export const HEALTH_RECENT_DAYS = 3;
 /** What the chat can measure from the daily data (used by the question classifier). */
-export const HEALTH_METRIC_KEYS = ['sueno', 'sueno_profundo', 'sueno_ligero', 'sueno_rem', 'despierto', 'pasos', 'pulso_reposo', 'pulso_minimo', 'pulso_maximo', 'hrv', 'vo2max', 'estres', 'intensidad'] as const;
+export const HEALTH_METRIC_KEYS = ['sueno', 'sueno_profundo', 'sueno_ligero', 'sueno_rem', 'despierto', 'pasos', 'pulso_reposo', 'pulso_minimo', 'pulso_maximo', 'vo2max', 'estres', 'intensidad'] as const;
 export type HealthMetric = typeof HEALTH_METRIC_KEYS[number];
+/** HRV is not read from Garmin or stored; the classifier still names it so the chat can say there is no HRV data. */
+export const HEALTH_ASK_KEYS = [...HEALTH_METRIC_KEYS, 'hrv'] as const;
 
 export function healthUrl(kind: HealthKind, from: string, to: string) {
  const path: Record<HealthKind, string> = {
   sleep: `/sleep-service/sleep/dailySleepSummariesByDate?startDate=${from}&endDate=${to}`,
   steps: `/usersummary-service/stats/steps/daily/${from}/${to}`,
   heart: `/usersummary-service/v2/dailysummaries?startDate=${from}&endDate=${to}`,
-  hrv: `/hrv-service/hrv/daily/${from}/${to}`,
   vo2: `/metrics-service/metrics/maxmet/daily/${from}/${to}`,
  };
  return `${GARMIN_API}${path[kind]}`;
@@ -65,10 +66,6 @@ export const HEALTH_READERS: Record<HealthKind, (body: unknown) => HealthRow[]> 
   const day = dayOf(s['calendarDate']), heart = obj(s['heartRate']), intensity = obj(s['intensityMinutes']);
   return day ? { day, resting_hr: int(heart['restingValue']), min_hr: int(heart['minValue']), max_hr: int(heart['maxValue']), stress_avg: int(obj(s['stress'])['avgLevel']), intensity_moderate: int(intensity['moderate']), intensity_vigorous: int(intensity['vigorous']) } : null;
  }),
- hrv: body => rows(list(body, 'hrvSummaries'), s => {
-  const day = dayOf(s['calendarDate']), status = typeof s['status'] === 'string' && s['status'].trim() ? s['status'].trim().slice(0, 40) : null;
-  return day ? { day, hrv_last_night: num(s['lastNightAvg']), hrv_weekly: num(s['weeklyAvg']), hrv_status: status } : null;
- }),
  vo2: body => rows(list(body, 'values'), s => {
   const generic = obj(s['generic']), cycling = obj(s['cycling']);
   const day = dayOf(generic['calendarDate']) ?? dayOf(cycling['calendarDate']);
@@ -77,7 +74,7 @@ export const HEALTH_READERS: Record<HealthKind, (body: unknown) => HealthRow[]> 
  }),
 };
 /** The column that says a day has data of each kind (for «desde qué fecha»). */
-export const HEALTH_MARKER: Record<HealthKind, string[]> = { sleep: ['sleep_seconds'], steps: ['steps'], heart: ['resting_hr'], hrv: ['hrv_last_night', 'hrv_weekly'], vo2: ['vo2max', 'vo2max_cycling'] };
+export const HEALTH_MARKER: Record<HealthKind, string[]> = { sleep: ['sleep_seconds'], steps: ['steps'], heart: ['resting_hr'], vo2: ['vo2max', 'vo2max_cycling'] };
 
 const kindSchema = z.object({
  /** Last day of the next stretch to ask for; null before the first one (today). */
@@ -92,7 +89,7 @@ const kindSchema = z.object({
 export const healthProgressSchema = z.object({
  mode: z.enum(['historico', 'reciente']).nullable().default(null),
  today: z.string().nullable().default(null), floor: z.string().nullable().default(null), done: z.boolean().default(false),
- kinds: z.object({ sleep: kindSchema.default({}), steps: kindSchema.default({}), heart: kindSchema.default({}), hrv: kindSchema.default({}), vo2: kindSchema.default({}) }).default({}),
+ kinds: z.object({ sleep: kindSchema.default({}), steps: kindSchema.default({}), heart: kindSchema.default({}), vo2: kindSchema.default({}) }).default({}),
 });
 export type HealthProgress = z.infer<typeof healthProgressSchema>;
 export function healthProgressOf(progress: unknown): HealthProgress | null {
@@ -142,7 +139,7 @@ export const healthDone = (health: HealthProgress) => HEALTH_KINDS.every(kind =>
 const longDay = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 const dayText = (day: string) => longDay.format(new Date(`${day.slice(0, 10)}T12:00:00Z`));
 export interface HealthCoverage { first: string | null; syncedAt: string | null; kinds: Record<HealthKind, string | null> }
-export const NO_HEALTH: HealthCoverage = { first: null, syncedAt: null, kinds: { sleep: null, steps: null, heart: null, hrv: null, vo2: null } };
+export const NO_HEALTH: HealthCoverage = { first: null, syncedAt: null, kinds: { sleep: null, steps: null, heart: null, vo2: null } };
 /** Card: since when each kind of data is stored, and which kinds have none. */
 export function coverageText(coverage: HealthCoverage): string | null {
  const have = HEALTH_KINDS.filter(kind => coverage.kinds[kind]), missing = HEALTH_KINDS.filter(kind => !coverage.kinds[kind]);

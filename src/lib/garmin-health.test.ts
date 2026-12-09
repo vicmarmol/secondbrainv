@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_STOP_DAYS, HEALTH_READERS, applyResult, coverageText, healthDone, healthProgressSchema, healthUrl, nextChunk, startHealth, type HealthRow } from './garmin-health';
+import { EMPTY_STOP_DAYS, HEALTH_KINDS, HEALTH_READERS, applyResult, coverageText, healthDone, healthProgressSchema, healthUrl, nextChunk, startHealth, type HealthRow } from './garmin-health';
 
 const fresh = (backfilled = false, stored = {}) => { const health = healthProgressSchema.parse({}); startHealth(health, { backfilled, today: '2026-12-09', stored }); return health; };
 const row = (day: string): HealthRow => ({ day, steps: 1 });
@@ -13,14 +13,12 @@ describe('lo que se guarda de cada dato de salud', () => {
   expect(HEALTH_READERS.sleep([{ calendarDate: '2026-12-03', sleepTimeSeconds: null }])).toEqual([]);
   expect(HEALTH_READERS.steps([{ calendarDate: '2026-12-03', totalSteps: null, stepGoal: 8910 }])).toEqual([]);
   expect(HEALTH_READERS.heart({ data: [{ calendarDate: '2026-12-03', heartRate: {}, bodyBattery: {} }] })).toEqual([]);
-  expect(HEALTH_READERS.hrv(null)).toEqual([]);
  });
  it('pasos, pulsaciones, estrés, intensidad y VO2 máx tal cual los da Garmin', () => {
   expect(HEALTH_READERS.steps([{ calendarDate: '2026-12-03', totalSteps: 7059, totalDistance: 5685, stepGoal: 8910 }])).toEqual([{ day: '2026-12-03', steps: 7059, step_distance: 5685, step_goal: 8910 }]);
   expect(HEALTH_READERS.heart({ data: [{ calendarDate: '2026-12-03', heartRate: { minValue: 36, maxValue: 101, restingValue: 52 }, stress: { avgLevel: 21 }, intensityMinutes: { moderate: 0, vigorous: 12 } }] }))
    .toEqual([{ day: '2026-12-03', resting_hr: 52, min_hr: 36, max_hr: 101, stress_avg: 21, intensity_moderate: 0, intensity_vigorous: 12 }]);
   expect(HEALTH_READERS.vo2([{ generic: null, cycling: { calendarDate: '2026-11-04', vo2MaxPreciseValue: 64.4, vo2MaxValue: 64 } }])).toEqual([{ day: '2026-11-04', vo2max: null, vo2max_cycling: 64.4 }]);
-  expect(HEALTH_READERS.hrv({ hrvSummaries: [{ calendarDate: '2026-12-03', lastNightAvg: 62, weeklyAvg: 60, status: 'BALANCED' }] })).toEqual([{ day: '2026-12-03', hrv_last_night: 62, hrv_weekly: 60, hrv_status: 'BALANCED' }]);
  });
 });
 
@@ -38,11 +36,11 @@ describe('primera sincronización: histórico de 30 en 30 días', () => {
  });
  it('para tras 3 tramos seguidos sin datos, y un 204 cuenta como tramo sin datos', () => {
   const health = fresh();
-  applyResult(health, 'hrv', nextChunk(health, 'hrv')!, 204, []);
-  applyResult(health, 'hrv', nextChunk(health, 'hrv')!, 204, []);
-  expect(health.kinds.hrv.done).toBe(false);
-  applyResult(health, 'hrv', nextChunk(health, 'hrv')!, 204, []);
-  expect(health.kinds.hrv).toMatchObject({ done: true, skipped: null, days: 0, emptyDays: EMPTY_STOP_DAYS });
+  applyResult(health, 'vo2', nextChunk(health, 'vo2')!, 204, []);
+  applyResult(health, 'vo2', nextChunk(health, 'vo2')!, 204, []);
+  expect(health.kinds.vo2.done).toBe(false);
+  applyResult(health, 'vo2', nextChunk(health, 'vo2')!, 204, []);
+  expect(health.kinds.vo2).toMatchObject({ done: true, skipped: null, days: 0, emptyDays: EMPTY_STOP_DAYS });
  });
  it('un tramo con datos reinicia la cuenta de tramos vacíos', () => {
   const health = fresh();
@@ -62,9 +60,9 @@ describe('primera sincronización: histórico de 30 en 30 días', () => {
  });
  it('403 o 404 en un dato lo omite sin error y deja seguir a los demás', () => {
   const health = fresh();
-  applyResult(health, 'hrv', nextChunk(health, 'hrv')!, 403, []);
-  expect(health.kinds.hrv).toMatchObject({ done: true, skipped: 403 });
-  expect(nextChunk(health, 'hrv')).toBeNull();
+  applyResult(health, 'vo2', nextChunk(health, 'vo2')!, 403, []);
+  expect(health.kinds.vo2).toMatchObject({ done: true, skipped: 403 });
+  expect(nextChunk(health, 'vo2')).toBeNull();
   expect(nextChunk(health, 'sleep')).not.toBeNull();
   expect(healthDone(health)).toBe(false);
  });
@@ -87,12 +85,16 @@ describe('sincronización diaria', () => {
 });
 
 describe('textos', () => {
+ it('la HRV no se lee de Garmin', () => {
+  expect(HEALTH_KINDS).toEqual(['sleep', 'steps', 'heart', 'vo2']);
+  expect(HEALTH_KINDS.map(kind => healthUrl(kind, '2026-12-03', '2026-12-09')).join(' ')).not.toContain('hrv');
+ });
  it('las direcciones usan fechas YYYY-MM-DD', () => {
   expect(healthUrl('steps', '2026-12-03', '2026-12-09')).toBe('https://personal.connectapi.garmin.com/usersummary-service/stats/steps/daily/2026-12-03/2026-12-09');
   expect(healthUrl('sleep', '2026-12-03', '2026-12-09')).toContain('dailySleepSummariesByDate?startDate=2026-12-03&endDate=2026-12-09');
  });
  it('la tarjeta dice desde cuándo hay cada dato y cuáles no existen', () => {
-  expect(coverageText({ first: '2024-01-02', syncedAt: null, kinds: { sleep: '2024-01-02', steps: '2024-01-05', heart: null, hrv: null, vo2: null } }))
-   .toBe('Sueño desde el 2 de enero de 2024; pasos desde el 5 de enero de 2024. Sin datos de pulsaciones ni de HRV ni de VO2 máx en Garmin.');
+  expect(coverageText({ first: '2024-01-02', syncedAt: null, kinds: { sleep: '2024-01-02', steps: '2024-01-05', heart: null, vo2: null } }))
+   .toBe('Sueño desde el 2 de enero de 2024; pasos desde el 5 de enero de 2024. Sin datos de pulsaciones ni de VO2 máx en Garmin.');
  });
 });

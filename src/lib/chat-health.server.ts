@@ -1,6 +1,6 @@
 import { activityRange, chartRange, fitBucket, type ActivityAsk, type ActivityRange } from './chat-activities';
 import { activityStats } from './chat-activities.server';
-import { crossedText, healthAnswer, healthPlan, healthStatsSchema, nightsAnswer, nightsSchema, type HealthStats } from './chat-health';
+import { NO_HRV_ANSWER, crossedText, healthAnswer, healthPlan, healthStatsSchema, nightsAnswer, nightsSchema, type HealthStats } from './chat-health';
 import type { ChatVisual } from './chat-visual';
 import type { AgendaResult } from './chat-agenda.server';
 import type { ContextDocument } from './chat-chunks';
@@ -37,6 +37,9 @@ export async function resolveHealth(db: Db, userId: string, question: string, as
  const result = (text: string, documents: ContextDocument[], shown: ChatVisual, query: string, count: number, audit: object): AgendaResult =>
   ({ documents, promptDocuments: [], context: {}, instructions: '', emptyText: null, fixed: { text, documentIds: documents.map(d => d.document_id) }, live: false, attempts: [{ query, count }], audit, visual: shown });
 
+ const metric = ask.healthMetric;
+ if (metric === 'hrv') return result(NO_HRV_ANSWER, [], visual('todo lo guardado', null), 'salud: hrv (sin datos)', 0, { kind: 'health', metric: 'hrv', matched: 0 });
+
  if (ask.nightsBefore) {
   // A sport family is a set of Garmin types, matched by the same rule as activity questions.
   const types = ask.sports.length ? (await activityStats(db, null, null, '', 'tipo', 'fecha', 0)).groups.map(group => group.key).filter(type => ask.sports.includes(sportOf(type))) : null;
@@ -53,7 +56,7 @@ export async function resolveHealth(db: Db, userId: string, question: string, as
   return result(answer.text, documents, visual(period, answer.visual), `sueño antes de ${crossedText(ask)}`, parsed.data.nights, { kind: 'health', cross: 'noche_anterior', sports: ask.sports, minKm: ask.minKm, from: asked?.from ?? null, to: asked?.to ?? null, matched: parsed.data.activities });
  }
 
- let plan = healthPlan(ask);
+ let plan = healthPlan({ view: ask.view, by: ask.by, healthMetric: metric });
  let range: ActivityRange | null = plan.kind === 'dato' ? asked : chartRange(question, asked, plan.by, now);
  // Without a period, the answer covers everything stored, from the first day with data to today.
  if (!range) {

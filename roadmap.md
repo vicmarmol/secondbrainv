@@ -119,3 +119,4 @@
 - [x] Prueba real de los cinco endpoints antes de guardar: sueño, pasos, pulsaciones/estrés/intensidad y VO2 máx traen datos; HRV responde 204; puntuación de sueño, SpO2 y Body Battery no llegan.
 - [x] Un registro por usuario y día, histórico de 30 en 30 días (7 si Garmin responde 400) hasta 3 años, y últimos 3 días en cada sincronización.
 - [x] Tarjeta, desconexión con borrado, textos de privacidad y respuestas del chat (texto, barras, líneas y cruce con actividades).
+- [x] HRV quitada (el reloj del titular no la mide): sin llamada a Garmin, sin guardado ni menciones; el chat responde «No hay datos de HRV».

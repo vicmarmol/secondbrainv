@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { madridDate } from './calendar-events';
 import { addDays, agendaRange } from './chat-agenda';
 import { MAX_POINTS, MAX_ROWS, type ChatVisual } from './chat-visual';
-import { HEALTH_METRIC_KEYS } from './garmin-health';
+import { HEALTH_ASK_KEYS } from './garmin-health';
 import { SPORTS, ZONE_NOTE, activityDetailsOf, dayText, durationText, kmText, speedText, sportLabel, sportOf, startText, zoneText, type ActivityDetails, type Sport } from './garmin-activities';
 
 /** Activities sent to the model as documents for a single-figure answer; totals always cover every matching activity. */
@@ -24,8 +24,8 @@ export const activityAskSchema = z.object({
  cumulative: z.boolean(),
  /** Rows asked for in a ranking or listing ("las 5 salidas…"); clamped to the table size in code. */
  limit: z.number(),
- /** Daily health data (sleep, steps, resting heart rate, HRV, VO2 máx…) instead of activities, and which measure. */
- health: z.boolean(), healthMetric: z.enum(HEALTH_METRIC_KEYS),
+ /** Daily health data (sleep, steps, resting heart rate, VO2 máx…) instead of activities, and which measure («hrv» only to answer that there is none). */
+ health: z.boolean(), healthMetric: z.enum(HEALTH_ASK_KEYS),
  /** Sleep crossed with activities ("las noches antes de mis salidas de más de 100 km") and their minimum distance in km (0: none). */
  nightsBefore: z.boolean(), minKm: z.number(),
 });

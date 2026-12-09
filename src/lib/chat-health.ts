@@ -11,7 +11,6 @@ const rowSchema = z.object({
  sleep: figure, sleep_n: z.number(), deep: figure, light: figure, rem: figure, awake: figure, bed: z.string().nullable(), wake: z.string().nullable(),
  steps: figure, steps_sum: figure, steps_n: z.number(), distance_sum: figure, goal: figure,
  resting: figure, resting_n: z.number(), hr_min: figure, hr_min_n: z.number(), hr_max: figure, hr_max_n: z.number(),
- hrv: figure, hrv_n: z.number(), hrv_weekly: figure, hrv_status: z.string().nullable(),
  vo2: figure, vo2_n: z.number(), vo2_cycling: figure, vo2_cycling_n: z.number(),
  stress: figure, stress_n: z.number(), intensity: figure, intensity_sum: figure, intensity_n: z.number(),
 });
@@ -30,8 +29,8 @@ export type NightsResult = z.infer<typeof nightsSchema>;
 const GROUPED = { useGrouping: 'always' } as unknown as { useGrouping: boolean };
 const one = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1, ...GROUPED });
 const whole = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, ...GROUPED });
-type Field = 'sleep' | 'deep' | 'light' | 'rem' | 'awake' | 'steps' | 'resting' | 'hr_min' | 'hr_max' | 'hrv' | 'vo2' | 'vo2_cycling' | 'stress' | 'intensity';
-type Count = 'sleep_n' | 'steps_n' | 'resting_n' | 'hr_min_n' | 'hr_max_n' | 'hrv_n' | 'vo2_n' | 'vo2_cycling_n' | 'stress_n' | 'intensity_n';
+type Field = 'sleep' | 'deep' | 'light' | 'rem' | 'awake' | 'steps' | 'resting' | 'hr_min' | 'hr_max' | 'vo2' | 'vo2_cycling' | 'stress' | 'intensity';
+type Count = 'sleep_n' | 'steps_n' | 'resting_n' | 'hr_min_n' | 'hr_max_n' | 'vo2_n' | 'vo2_cycling_n' | 'stress_n' | 'intensity_n';
 interface MetricDef { name: string; title: string; unit: string; field: Field; count: Count; night: boolean; text(value: number): string; chart(value: number): number }
 const hours = (seconds: number) => Number((seconds / 3600).toFixed(2));
 const sleepPart = (name: string, title: string, field: Field): MetricDef => ({ name, title, unit: 'h', field, count: 'sleep_n', night: true, text: durationText, chart: hours });
@@ -47,7 +46,6 @@ export const HEALTH_METRICS: Record<HealthMetric, MetricDef> = {
  pulso_reposo: plain('pulso en reposo', 'Pulso en reposo medio', 'ppm', 'resting', 'resting_n'),
  pulso_minimo: plain('pulso mínimo del día', 'Pulso mínimo diario de media', 'ppm', 'hr_min', 'hr_min_n'),
  pulso_maximo: plain('pulso máximo del día', 'Pulso máximo diario de media', 'ppm', 'hr_max', 'hr_max_n'),
- hrv: plain('HRV de la última noche', 'HRV media', 'ms', 'hrv', 'hrv_n'),
  vo2max: plain('VO2 máx', 'VO2 máx medio', 'ml/kg/min', 'vo2', 'vo2_n', one),
  estres: plain('estrés', 'Estrés medio', 'nivel', 'stress', 'stress_n'),
  intensidad: plain('minutos de intensidad', 'Minutos de intensidad diarios de media', 'min', 'intensity', 'intensity_n'),
@@ -60,13 +58,15 @@ export function metricFor(metric: HealthMetric, totals: HealthSums): MetricDef {
 
 export interface HealthPlan { kind: 'dato' | 'bars' | 'line'; metric: HealthMetric; by: TimeBucket }
 /** One figure is text; periods compared are bars; a trend is a line. Health data is always grouped over time. */
-export function healthPlan(ask: Pick<ActivityAsk, 'view' | 'healthMetric' | 'by'>): HealthPlan {
+export function healthPlan(ask: Pick<ActivityAsk, 'view' | 'by'> & { healthMetric: HealthMetric }): HealthPlan {
  const by = isTime(ask.by) ? ask.by : null;
  if (ask.view === 'comparar') return { kind: 'bars', metric: ask.healthMetric, by: by ?? 'semana' };
  if (ask.view === 'evolucion') return { kind: 'line', metric: ask.healthMetric, by: by ?? 'semana' };
  return { kind: 'dato', metric: ask.healthMetric, by: 'dia' };
 }
 export const HEALTH_SCOPE = 'Solo consulto los datos de salud de Garmin Connect guardados en Second Brain.';
+/** HRV is not read from Garmin or stored, so a question about it always gets this. */
+export const NO_HRV_ANSWER = `No hay datos de HRV. ${HEALTH_SCOPE}`;
 export const noHealthAnswer = (metric: HealthMetric, range: ActivityRange | null) => `No hay datos de ${HEALTH_METRICS[metric].name} ${range ? range.label : 'guardados'}. ${HEALTH_SCOPE}`;
 
 type Shown = Pick<ChatVisual, 'kind' | 'title' | 'unit' | 'axis' | 'points' | 'columns' | 'rows' | 'rowIds' | 'more'>;
@@ -113,7 +113,6 @@ export function healthAnswer(plan: HealthPlan, stats: HealthStats, range: Activi
   }
   const last = filled[filled.length - 1];
   if (plan.metric === 'vo2max' && !single && last) text += ` El último registrado es ${value(last)} (${dayText(last.key)}).`;
-  if (plan.metric === 'hrv' && stats.totals.hrv_status) text += ` Estado más reciente según Garmin: «${stats.totals.hrv_status}».`;
   return { text, visual: null, documentIds: [] };
  }
 
