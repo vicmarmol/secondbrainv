@@ -61,7 +61,7 @@ export async function classifyAgenda(question: string, apiKey: string, signal: A
 }
 
 /** Runs the normal Calendar sync (same engine as "Sincronizar ahora") and waits for it a limited time. */
-async function refreshCalendar(db: Db, userId: string, calendar: AgendaCalendar, now: Date): Promise<'al_dia' | 'actualizado' | 'sin_actualizar'> {
+export async function refreshCalendar(db: Db, userId: string, calendar: AgendaCalendar, now: Date): Promise<'al_dia' | 'actualizado' | 'sin_actualizar'> {
  if (!needsRefresh(calendar.syncedAt, now)) return 'al_dia';
  if (calendar.needsReauth) return 'sin_actualizar';
  try {

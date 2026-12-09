@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { TIME_ZONE, madridDate } from './calendar-events';
 import { addDays, type AgendaEvent } from './chat-agenda';
-import { freeDays, madridInstant } from './chat-free';
+import { freeDays, madridInstant, type FreeSlot } from './chat-free';
 
 /** «Entreno semanal»: pure rules. Everything is worked out in code (never by a model), on Monday–Sunday weeks in Spain. */
 
 export const WEEKLY_TRAINING = 'entreno_semanal';
 /** One proposed session lasts this long. */
 export const SESSION_MINUTES = 60;
+/** Sessions in one day at most, counting the activities already done and the proposed ones. */
+export const MAX_PER_DAY = 2;
 export const WEEKDAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] as const;
 export const WEEKDAY_SHORT = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
 
@@ -34,8 +36,14 @@ export const goalResultSchema = z.object({
  /** Sessions the week before by the same weekday and time, and in that whole week. */
  previousByNow: z.number(), previousTotal: z.number(),
  days: z.array(z.object({ label: z.string(), current: z.number(), previous: z.number() })).length(7),
+ /** Weekday of the calculation (0 = Monday): the chart draws this week up to it. */
+ today: z.number().int().min(0).max(6),
  proposals: z.array(z.object({ day: z.string(), start: z.string(), end: z.string() })),
+ /** Remaining sessions that found no gap this week. */
+ unplaced: z.number(),
  text: z.string(),
+ /** The calendar could not be refreshed before looking for gaps: they come from the last sync. */
+ calendarStale: z.boolean(),
  calendarSyncedAt: z.string().nullable(), garminSyncedAt: z.string().nullable(),
 });
 export type GoalResult = z.infer<typeof goalResultSchema>;
@@ -69,12 +77,26 @@ export function goalText(result: Pick<GoalResult, 'target' | 'done' | 'remaining
  return `${progress} ${compared} ${fit}`;
 }
 
+const SESSION_MS = SESSION_MINUTES * 60_000;
+/** First whole session inside the gaps that starts at or after `after`: on a round quarter when the gap allows it, so it never starts at 18:07. */
+function sessionStart(slots: FreeSlot[], after: number): number | null {
+ for (const slot of slots) {
+  const from = Math.max(slot.start, after);
+  const rounded = Math.ceil(from / QUARTER) * QUARTER;
+  const start = rounded + SESSION_MS <= slot.end ? rounded : from;
+  if (start + SESSION_MS <= slot.end) return start;
+ }
+ return null;
+}
+
 /**
  * Progress of the week, the same point of the week before, and where the remaining sessions fit: from now to Sunday,
- * inside the user's hours, one hour each, at most one a day and never on a day that already has an activity.
- * `activityStarts` are the start instants of the stored Garmin activities; gaps come from the Calendar free-time rule.
+ * inside the user's hours, one hour each and at most two a day counting the activities already done. Days without a
+ * session get one first; only when that is not enough, days with one (done or proposed) get a second, latest day first.
+ * `activityStarts` are the start instants of the stored Garmin activities (daily health data is never among them);
+ * gaps come from the Calendar free-time rule, so a proposal never overlaps an event or another proposal.
  */
-export function weeklyTraining(settings: GoalSettings, activityStarts: string[], events: AgendaEvent[], now: Date, synced: { calendar: string | null; garmin: string | null }): GoalResult {
+export function weeklyTraining(settings: GoalSettings, activityStarts: string[], events: AgendaEvent[], now: Date, synced: { calendar: string | null; garmin: string | null; calendarStale?: boolean }): GoalResult {
  const today = madridDate(now), monday = weekStart(today), previousMonday = addDays(monday, -7);
  const starts = activityStarts.map(start => Date.parse(start)).filter(start => !Number.isNaN(start) && start <= now.getTime());
  const perDay = new Map<string, number>();
@@ -86,20 +108,18 @@ export function weeklyTraining(settings: GoalSettings, activityStarts: string[],
  const previousFrom = madridInstant(previousMonday, 0);
  const previousByNow = starts.filter(start => start >= previousFrom && start <= previousNow).length;
  const remaining = Math.max(0, settings.target - done);
- const proposals: GoalResult['proposals'] = [];
- for (let index = weekdayOf(today); index < 7 && proposals.length < remaining; index++) {
+ const open: { day: string; done: number; slots: FreeSlot[]; picked: number[] }[] = [];
+ for (let index = weekdayOf(today); index < 7; index++) {
   const day = addDays(monday, index);
-  if ((perDay.get(day) ?? 0) > 0) continue;
   const window = index < 5 ? settings.weekdays : settings.weekend;
   const [free] = freeDays({ from: day, to: day }, { windows: [{ from: minutesOf(window.from), to: minutesOf(window.to) }], label: '', minutes: SESSION_MINUTES }, events, now);
-  for (const slot of free?.slots ?? []) {
-   // A round quarter when the gap allows it, so a session never starts at 18:07.
-   const rounded = Math.ceil(slot.start / QUARTER) * QUARTER;
-   const start = rounded + SESSION_MINUTES * 60_000 <= slot.end ? rounded : slot.start;
-   proposals.push({ day, start: new Date(start).toISOString(), end: new Date(start + SESSION_MINUTES * 60_000).toISOString() });
-   break;
-  }
+  open.push({ day, done: perDay.get(day) ?? 0, slots: free?.slots ?? [], picked: [] });
  }
+ let left = remaining;
+ const place = (item: (typeof open)[number], after: number) => { const start = left > 0 ? sessionStart(item.slots, after) : null; if (start !== null) { item.picked.push(start); left--; } };
+ for (const item of open) if (item.done === 0) place(item, -Infinity);
+ for (const item of [...open].reverse()) if (item.done + item.picked.length === MAX_PER_DAY - 1) place(item, item.picked[0] === undefined ? -Infinity : item.picked[0] + SESSION_MS);
+ const proposals = open.flatMap(item => item.picked.map(start => ({ day: item.day, start: new Date(start).toISOString(), end: new Date(start + SESSION_MS).toISOString() })));
  const base = { target: settings.target, done, remaining, previousByNow };
- return { ranAt: now.toISOString(), ...base, previousTotal, days, proposals, text: goalText({ ...base, fits: proposals.length }), calendarSyncedAt: synced.calendar, garminSyncedAt: synced.garmin };
+ return { ranAt: now.toISOString(), ...base, previousTotal, days, today: weekdayOf(today), proposals, unplaced: left, text: goalText({ ...base, fits: proposals.length }), calendarStale: synced.calendarStale === true, calendarSyncedAt: synced.calendar, garminSyncedAt: synced.garmin };
 }

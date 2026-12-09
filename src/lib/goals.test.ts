@@ -40,16 +40,48 @@ describe('entreno semanal', () => {
   ]);
   expect(result.text).toContain('Hay hueco para los 4 que te quedan.');
  });
- it('never proposes a day that already has a Garmin activity', () => {
+ it('gives every free day one session before a day that already has an activity', () => {
   const result = run(['2026-12-09T07:00:00Z'], [], { ...DEFAULT_GOAL_SETTINGS, target: 2 });
   expect(result.proposals.map(slot => slot.day)).toEqual(['2026-12-10']);
+  expect(result.unplaced).toBe(0);
+ });
+ it('adds a second session a day only when one a day is not enough, latest days first', () => {
+  // Wednesday 10:00, nothing done, 7 wanted: five days left, so two of them take a second session.
+  const result = run([], [], { ...DEFAULT_GOAL_SETTINGS, target: 7 });
+  expect(result.proposals.map(slot => slot.start)).toEqual([
+   '2026-12-09T17:00:00.000Z', '2026-12-10T17:00:00.000Z', '2026-12-11T17:00:00.000Z',
+   '2026-12-12T07:00:00.000Z', '2026-12-12T08:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T08:00:00.000Z',
+  ]);
+  expect(result.unplaced).toBe(0);
+ });
+ it('proposes on a day with one activity, never on a day with two, and never more than two a day', () => {
+  // Friday 11 at 12:00: one activity today, two on Saturday is impossible yet, so: Fri has 1, Sat and Sun are free.
+  const now = new Date('2026-12-11T11:00:00Z');
+  const result = run(['2026-12-11T07:00:00Z'], [], { ...DEFAULT_GOAL_SETTINGS, target: 9 }, now);
+  expect(result.remaining).toBe(8);
+  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-11T17:00:00.000Z', '2026-12-12T07:00:00.000Z', '2026-12-12T08:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T08:00:00.000Z']);
+  expect(result.unplaced).toBe(3);
+  const two = run(['2026-12-11T06:00:00Z', '2026-12-11T07:00:00Z'], [], { ...DEFAULT_GOAL_SETTINGS, target: 9 }, now);
+  expect(two.proposals.some(slot => slot.day === '2026-12-11')).toBe(false);
+ });
+ it('keeps the second session of a day clear of events and of the first one', () => {
+  // Sunday 13 at 7:00: free 8:00–9:30 and 11:00–15:00, so the second session waits for the later gap.
+  const result = run([], [event('2026-12-13T08:30:00Z', '2026-12-13T10:00:00Z')], { ...DEFAULT_GOAL_SETTINGS, target: 2 }, new Date('2026-12-13T06:00:00Z'));
+  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-13T07:00:00.000Z', '2026-12-13T10:00:00.000Z']);
+ });
+ it('says which weekday it is and whether the calendar could not be refreshed', () => {
+  expect(run([]).today).toBe(2);
+  expect(run([]).calendarStale).toBe(false);
+  expect(weeklyTraining(DEFAULT_GOAL_SETTINGS, [], [], NOW, { ...synced, calendarStale: true }).calendarStale).toBe(true);
  });
  it('works around calendar events and says so when not every session fits', () => {
-  const busy = [event('2026-12-09T17:00:00Z', '2026-12-09T21:00:00Z'), event('2026-12-10T17:00:00Z', '2026-12-10T18:30:00Z'), event('2026-12-11T17:30:00Z', '2026-12-11T20:30:00Z'), event('2026-12-12T06:00:00Z', '2026-12-12T15:00:00Z')];
+  const busy = [event('2026-12-09T17:00:00Z', '2026-12-09T21:00:00Z'), event('2026-12-10T17:00:00Z', '2026-12-10T20:00:00Z'), event('2026-12-11T17:30:00Z', '2026-12-11T20:30:00Z'), event('2026-12-12T06:00:00Z', '2026-12-12T15:00:00Z')];
   const result = run(['2026-12-07T08:00:00Z', '2026-12-08T08:00:00Z'], busy);
-  // Wednesday is full, Thursday is free from 19:30, Friday has no whole hour, Saturday is taken, Sunday is free.
-  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-10T18:30:00.000Z', '2026-12-13T07:00:00.000Z']);
-  expect(result.text).toContain('Caben 2 de los 4 que te quedan.');
+  // Wednesday is full, Thursday has one hour from 21:00, Friday has no whole hour, Saturday is taken, Sunday is free.
+  // Not enough with one a day, so Sunday takes a second one.
+  expect(result.proposals.map(slot => slot.start)).toEqual(['2026-12-10T20:00:00.000Z', '2026-12-13T07:00:00.000Z', '2026-12-13T08:00:00.000Z']);
+  expect(result.text).toContain('Caben 3 de los 4 que te quedan.');
+  expect(result.unplaced).toBe(1);
  });
  it('does not offer time already gone today', () => {
   const result = run([], [], { ...DEFAULT_GOAL_SETTINGS, target: 1 }, new Date('2026-12-09T18:07:00Z'));

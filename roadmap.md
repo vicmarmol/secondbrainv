@@ -123,4 +123,5 @@
 
 ## Objetivos
 - [x] Sección «Objetivos» con «Entreno semanal»: ajustes guardados, «¿Cómo voy?» (progreso, comparación, gráfico y huecos) y ejecuciones guardadas.
+- [x] «Entreno semanal»: máximo 2 entrenos al día, Calendar actualizado al pulsar, cabecera de progreso, gráfico acumulado, huecos con casilla y ajustes plegados.
 - [ ] No pedido todavía: ejecutar los avisos en los días elegidos y crear los eventos propuestos en el calendario.
