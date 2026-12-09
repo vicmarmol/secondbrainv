@@ -34,6 +34,8 @@ export interface AgendaResult {
  /** Events read straight from Google: they are not in the Library, so they cannot be cited. */
  live: boolean;
  attempts: { query: string; count: number }[]; audit: object;
+ /** Chart, table or footnote shown under the answer (activities); figures come from database queries only. */
+ visual?: import('./chat-visual').ChatVisual;
 }
 
 /** The user's Google Calendar when it is connected with calendars chosen; otherwise the chat has no agenda. */

@@ -330,3 +330,17 @@
 .empty-sources-card { margin: 38px auto 0; max-width: 420px; padding: 28px 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); box-shadow: var(--shadow-soft); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .empty-sources-card h2 { font-size: 17px; font-weight: 600; }
 .empty-sources-card p { font-size: 13px; color: var(--muted-foreground); margin-bottom: 6px; }
+/* Chart, table and footnote under an answer worked out from the user's data. */
+.answer-visual { margin-top: 1rem; min-width: 0; }
+.answer-visual figure { margin: 0; padding: .875rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); min-width: 0; }
+.answer-visual figcaption { display: grid; gap: .125rem; margin-bottom: .75rem; font-size: .875rem; line-height: 1.35; }
+.answer-visual figcaption span { font-size: .75rem; color: var(--muted-foreground); }
+.answer-chart { min-height: 150px; }
+.answer-table { overflow-x: auto; }
+.answer-table table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+.answer-table th, .answer-table td { padding: .45rem .6rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.answer-table thead th { font-size: .75rem; font-weight: 500; color: var(--muted-foreground); }
+.answer-table tbody th { font-weight: 500; white-space: normal; min-width: 9rem; }
+.answer-table tbody tr:last-child th, .answer-table tbody tr:last-child td { border-bottom: 0; }
+.answer-more { margin: .625rem 0 0; font-size: .75rem; color: var(--muted-foreground); }
+.answer-footnote { margin: .625rem 0 0; font-size: .75rem; line-height: 1.45; color: var(--muted-foreground); }

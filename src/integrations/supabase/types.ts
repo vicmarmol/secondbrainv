@@ -731,6 +731,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activity_stats: {
+        Args: {
+          p_from: string
+          p_group: string
+          p_limit: number
+          p_order: string
+          p_to: string
+          p_types: string[]
+          p_zone: string
+        }
+        Returns: Json
+      }
       apply_pending_approval: {
         Args: {
           decision: Database["public"]["Enums"]["approval_status"]
@@ -843,6 +855,7 @@ export type Database = {
         Args: { action: string; expected_active_id?: string }
         Returns: undefined
       }
+      plain_text: { Args: { value: string }; Returns: string }
       redeem_invite_code: { Args: { code: string }; Returns: Json }
       replace_connection_folders: {
         Args: { _connection_id: string; _folders: Json }
