@@ -6,6 +6,8 @@ import type { ChatVisual } from '@/lib/chat-visual';
 const MAX_LABELLED = 12;
 /** A line's labels sit closer together than bars' on a phone. */
 const MAX_LINE_LABELLED = 8;
+/** Room for the rotated unit plus a five-digit tick («50.000») without one touching the other. */
+const Y_AXIS_WIDTH = 74;
 /** Thousands separator also for four-digit figures (1.165,3 km); the typed options predate the «always» value. */
 const GROUPED = { useGrouping: 'always' } as unknown as { useGrouping: boolean };
 const short = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1, ...GROUPED });
@@ -34,7 +36,7 @@ export default function AnswerChart({ visual }: { visual: ChatVisual }) {
  const axes = [
   <CartesianGrid key="grid" vertical={false}/>,
   <XAxis key="x" dataKey="label" tickLine={false} axisLine={false} tickMargin={6} minTickGap={4} height={46} label={{ value: visual.axis, position: 'insideBottom', offset: 0, className: 'fill-muted-foreground' }}/>,
-  <YAxis key="y" width={52} tickLine={false} axisLine={false} tickFormatter={label} label={{ value: visual.unit, angle: -90, position: 'insideLeft', offset: 10, className: 'fill-muted-foreground' }}/>,
+  <YAxis key="y" width={Y_AXIS_WIDTH} tickLine={false} axisLine={false} tickFormatter={label} label={{ value: visual.unit, angle: -90, position: 'insideLeft', offset: 2, className: 'fill-muted-foreground' }}/>,
   <ChartTooltip key="tip" cursor={false} content={<ChartTooltipContent hideIndicator formatter={(_value, _name, item) => <span className="font-medium text-foreground">{(item.payload as { text?: string }).text}</span>}/>}/>,
  ];
  return <ChartContainer config={config} className="answer-chart aspect-auto h-[270px] w-full" role="img" aria-label={summary}>
