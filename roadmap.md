@@ -130,3 +130,4 @@
 ## Base visual
 - [x] Unificar DM Sans, colores, botones en píldora, tarjetas de 16 px y cuadro del chat de 24 px sin cambiar estructura ni textos.
 - [x] Aplicar el degradado únicamente a la portada pública y al chat vacío; comprobar las demás vistas con fondo liso.
+- [x] Crear SourceLogo con SVG oficiales, tres tamaños, nombre opcional y símbolo neutro; usarlo en Nueva conversación, citas, Conexiones y Biblioteca.

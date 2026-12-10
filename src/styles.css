@@ -28,6 +28,9 @@
  --accent: oklch(.95 .02 264); --border: oklch(.92758 .00581 264.531); --sidebar: oklch(.978 .003 260);
  --success: oklch(.61 .12 155); --warning: oklch(.61 .12 75); --warning-surface: oklch(.975 .022 80); --danger: oklch(.58 .2 25);
  --gradient-violet: oklch(.59905 .22994 286.205); --gradient-pink: oklch(.75047 .17323 353.770);
+ --drive-blue: #0066DA; --drive-green: #00AC47; --drive-red: #EA4335; --drive-dark-green: #00832D; --drive-light-blue: #2684FC; --drive-yellow: #FFBA00;
+ --calendar-blue: #1E88E5; --calendar-light-blue: #4285F4; --calendar-green: #34A853; --calendar-yellow: #FBBC04; --calendar-red: #EA4335;
+ --garmin-blue: #007CC3;
  --gradient-canvas:
   radial-gradient(60% 55% at 4% 0%, color-mix(in oklab, var(--primary) 16%, transparent) 0%, transparent 72%),
   radial-gradient(50% 45% at 96% 8%, color-mix(in oklab, var(--gradient-violet) 18%, transparent) 0%, transparent 74%),
@@ -89,8 +92,11 @@
 .suggestion-top svg:last-child { margin-left: auto; opacity: .5; width: 13px; }
 .source-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 33px; color: var(--muted-foreground); font-size: 10px; }
 .source-logos { display: flex; gap: 12px; align-items: center; }
-.source-logo { display: inline-flex; align-items: center; justify-content: center; height: 23px; width: 23px; font-size: 13px; font-weight: 700; color: var(--muted-foreground); }
-.source-logo.notion { border: 1.5px solid currentColor; border-radius: 3px; height: 17px; width: 17px; font-family: Georgia, serif; }
+.source-logo { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; line-height: 1; }
+.source-logo[data-source="notion"], .source-logo[data-source="neutral"] { color: var(--foreground); }
+.source-logo[data-source="neutral"] { color: var(--muted-foreground); }
+.source-logo > svg { display: block; flex: none; }
+.source-logo-name { line-height: 1.2; }
 .composer-wrap { flex-shrink: 0; padding: 19px 28px 19px; background: var(--background); }
 .composer { max-width: 740px; margin: auto; border: 1px solid var(--border); border-radius: 24px; padding: 15px 17px 10px; }
 .composer:focus-within { border-color: var(--primary); }

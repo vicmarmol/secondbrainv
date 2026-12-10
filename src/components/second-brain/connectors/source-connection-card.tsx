@@ -13,6 +13,7 @@ import { syncResultMessage } from '@/lib/library-links';
 import { shortDate, timeAgo } from '@/lib/relative-time';
 import type { Connection } from '@/types/second-brain';
 import { DocumentCountLink } from '../document-count-link';
+import { SourceLogo } from '../source-logo';
 import { SyncHistory } from '../sync-history';
 import { AuthorizeCancelled } from './authorize';
 import { AuthorizeNoticeDialog } from './authorize-notice';
@@ -124,7 +125,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
  const finished = !syncing && progress?.done === true && !progress.error;
  return <li className="min-w-0 rounded-lg border border-border bg-card p-4">
   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="flex flex-wrap items-center gap-2 font-medium">{name}
+    <div className="flex flex-wrap items-center gap-2 font-medium"><SourceLogo source={connection.source} size="md"/>{name}
      {!(needsReauth && integration.reauth) && <span className={`rounded px-1.5 py-0.5 text-[10px] ${connected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{connected ? 'Conectado' : 'Desconectado'}</span>}
      {(needsReauth || connection.attention) && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">{needsReauth ? integration.reauth?.badge ?? 'Necesita reautorizar' : 'Requiere atención'}</span>}
     </div>
