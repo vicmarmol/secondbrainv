@@ -126,3 +126,7 @@
 - [x] «Entreno semanal»: máximo 2 entrenos al día, Calendar actualizado al pulsar, cabecera de progreso, gráfico acumulado, huecos con casilla y ajustes plegados.
 - [x] «Entreno semanal»: 2 horas entre entrenos del mismo día, ejecución automática en los días de aviso, conversación semanal en el grupo «Objetivos» con punto azul y respuesta desde el chat.
 - [ ] No pedido todavía: ejecutar los avisos en los días elegidos y crear los eventos propuestos en el calendario.
+
+## Base visual
+- [x] Unificar DM Sans, colores, botones en píldora, tarjetas de 16 px y cuadro del chat de 24 px sin cambiar estructura ni textos.
+- [x] Aplicar el degradado únicamente a la portada pública y al chat vacío; comprobar las demás vistas con fondo liso.
