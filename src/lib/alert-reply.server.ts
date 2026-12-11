@@ -1,5 +1,5 @@
-import { alertBody, amount, draftTitle, proposalsOf, replyStep, slotTime, templateIntro, type AlertState } from './alert-chat';
-import { alertMessage, latestState, postMessages, readRule, ruleResult, type NewMessage } from './alerts.server';
+import { alertBody, amount, draftTitle, overlapsAny, proposalsOf, replyStep, slotTime, templateIntro, type AlertState } from './alert-chat';
+import { alertMessage, draftedHours, latestState, postMessages, readRule, ruleResult, type NewMessage } from './alerts.server';
 import { ruleTitle } from './alerts';
 import { madridDate } from './calendar-events';
 import { actionText, OPEN_STATUSES, type ChatAction } from './chat-action';
@@ -28,8 +28,16 @@ export async function replyToAlert(db: Db, userId: string, input: { conversation
  } else if (step.kind === 'drafts') {
   const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', conversation.id).in('answer_metadata->action->>status', [...OPEN_STATUSES]);
   const proposals = proposalsOf(state.result);
+  const week = weekStart(madridDate(now));
+  const taken = count ? [] : await draftedHours(db, userId, conversation.id, week);
   if (count) answers = [say('Ya tienes el borrador más arriba. Confírmalo o descártalo antes de pedirme otro.', settled)];
-  else {
+  else if (proposals.some(item => overlapsAny(item, taken))) {
+   // Those hours went into a draft of another alert since they were proposed: look again instead of drafting over it.
+   const changes = { weekTarget: state.weekTarget, skipDays: state.skipDays, blocked: state.blocked };
+   const result = await ruleResult(db, userId, rule, now, await sources(db, userId), changes, conversation.id);
+   const answer = alertMessage(templateIntro(result), result, state.week, changes);
+   answers = [{ role: 'assistant', content: ['Algunas de esas horas ya están en otro borrador pendiente de confirmar, así que he vuelto a buscar.', alertBody(result) || 'No he encontrado otro hueco libre.'].join('\n\n'), metadata: { alert: (answer.metadata as { alert: AlertState }).alert } }];
+  } else {
    const { draftCalendars } = await import('./event-draft.server');
    const found = await draftCalendars(db, userId);
    const events = proposals.map(item => ({ date: madridDate(new Date(item.start)), start: slotTime(item.start), end: slotTime(item.end) }));
@@ -48,7 +56,7 @@ export async function replyToAlert(db: Db, userId: string, input: { conversation
   }
  } else {
   const changes = step.kind === 'change' ? { weekTarget: state.weekTarget, skipDays: step.skipDays, blocked: step.blocked } : { weekTarget: step.target === rule.settings.target ? null : step.target, skipDays: state.skipDays, blocked: state.blocked };
-  const result = await ruleResult(db, userId, rule, now, await sources(db, userId), changes);
+  const result = await ruleResult(db, userId, rule, now, await sources(db, userId), changes, conversation.id);
   const answer = alertMessage(templateIntro(result), result, state.week, changes);
   if (step.kind === 'change') answers = [{ role: 'assistant', content: [step.note, alertBody(result) || templateIntro(result)].join('\n\n'), metadata: { alert: (answer.metadata as { alert: AlertState }).alert } }];
   else answers = [{ ...answer, content: `Hecho: solo esta semana, el objetivo es de ${amount(rule.metric, step.target)}. Tu regla sigue siendo «${ruleTitle(rule)}».\n\n${answer.content}` }];

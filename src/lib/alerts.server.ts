@@ -1,6 +1,7 @@
 import type { Json } from '@/integrations/supabase/types';
-import { alertHintLine, alertText, alertVisual, asksCalendar, readAlertState, type AlertState } from './alert-chat';
-import { ruleInputSchema, ruleTitle, stepsAlert, trainingAlert, type AlertResult, type RuleInput } from './alerts';
+import { alertHintLine, alertText, alertVisual, asksCalendar, draftHours, readAlertState, type AlertState } from './alert-chat';
+import { nextCheck, ruleInputSchema, ruleTitle, scheduleAfter, stepsAlert, trainingAlert, type AlertResult, type RuleInput } from './alerts';
+import { OPEN_STATUSES, readAction } from './chat-action';
 import { madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
 import { madridInstant } from './chat-free';
@@ -8,7 +9,7 @@ import { weekStart } from './goals';
 import { sources, trainingResult, walkGap, type Sources } from './goals.server';
 import type { Db } from './sync/types';
 
-export type RuleView = RuleInput & { id: string; active: boolean; /** Sessions or steps so far this week. */ done: number };
+export type RuleView = RuleInput & { id: string; active: boolean; /** Sessions or steps so far this week. */ done: number; /** When the hourly job next checks it; null before it was first worked out. */ nextCheckAt: string | null };
 export interface AlertsState { garmin: boolean; calendar: boolean; rules: RuleView[] }
 /** What the user changed for this week only, carried from one message of the conversation to the next. */
 export type WeekChanges = Pick<AlertState, 'weekTarget' | 'skipDays' | 'blocked'>;
@@ -25,7 +26,7 @@ export async function alertsState(db: Db, userId: string, now = new Date()): Pro
  const today = madridDate(now), monday = weekStart(today);
  const [connected, rules, sessions, steps] = await Promise.all([
   sources(db, userId),
-  db.from('alert_rules').select('id,metric,settings,active').eq('user_id', userId).order('created_at', { ascending: false }),
+  db.from('alert_rules').select('id,metric,settings,active,next_check_at').eq('user_id', userId).order('created_at', { ascending: false }),
   db.from('documents').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('source', 'garmin').eq('type', 'actividad').gte('source_modified_at', new Date(madridInstant(monday, 0)).toISOString()).lte('source_modified_at', now.toISOString()),
   stepRows(db, userId, monday, today),
  ]);
@@ -33,7 +34,7 @@ export async function alertsState(db: Db, userId: string, now = new Date()): Pro
  const walked = steps.reduce((sum, row) => sum + (row.steps ?? 0), 0);
  return {
   garmin: connected.garmin, calendar: connected.calendar,
-  rules: (rules.data ?? []).flatMap(row => { const rule = ruleInputSchema.safeParse({ metric: row.metric, settings: row.settings }); return rule.success ? [{ ...rule.data, id: row.id, active: row.active, done: rule.data.metric === 'entrenos' ? sessions.count ?? 0 : walked }] : []; }),
+  rules: (rules.data ?? []).flatMap(row => { const rule = ruleInputSchema.safeParse({ metric: row.metric, settings: row.settings }); return rule.success ? [{ ...rule.data, id: row.id, active: row.active, nextCheckAt: row.next_check_at, done: rule.data.metric === 'entrenos' ? sessions.count ?? 0 : walked }] : []; }),
  };
 }
 
@@ -42,11 +43,14 @@ export async function createRule(db: Db, userId: string, rule: RuleInput): Promi
  const connected = await sources(db, userId);
  if (!connected.garmin) throw new Error('Conecta Garmin Connect para guardar esta regla.');
  if (rule.metric === 'entrenos' && !connected.calendar) throw new Error('Las reglas de entrenos necesitan también Google Calendar conectado, para buscar huecos.');
- const { error } = await db.from('alert_rules').insert({ user_id: userId, metric: rule.metric, settings: rule.settings as unknown as NonNullable<Json> });
+ const { error } = await db.from('alert_rules').insert({ user_id: userId, metric: rule.metric, settings: rule.settings as unknown as NonNullable<Json>, next_check_at: nextCheck(rule.settings, new Date()) });
  if (error) throw new Error('No se ha podido guardar la regla.');
 }
+/** A paused rule is never checked; resuming it starts again from its next date, so a check missed while paused does not fire. */
 export async function setRuleActive(db: Db, userId: string, id: string, active: boolean): Promise<void> {
- const { error } = await db.from('alert_rules').update({ active, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId);
+ const now = new Date();
+ const schedule = active ? scheduleAfter((await readRule(db, userId, id)).rule.settings, now) : {};
+ const { error } = await db.from('alert_rules').update({ active, updated_at: now.toISOString(), ...schedule }).eq('id', id).eq('user_id', userId);
  if (error) throw new Error('No se ha podido cambiar la regla.');
 }
 /** Deleting a rule also removes its conversation (database cascade). */
@@ -66,9 +70,11 @@ export async function readRule(db: Db, userId: string, id: string): Promise<{ ru
  * The week of a rule worked out in code from stored data, with what the user changed for this week applied. Google
  * Calendar is refreshed like an agenda question before any gap is looked for (the sessions of a training rule, the
  * walk of a steps rule that is behind). `garminStale`: the Garmin sync a check runs first did not complete.
+ * Hours sitting in a pending event draft of the user's other alert conversations are never proposed again.
  */
-export async function ruleResult(db: Db, userId: string, rule: RuleInput, now: Date, connected: Sources, changes: WeekChanges, garminStale = false): Promise<AlertResult> {
- const title = ruleTitle(rule), avoid = { skipDays: changes.skipDays, blocked: changes.blocked };
+export async function ruleResult(db: Db, userId: string, rule: RuleInput, now: Date, connected: Sources, changes: WeekChanges, conversationId: string, garminStale = false): Promise<AlertResult> {
+ const drafted = await draftedHours(db, userId, conversationId, weekStart(madridDate(now)));
+ const title = ruleTitle(rule), avoid = { skipDays: changes.skipDays, blocked: [...changes.blocked, ...drafted] };
  if (rule.metric === 'entrenos') {
   const settings = changes.weekTarget === null ? rule.settings : { ...rule.settings, target: changes.weekTarget };
   return trainingAlert(title, await trainingResult(db, userId, settings, now, connected, avoid), garminStale);
@@ -78,6 +84,16 @@ export async function ruleResult(db: Db, userId: string, rule: RuleInput, now: D
  const settings = changes.weekTarget === null ? rule.settings : { ...rule.settings, target: changes.weekTarget };
  const result = stepsAlert(title, settings, await stepRows(db, userId, addDays(weekStart(today), -7), today), now, connected.garminSyncedAt, garminStale);
  return result.onPace ? result : { ...result, ...await walkGap(db, userId, now, connected, avoid) };
+}
+
+/** Hours of this week in event drafts awaiting confirmation in the user's alert conversations other than this one. */
+export async function draftedHours(db: Db, userId: string, conversationId: string, week: string): Promise<{ start: string; end: string }[]> {
+ const { data: others, error } = await db.from('conversations').select('id').eq('user_id', userId).eq('kind', 'aviso').neq('id', conversationId);
+ if (error) throw new Error('No se han podido consultar tus avisos.');
+ if (!others?.length) return [];
+ const drafts = await db.from('messages').select('answer_metadata').eq('user_id', userId).in('conversation_id', others.map(item => item.id)).in('answer_metadata->action->>status', [...OPEN_STATUSES]);
+ if (drafts.error) throw new Error('No se han podido consultar tus borradores pendientes.');
+ return draftHours((drafts.data ?? []).map(row => readAction(row.answer_metadata)), week);
 }
 
 /** The one conversation of a rule, created the first time Second Brain has something to say in it. */
@@ -125,20 +141,22 @@ export function alertMessage(intro: string, result: AlertResult, week: string, c
  * figures and the chart are code; a model only words the opening lines and a template replaces them when it fails.
  * What the user changed earlier in the same week (target, days they cannot train) still applies. Garmin is synced
  * first, as Calendar is before looking for gaps; when that fails the check uses what is stored and says so.
- * Returns the conversation the message was added to.
+ * «Comprobar ahora» and the hourly job both end here; the job, whose invocations are short, runs the Garmin sync in
+ * an earlier one and passes its outcome as `garminStale`. A check never creates events. It leaves the conversation
+ * unread and moves the rule to its next date. Returns the conversation the message was added to.
  */
-export async function checkRule(db: Db, userId: string, id: string, now = new Date()): Promise<string> {
+export async function checkRule(db: Db, userId: string, id: string, now = new Date(), synced?: { garminStale: boolean }): Promise<string> {
  const { rule, active } = await readRule(db, userId, id);
  if (!active) throw new Error('La regla está en pausa. Reanúdala para comprobarla.');
- const { refreshGarmin } = await import('./garmin-refresh.server');
- const garminStale = await refreshGarmin(db, userId, now) === 'sin_actualizar';
+ const garminStale = synced ? synced.garminStale : await (await import('./garmin-refresh.server')).refreshGarmin(db, userId, now) === 'sin_actualizar';
  const connected = await sources(db, userId);
  const conversationId = await ruleConversation(db, userId, id, ruleTitle(rule));
  const week = weekStart(madridDate(now)), previous = await latestState(db, conversationId);
  const changes: WeekChanges = previous?.week === week ? { weekTarget: previous.weekTarget, skipDays: previous.skipDays, blocked: previous.blocked } : NO_CHANGES;
- const result = await ruleResult(db, userId, rule, now, connected, changes, garminStale);
+ const result = await ruleResult(db, userId, rule, now, connected, changes, conversationId, garminStale);
  const { writeIntro } = await import('./alert-text.server');
  await postMessages(db, userId, conversationId, [alertMessage(await writeIntro(result), result, week, changes)], true);
+ await db.from('alert_rules').update(scheduleAfter(rule.settings, new Date())).eq('id', id).eq('user_id', userId);
  return conversationId;
 }
 

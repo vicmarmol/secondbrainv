@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftFromParsed, nextCheck, onPace, ruleSchedule, ruleTitle, stepsAlert, trainingAlert } from './alerts';
+import { draftFromParsed, dueStep, nextCheck, onPace, ruleSchedule, ruleTitle, scheduleAfter, scheduleAfterFailure, stepsAlert, trainingAlert } from './alerts';
 import { alertBody } from './alert-chat';
 import { DEFAULT_GOAL_SETTINGS, weeklyTraining } from './goals';
 
@@ -54,5 +54,43 @@ describe('alerts', () => {
  it('finds the next chosen day and time', () => {
   expect(nextCheck({ reminderDays: [1, 3, 5], reminderTime: '08:00' }, friday)).toBe('2026-12-12T07:00:00.000Z');
   expect(nextCheck({ reminderDays: [], reminderTime: '08:00' }, friday)).toBeNull();
+ });
+});
+
+describe('scheduled checks', () => {
+ const settings = { reminderDays: [1, 3, 5], reminderTime: '08:00' };
+ const idle = { next_check_at: null as string | null, check_attempts: 0, check_lease_until: null as string | null, check_garmin: null as string | null };
+ // Saturday 12 December 2026, 08:00 in Spain.
+ const due = '2026-12-12T07:00:00.000Z';
+ it('«martes, jueves y sábado a las 8:00» runs on the first round after 8:00 in Spain, not before', () => {
+  expect(nextCheck(settings, friday)).toBe(due);
+  expect(dueStep({ ...idle, next_check_at: due }, new Date('2026-12-12T06:00:05Z'))).toBe('wait');
+  expect(dueStep({ ...idle, next_check_at: due }, new Date('2026-12-12T07:00:05Z'))).toBe('sync');
+  expect(dueStep({ ...idle, next_check_at: due, check_attempts: 1, check_garmin: 'al_dia' }, new Date('2026-12-12T07:00:40Z'))).toBe('check');
+ });
+ it('follows the clock of Spain in summer too', () => {
+  expect(nextCheck(settings, new Date('2026-07-06T10:00:00Z'))).toBe('2026-07-07T06:00:00.000Z');
+ });
+ it('moves to the next chosen day once a check is done', () => {
+  expect(scheduleAfter(settings, new Date('2026-12-12T07:00:50Z'))).toMatchObject({ next_check_at: '2026-12-15T07:00:00.000Z', check_attempts: 0, last_check_error: null });
+ });
+ it('does nothing with a rule another round is working on, or that has no date yet', () => {
+  expect(dueStep(idle, friday)).toBe('wait');
+  expect(dueStep({ ...idle, next_check_at: due, check_attempts: 1, check_lease_until: '2026-12-12T07:03:00Z' }, new Date('2026-12-12T07:01:00Z'))).toBe('wait');
+ });
+ it('records a failure and retries once, on the next round, then moves to the next date', () => {
+  const failedAt = new Date('2026-12-12T07:00:50Z');
+  const first = scheduleAfterFailure(settings, 2, 'Sin conexión', failedAt);
+  expect(first).toMatchObject({ last_check_error: 'Sin conexión', check_attempts: 2, check_garmin: null });
+  expect(first).not.toHaveProperty('next_check_at');
+  const row = { ...idle, next_check_at: due, ...first } as { next_check_at: string; check_attempts: number; check_lease_until: string; check_garmin: null };
+  // Not again in the same round…
+  expect(dueStep(row, new Date('2026-12-12T07:05:00Z'))).toBe('wait');
+  // …but in the next one, from the start.
+  expect(dueStep(row, new Date('2026-12-12T08:00:05Z'))).toBe('sync');
+  expect(scheduleAfterFailure(settings, 4, 'Sin conexión', new Date('2026-12-12T08:00:50Z'))).toMatchObject({ next_check_at: '2026-12-15T07:00:00.000Z', check_attempts: 0, check_lease_until: null, last_check_error: 'Sin conexión' });
+ });
+ it('gives up on a check whose two tries were cut short without an answer', () => {
+  expect(dueStep({ ...idle, next_check_at: due, check_attempts: 4, check_garmin: 'al_dia' }, new Date('2026-12-12T09:00:05Z'))).toBe('give_up');
  });
 });

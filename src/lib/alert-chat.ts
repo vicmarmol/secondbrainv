@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { TIME_ZONE, madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
 import { alertResultSchema, formatNumber, type AlertResult, type Metric } from './alerts';
+import { isOpen, type ChatAction } from './chat-action';
+import { madridInstant } from './chat-free';
 import type { ChatVisual } from './chat-visual';
 import { WALK_MINUTES, WEEKDAY_NAMES, weekStart } from './goals';
 
@@ -123,6 +125,23 @@ export function alertBody(result: AlertResult): string {
 export const alertText = (intro: string, result: AlertResult) => [intro.trim(), alertBody(result)].filter(Boolean).join('\n\n');
 /** Second Brain asked whether to add the gaps: a plain «sí» then means the calendar. */
 export const asksCalendar = (result: AlertResult) => !result.onPace && proposalsOf(result).length > 0;
+
+const clock = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+/**
+ * The hours of the week starting on `week` that sit in event drafts still waiting to be confirmed: a walk is never
+ * proposed over drafted sessions, nor a session over a drafted walk. Drafts of other weeks, all-day or decided ones do not count.
+ */
+export function draftHours(actions: (ChatAction | null)[], week: string): { start: string; end: string }[] {
+ const sunday = addDays(week, 6);
+ return actions.flatMap(action => {
+  if (!action || action.type !== 'event' || !isOpen(action)) return [];
+  const { draft } = action;
+  const events = draft.events ?? (draft.date && draft.start && draft.end && !draft.allDay ? [{ date: draft.date, start: draft.start, end: draft.end }] : []);
+  return events.filter(event => event.date >= week && event.date <= sunday && clock(event.end) > clock(event.start))
+   .map(event => ({ start: new Date(madridInstant(event.date, clock(event.start))).toISOString(), end: new Date(madridInstant(event.date, clock(event.end))).toISOString() }));
+ });
+}
+export const overlapsAny = (item: { start: string; end: string }, taken: { start: string; end: string }[]) => taken.some(other => Date.parse(other.start) < Date.parse(item.end) && Date.parse(other.end) > Date.parse(item.start));
 
 /** What a model read in the user's reply; the code decides what is done with it. */
 export const replyIntentSchema = z.object({ intent: z.enum(['anadir', 'cambiar', 'objetivo', 'si', 'no', 'otra']), days: z.array(z.number()), slots: z.array(z.number()), target: z.number() });

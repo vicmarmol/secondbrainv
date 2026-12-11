@@ -17,9 +17,15 @@ export type Database = {
       alert_rules: {
         Row: {
           active: boolean
+          check_attempts: number
+          check_garmin: string | null
+          check_lease_until: string | null
           created_at: string
           id: string
+          last_check_error: string | null
+          last_check_error_at: string | null
           metric: string
+          next_check_at: string | null
           settings: NonNullable<Json>
           updated_at: string
           user_id: string
@@ -27,18 +33,30 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          check_attempts?: number
+          check_garmin?: string | null
+          check_lease_until?: string | null
           created_at?: string
           id?: string
+          last_check_error?: string | null
+          last_check_error_at?: string | null
           metric: string
+          next_check_at?: string | null
           settings: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
         Update: {
           active?: boolean
+          check_attempts?: number
+          check_garmin?: string | null
+          check_lease_until?: string | null
           created_at?: string
           id?: string
+          last_check_error?: string | null
+          last_check_error_at?: string | null
           metric?: string
+          next_check_at?: string | null
           settings?: NonNullable<Json>
           updated_at?: string
           user_id?: string

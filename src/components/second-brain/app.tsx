@@ -76,7 +76,8 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  const textareaRef = useRef<HTMLTextAreaElement>(null);
  const messages = conversations.find(c => c.id === active)?.messages ?? [];
  const homeQuery = useQuery({ queryKey: ['chat-home'], queryFn: getChatHome, enabled: view === 'chat' && !active, refetchOnWindowFocus: false });
- const unreadAlerts = useQuery({ queryKey: ['alerts-unread'], queryFn: getUnreadAlerts, refetchOnWindowFocus: false });
+ // Scheduled checks write while the app is open: the dot is refreshed silently on returning to the tab and every few minutes.
+ const unreadAlerts = useQuery({ queryKey: ['alerts-unread'], queryFn: getUnreadAlerts, refetchInterval: 5 * 60_000 });
  const nameQuery = useQuery({ queryKey: ['chat-user-name'], queryFn: getChatUserName, enabled: view === 'chat', staleTime: Infinity });
  const home = homeQuery.data;
  const homeLoading = !home && !homeQuery.isError;

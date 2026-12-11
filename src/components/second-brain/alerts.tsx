@@ -62,7 +62,9 @@ function RuleDraftCard({ rule, busy, onSave, onDiscard }: { rule: RuleInput; bus
 
 function RuleCard({ rule, state, busy, onCheck, onToggle, onDelete }: { rule: AlertRule; state: AlertsState; busy: string | null; onCheck: () => void; onToggle: () => void; onDelete: () => void }) {
  const missing = [!state.garmin && 'Garmin Connect', rule.metric === 'entrenos' && !state.calendar && 'Google Calendar'].filter((name): name is string => !!name);
- const next = rule.active ? nextCheck(rule.settings, new Date()) : null;
+ // The date the hourly job works with; one already past is checked on its next round.
+ const next = rule.active ? rule.nextCheckAt ?? nextCheck(rule.settings, new Date()) : null;
+ const overdue = !!next && Date.parse(next) <= Date.now();
  const Icon = rule.metric === 'entrenos' ? Activity : Footprints;
  return <li className="alert-card" aria-label={ruleTitle(rule)}>
   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -77,7 +79,7 @@ function RuleCard({ rule, state, busy, onCheck, onToggle, onDelete }: { rule: Al
   </div>
   {missing.length > 0 && <p className={`mt-3 ${ALERT_WARNING}`}>Para comprobar esta regla {missing.length === 1 ? 'falta conectar' : 'faltan por conectar'} {missing.join(' y ')}. <Link to="/conexiones" className="font-medium underline underline-offset-2">Ir a Conexiones</Link></p>}
   <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-   <p className="text-xs text-muted-foreground">{rule.active ? next ? `Próxima comprobación: ${nextText.format(new Date(next))}` : 'Sin días de aviso' : 'En pausa: no se comprueba'}</p>
+   <p className="text-xs text-muted-foreground">{rule.active ? overdue ? 'Próxima comprobación: en menos de una hora' : next ? `Próxima comprobación: ${nextText.format(new Date(next))}` : 'Sin días de aviso' : 'En pausa: no se comprueba'}</p>
    <div className="flex flex-wrap gap-2">
     <Button size="sm" disabled={!rule.active || missing.length > 0 || !!busy} onClick={onCheck}>{busy === `check:${rule.id}` && <Loader2 className="animate-spin"/>}Comprobar ahora</Button>
     <Button size="sm" variant="outline" disabled={!!busy} onClick={onToggle}>{rule.active ? <><Pause/>Pausar</> : <><Play/>Reanudar</>}</Button>
@@ -135,7 +137,8 @@ export function AlertsView() {
  const navigate = useNavigate();
  const load = useServerFn(getAlerts), draftFn = useServerFn(draftAlertRule), saveFn = useServerFn(saveAlertRule), toggleFn = useServerFn(setAlertRuleActive), deleteFn = useServerFn(deleteAlertRule), checkFn = useServerFn(checkAlertRule);
  const query = useQuery({ queryKey: ['alerts'], queryFn: () => load(), refetchOnWindowFocus: false });
- const threads = useQuery({ queryKey: CONVERSATIONS, queryFn: getAlertConversations, refetchOnWindowFocus: false });
+ // Second Brain also writes on its own (scheduled checks): new messages arrive silently on returning to the tab.
+ const threads = useQuery({ queryKey: CONVERSATIONS, queryFn: getAlertConversations });
  const [text, setText] = useState('');
  const [draft, setDraft] = useState<{ key: number; rule: RuleInput } | null>(null);
  const [notice, setNotice] = useState<string | null>(null);
@@ -187,7 +190,7 @@ export function AlertsView() {
   {pending ? <div className="mt-6 space-y-4" role="status" aria-label="Cargando avisos"><Skeleton className="h-20 w-full rounded-2xl"/><Skeleton className="h-20 w-full rounded-2xl"/></div>
   : tab === 'recibidos' ? <section className="mt-6" aria-label="Avisos recibidos">
    {threads.isError && !threads.data ? <div><p role="alert">No se han podido cargar tus avisos.</p><Button className="mt-4" onClick={() => threads.refetch()}>Reintentar</Button></div>
-   : conversations.length === 0 ? <div className="alert-card text-sm text-muted-foreground">Todavía no tienes avisos. {state?.rules.length ? 'Pulsa «Comprobar ahora» en una regla para recibir el primero.' : 'Crea tu primera regla para empezar.'} <Link to="/avisos" search={{ tab: 'reglas' }} className="font-medium text-primary underline underline-offset-2">Ir a Reglas</Link></div>
+   : conversations.length === 0 ? <div className="alert-card text-sm text-muted-foreground">Todavía no tienes avisos. {state?.rules.length ? 'Llegarán solos en los días de aviso de tus reglas, o pulsa «Comprobar ahora» para recibir el primero.' : 'Crea tu primera regla para empezar.'} <Link to="/avisos" search={{ tab: 'reglas' }} className="font-medium text-primary underline underline-offset-2">Ir a Reglas</Link></div>
    : <ul className="alert-threads">{conversations.map(conversation => <li key={conversation.id}>
      <Link to="/avisos" search={{ aviso: conversation.id }} className="alert-thread" data-unread={conversation.unread === true}>
       <span className="alert-thread-title">{conversation.title}</span>
@@ -211,7 +214,6 @@ export function AlertsView() {
      onCheck={() => void check(rule.id)}
      onToggle={() => void act(`toggle:${rule.id}`, () => toggleFn({ data: { id: rule.id, active: !rule.active } }), rule.active ? 'Regla en pausa' : 'Regla reanudada')}
      onDelete={() => { if (window.confirm(`¿Eliminar la regla «${ruleTitle(rule)}»? También se borran sus avisos.`)) void act(`delete:${rule.id}`, () => deleteFn({ data: { id: rule.id } }), 'Regla eliminada'); }}/>)}</ul>}
-   {state.rules.length > 0 && <p className="mt-4 text-xs text-muted-foreground">Las comprobaciones automáticas todavía no están activas: por ahora, usa «Comprobar ahora».</p>}
   </section>}
  </div></div>;
 }

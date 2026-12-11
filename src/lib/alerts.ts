@@ -51,6 +51,34 @@ export function nextCheck(settings: Pick<GoalSettings, 'reminderDays' | 'reminde
  return null;
 }
 
+/** A due automatic check is tried at most twice (one retry on the next hourly tick); each try has two stages. */
+export const MAX_CHECK_ATTEMPTS = 2;
+const MAX_STAGES = MAX_CHECK_ATTEMPTS * 2;
+/** After a failure nothing touches the rule again until the next hourly tick. */
+export const RETRY_AFTER_MS = 30 * 60_000;
+export interface CheckSchedule { next_check_at: string | null; check_attempts: number; check_lease_until: string | null; check_garmin: string | null }
+/**
+ * What the hourly job does with an active rule: nothing before its date or while another invocation works on it;
+ * first the Garmin sync stage, then the check itself; and it gives up (moves to the next date) once both tries are spent.
+ */
+export function dueStep(row: CheckSchedule, now: Date): 'wait' | 'sync' | 'check' | 'give_up' {
+ if (!row.next_check_at || Date.parse(row.next_check_at) > now.getTime()) return 'wait';
+ if (row.check_lease_until && Date.parse(row.check_lease_until) > now.getTime()) return 'wait';
+ if (row.check_attempts >= MAX_STAGES) return 'give_up';
+ return row.check_garmin ? 'check' : 'sync';
+}
+/** The schedule of a rule once a check has posted its message, or when it is created or resumed. */
+export const scheduleAfter = (settings: Pick<GoalSettings, 'reminderDays' | 'reminderTime'>, now: Date) => ({ next_check_at: nextCheck(settings, now), check_attempts: 0, check_lease_until: null, check_garmin: null, last_check_error: null, last_check_error_at: null });
+/**
+ * A failed automatic check is recorded and never retried in a loop: the first failure waits for the next tick and is
+ * tried once more from the start; the second moves the rule to its next date.
+ */
+export function scheduleAfterFailure(settings: Pick<GoalSettings, 'reminderDays' | 'reminderTime'>, stages: number, error: string, now: Date) {
+ const failed = { check_garmin: null, last_check_error: error.slice(0, 500), last_check_error_at: now.toISOString() };
+ return stages > MAX_STAGES / 2 ? { ...failed, next_check_at: nextCheck(settings, now), check_attempts: 0, check_lease_until: null }
+  : { ...failed, check_attempts: MAX_STAGES / 2, check_lease_until: new Date(now.getTime() + RETRY_AFTER_MS).toISOString() };
+}
+
 const day = z.object({ label: z.string(), current: z.number(), previous: z.number() });
 /** Garmin could not be synced just before the check: the figures come from the last sync. */
 const garminStale = z.boolean().default(false);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertBody, alertHintLine, alertText, alertVisual, draftTitle, introIsFaithful, lastSaid, onlyHere, replyHelp, replyStep, templateIntro, weekQuestionMetric, type AlertState } from './alert-chat';
+import { alertBody, alertHintLine, alertText, alertVisual, draftHours, draftTitle, introIsFaithful, lastSaid, onlyHere, overlapsAny, replyHelp, replyStep, templateIntro, weekQuestionMetric, type AlertState } from './alert-chat';
 import { actionText, readAction, type ChatAction } from './chat-action';
 import { visualFootnote } from './chat-visual';
 import { durationText } from './event-draft';
@@ -175,5 +175,26 @@ describe('línea de Avisos bajo una respuesta del chat', () => {
  it('enlaza a la conversación del aviso si hay regla, o a Reglas si no', () => {
   expect(alertHintLine('abc', true)).toBe('[Tienes un aviso para este objetivo](/avisos?aviso=abc)');
   expect(alertHintLine(null, false)).toBe('¿Quieres que te avise de cómo vas? [Crea una regla en Avisos](/avisos?tab=reglas)');
+ });
+});
+
+describe('hours already in a pending draft', () => {
+ const base = { title: 'Entreno · Second Brain', date: '2026-12-11', endDate: '2026-12-11', allDay: false, start: '21:00', end: '22:00', endProposed: false, timeMissing: false, part: null, location: null, description: null, people: [], calendars: [], calendarId: null };
+ const sessions: ChatAction = { type: 'event', status: 'pending', draft: { ...base, events: [{ date: '2026-12-11', start: '21:00', end: '22:00' }, { date: '2026-12-12', start: '08:00', end: '09:00' }, { date: '2026-12-14', start: '18:00', end: '19:00' }] } };
+ const WEEK = '2026-12-07';
+ it('counts the hours of a draft waiting to be confirmed, this week only', () => {
+  expect(draftHours([sessions, null], WEEK)).toEqual([{ start: '2026-12-11T20:00:00.000Z', end: '2026-12-11T21:00:00.000Z' }, { start: '2026-12-12T07:00:00.000Z', end: '2026-12-12T08:00:00.000Z' }]);
+  expect(draftHours([{ ...sessions, status: 'discarded' }, { ...sessions, status: 'done' }], WEEK)).toEqual([]);
+ });
+ it('a walk is not proposed over drafted sessions, and a session is not proposed over a drafted walk', () => {
+  expect(firstGap(DEFAULT_GOAL_SETTINGS, [], NOW, 45)).toEqual({ start: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:45:00.000Z' });
+  const early: ChatAction = { type: 'event', status: 'pending', draft: { ...base, events: [{ date: '2026-12-11', start: '18:00', end: '19:00' }] } };
+  expect(firstGap(DEFAULT_GOAL_SETTINGS, [], NOW, 45, { blocked: draftHours([early], WEEK) })).toEqual({ start: '2026-12-11T18:00:00.000Z', end: '2026-12-11T18:45:00.000Z' });
+  const walk: ChatAction = { type: 'event', status: 'pending', draft: { ...base, title: 'Paseo · Second Brain', start: '18:00', end: '18:45' } };
+  const taken = draftHours([walk], WEEK);
+  const plan = weeklyTraining(DEFAULT_GOAL_SETTINGS, DONE, [], NOW, SYNCED, { blocked: taken });
+  expect(plan.proposals.length).toBeGreaterThan(0);
+  expect(plan.proposals.some(item => overlapsAny(item, taken))).toBe(false);
+  expect(weeklyTraining(DEFAULT_GOAL_SETTINGS, DONE, [], NOW, SYNCED).proposals.some(item => overlapsAny(item, taken))).toBe(true);
  });
 });
