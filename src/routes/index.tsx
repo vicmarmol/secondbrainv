@@ -16,9 +16,9 @@ export const Route = createFileRoute('/')({
  beforeLoad: () => redirectSignedIn(),
  head: () => ({
   meta: [
-   { title: 'Second Brain · Pregunta a tus notas' },
-   { name: 'description', content: 'Second Brain busca en tus notas, documentos y reuniones y responde citando sus fuentes. Solicita acceso: 7 días de prueba, sin tarjeta.' },
-   { property: 'og:title', content: 'Second Brain · Pregunta a tus notas' },
+   { title: 'Hilo · Tira del hilo' },
+   { name: 'description', content: 'Hilo busca en tus notas, documentos y reuniones y responde citando sus fuentes. Solicita acceso: 7 días de prueba, sin tarjeta.' },
+   { property: 'og:title', content: 'Hilo · Tira del hilo' },
    { property: 'og:description', content: 'Recupera lo que ya sabes con respuestas que citan tus fuentes. Tu conocimiento, conectado y privado.' },
    { property: 'og:type', content: 'website' },
    { property: 'og:url', content: 'https://secondbrainv.lovable.app/' },

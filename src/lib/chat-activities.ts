@@ -149,7 +149,7 @@ export const filterText = (ask: Pick<ActivityAsk, 'sports' | 'zone'>, range: Act
 
 export function activityInstructions(options: { listed: number; total: number; order: ActivityAsk['order']; zoned: boolean }) {
  return [
-  'Pregunta sobre las actividades deportivas del usuario guardadas en Second Brain desde Garmin Connect (no se consulta Garmin en directo).',
+  'Pregunta sobre las actividades deportivas del usuario guardadas en Hilo desde Garmin Connect (no se consulta Garmin en directo).',
   '`activities.totals` son los totales calculados con una consulta a la base de datos sobre TODAS las actividades que cumplen `activities.filters`: usa esas cifras tal cual, sin sumar, restar, promediar ni recalcular tú, y da siempre las unidades. Si la cifra que se pide no está en `activities.totals` ni en una actividad concreta, di que no puedes calcularla; no la estimes.',
   'Responde SOLO con el dato pedido, en una o dos frases claras y breves, sin listas ni tablas y sin enumerar actividades que no se hayan pedido. No menciones la fecha de sincronización ni repitas el periodo con fechas exactas: la aplicación los muestra debajo.',
   options.listed < options.total ? `Los documentos son solo ${options.listed} de las ${options.total} actividades que cumplen los filtros, ordenadas por ${options.order} (la primera es la mayor o la más reciente); no digas que son todas.` : `Los documentos son todas las actividades que cumplen los filtros, ordenadas por ${options.order} (la primera es la mayor o la más reciente).`,
@@ -160,7 +160,7 @@ export function activityInstructions(options: { listed: number; total: number; o
 }
 /** Fixed answer when nothing matches; when a zone was asked, it names the start zones the user does have. */
 export function noActivitiesAnswer(ask: Pick<ActivityAsk, 'sports' | 'zone'>, range: ActivityRange | null, zones: { name: string; activities: number }[]) {
- const base = `No he encontrado ${filterText(ask, range)}. Solo consulto las actividades de Garmin Connect guardadas en Second Brain.`;
+ const base = `No he encontrado ${filterText(ask, range)}. Solo consulto las actividades de Garmin Connect guardadas en Hilo.`;
  if (!ask.zone) return base;
  const known = zones.slice(0, 8).map(zone => `${zone.name} (${zone.activities})`).join(', ');
  return `${base} ${ZONE_NOTE}${known ? ` Las zonas de inicio que más aparecen son: ${known}.` : ''}`;

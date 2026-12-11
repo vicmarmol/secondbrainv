@@ -41,7 +41,7 @@ export async function activityStats(db: Db, period: Period, types: string[] | nu
 const toDocument = (item: StoredActivity): ContextDocument => ({ document_id: item.id, title: item.title, source: 'garmin', modified_at: `${item.details.startGmt}.000Z`, excerpt: activityContent(item.details), rank: 1, coverage: 'completo' as const, fragments: 1, total_fragments: 1 });
 
 /**
- * Answers a question about activities from what Second Brain has stored. Every figure comes from the activity_stats
+ * Answers a question about activities from what Hilo has stored. Every figure comes from the activity_stats
  * query; a single figure is worded by the model from those totals, and charts and tables are written by the app.
  */
 export async function resolveActivities(db: Db, userId: string, question: string, ask: ActivityAsk, now: Date): Promise<AgendaResult> {

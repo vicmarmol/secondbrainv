@@ -17,7 +17,7 @@ export async function calendarConfigured(userId: string) { return !!await getCon
  */
 export async function calendarRequest(db: Db, userId: string, path: string, options: { method?: 'GET' | 'POST'; body?: unknown; allowMissing?: boolean } = {}): Promise<Response> {
  const method = options.method ?? 'GET';
- if (!calendarCallAllowed(method, path)) throw new CalendarError('Second Brain solo puede leer y crear eventos en Google Calendar.');
+ if (!calendarCallAllowed(method, path)) throw new CalendarError('Hilo solo puede leer y crear eventos en Google Calendar.');
  const key = await getConnectionKeyForUser(userId, CALENDAR_CONNECTOR_ID);
  if (!key) throw new CalendarError('Conecta tu cuenta de Google Calendar.');
  const init: RequestInit = { method, signal: AbortSignal.timeout(20000), ...(options.body === undefined ? {} : { body: JSON.stringify(options.body), headers: { 'Content-Type': 'application/json' } }) };

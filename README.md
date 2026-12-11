@@ -1,6 +1,6 @@
-# Second Brain
+# Hilo
 
-Construye el prototipo de front-end de una aplicación web llamada "Second Brain": un asistente personal con chat que busca en todas las fuentes de información del usuario (notas, documentos, reuniones, datos de entrenamiento) y responde citando de dónde sale cada dato.
+Construye el prototipo de front-end de una aplicación web llamada "Hilo": un asistente personal con chat que busca en todas las fuentes de información del usuario (notas, documentos, reuniones, datos de entrenamiento) y responde citando de dónde sale cada dato.
 
 IMPORTANTE: es solo un prototipo visual. No añadas backend, base de datos, autenticación ni llamadas a APIs externas. Todo funciona con datos de ejemplo guardados en el código y estado local. Toda la interfaz está en español.
 

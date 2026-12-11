@@ -7,7 +7,7 @@ export const CALENDAR_SCOPES = ['openid', 'https://www.googleapis.com/auth/useri
 /** Shown before every redirect to Google (connect and reauthorize). */
 export const CALENDAR_AUTHORIZE_NOTICE = {
  title: 'Vas a conectar Google Calendar',
- text: 'Google te mostrará un aviso de que la aplicación no está verificada. Es normal: Second Brain está en fase de pruebas. Google describe el permiso como «ver y editar eventos», pero Second Brain solo lee tus eventos y crea los nuevos que tú confirmes: nunca modifica ni borra ninguno.',
+ text: 'Google te mostrará un aviso de que la aplicación no está verificada. Es normal: Hilo está en fase de pruebas. Google describe el permiso como «ver y editar eventos», pero Hilo solo lee tus eventos y crea los nuevos que tú confirmes: nunca modifica ni borra ninguno.',
  how: 'Pulsa «Configuración avanzada» y luego «Ir a lovable.dev».',
  confirm: 'Continuar a Google',
 };

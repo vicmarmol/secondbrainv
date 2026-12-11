@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button';
 import { CalendarPlus, Pencil, X, AlertTriangle, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServerFn } from '@tanstack/react-start';
-import { createEventFromDraft, eventDraftConflicts, type EventDraft } from '@/services/event-draft';
-import { candidateQuestion, draftProblem, draftWhen, validEmail, MAX_GUESTS } from '@/lib/event-draft';
+import { createEventFromDraft, createEventsFromDraft, eventDraftConflicts, type EventDraft } from '@/services/event-draft';
+import { candidateQuestion, draftEventLine, draftProblem, draftWhen, validEmail, MAX_GUESTS, type DraftEvent } from '@/lib/event-draft';
 import { discardDraft } from '@/services';
 import type { ChatAction, EventAction } from '@/lib/chat-action';
 
@@ -136,6 +136,67 @@ export function EventDraftCard({ messageId, action, onResult }: { messageId: str
     <Button size="sm" onClick={() => confirm(true)} disabled={!ready || busy || undecided.length > 0}><Mail/>{busy ? 'Creando…' : 'Crear y enviar invitaciones'}</Button>
     <Button size="sm" variant="outline" onClick={() => confirm(false)} disabled={!ready || busy}><CalendarPlus/>Crear sin invitar a nadie</Button>
    </> : <Button size="sm" onClick={() => confirm(false)} disabled={!ready || busy || undecided.length > 0}><CalendarPlus/>{busy ? 'Guardando…' : 'Guardar'}</Button>}
+   <Button size="sm" variant="outline" onClick={() => setEditing(v => !v)} disabled={busy}><Pencil/>{editing ? 'Ver borrador' : 'Editar'}</Button>
+   <Button size="sm" variant="ghost" onClick={discard} disabled={busy}><X/>Descartar</Button>
+  </div>
+ </section>;
+}
+
+/**
+ * Draft that lists several events with one title and one calendar (the sessions or the walk an alert proposed):
+ * a single confirmation creates them all, and nothing is created before it.
+ */
+export function EventsDraftCard({ messageId, action, onResult }: { messageId: string; action: EventAction; onResult: (action: ChatAction) => void }) {
+ const draft: EventDraft = action.draft;
+ const create = useServerFn(createEventsFromDraft);
+ const [title, setTitle] = useState(draft.title);
+ const [calendarId, setCalendarId] = useState(draft.calendarId ?? '');
+ const [events, setEvents] = useState<DraftEvent[]>(draft.events ?? []);
+ const [editing, setEditing] = useState(false);
+ const [busy, setBusy] = useState(false);
+ const calendar = draft.calendars.find(c => c.id === calendarId);
+ const problem = events.length === 0 ? 'No queda ningún evento en el borrador.' : events.map(event => draftProblem({ title, date: event.date, endDate: event.date, allDay: false, start: event.start, end: event.end })).find(Boolean) ?? null;
+ const ready = !problem && !!calendar;
+ const count = events.length === 1 ? '1 evento' : `${events.length} eventos`;
+ const patch = (index: number, change: Partial<DraftEvent>) => setEvents(list => list.map((event, i) => i === index ? { ...event, ...change } : event));
+
+ async function confirm() {
+  if (!ready || !calendar) return;
+  setBusy(true);
+  try {
+   const { action: next } = await create({ data: { messageId, draft: { calendarId: calendar.id, title: title.trim(), events } } });
+   onResult(next);
+   if (next.status === 'done') toast.success(events.length === 1 ? 'Evento creado en Google Calendar.' : 'Eventos creados en Google Calendar.');
+  } catch (e) { toast.error((e as Error).message); }
+  finally { setBusy(false); }
+ }
+ async function discard() {
+  setBusy(true);
+  try { onResult(await discardDraft(messageId, action)); }
+  catch (e) { toast.error((e as Error).message); }
+  finally { setBusy(false); }
+ }
+
+ return <section className="save-draft" aria-label="Borrador de eventos">
+  <div className="save-draft-head"><strong>{events.length === 1 ? 'Borrador de evento' : `Borrador de ${count}`}</strong><span className="text-xs text-muted-foreground">No se crea nada hasta que lo confirmes.</span></div>
+  <label className="save-field"><span>Calendario</span><select value={calendarId} onChange={e => setCalendarId(e.target.value)} disabled={busy}><option value="">Elige un calendario…</option>{draft.calendars.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+  {editing ? <>
+   <label className="save-field"><span>Título</span><input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} placeholder="Escribe el título"/></label>
+   <ul className="draft-events-edit" aria-label="Eventos del borrador">{events.map((event, index) => <li key={index}>
+    <label className="save-field"><span>Fecha</span><input type="date" value={event.date} onChange={e => patch(index, { date: e.target.value })}/></label>
+    <label className="save-field"><span>Inicio</span><input type="time" value={event.start} onChange={e => patch(index, { start: e.target.value })}/></label>
+    <label className="save-field"><span>Fin</span><input type="time" value={event.end} onChange={e => patch(index, { end: e.target.value })}/></label>
+    <Button type="button" size="icon" variant="ghost" disabled={busy} aria-label={`Quitar el evento ${index + 1}`} title="Quitar este evento" onClick={() => setEvents(list => list.filter((_, i) => i !== index))}><X/></Button>
+   </li>)}</ul>
+  </> : <div className="save-preview">
+   <p className="font-medium">{title || 'Sin título'}</p>
+   <ul className="draft-events" aria-label="Eventos del borrador">{events.map((event, index) => <li key={index}>{draftEventLine(event)}</li>)}</ul>
+  </div>}
+  {problem && <p className="text-xs text-muted-foreground">{problem}</p>}
+  {!problem && !calendar && <p className="text-xs text-muted-foreground">Elige en qué calendario se {events.length === 1 ? 'crea' : 'crean'}.</p>}
+  {action.status === 'failed' && <p className="draft-error" role="alert">{action.error ?? 'No se han podido crear los eventos. No se ha creado nada.'}</p>}
+  <div className="flex flex-wrap gap-2">
+   <Button size="sm" onClick={confirm} disabled={!ready || busy}><CalendarPlus/>{busy ? 'Creando…' : `Crear ${count}`}</Button>
    <Button size="sm" variant="outline" onClick={() => setEditing(v => !v)} disabled={busy}><Pencil/>{editing ? 'Ver borrador' : 'Editar'}</Button>
    <Button size="sm" variant="ghost" onClick={discard} disabled={busy}><X/>Descartar</Button>
   </div>

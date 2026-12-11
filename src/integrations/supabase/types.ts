@@ -14,6 +14,94 @@ export type Database = {
   }
   public: {
     Tables: {
+      alert_rules: {
+        Row: {
+          active: boolean
+          check_attempts: number
+          check_garmin: string | null
+          check_lease_until: string | null
+          created_at: string
+          id: string
+          last_check_error: string | null
+          last_check_error_at: string | null
+          metric: string
+          next_check_at: string | null
+          settings: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          check_attempts?: number
+          check_garmin?: string | null
+          check_lease_until?: string | null
+          created_at?: string
+          id?: string
+          last_check_error?: string | null
+          last_check_error_at?: string | null
+          metric: string
+          next_check_at?: string | null
+          settings: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          check_attempts?: number
+          check_garmin?: string | null
+          check_lease_until?: string | null
+          created_at?: string
+          id?: string
+          last_check_error?: string | null
+          last_check_error_at?: string | null
+          metric?: string
+          next_check_at?: string | null
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      alerts: {
+        Row: {
+          created_at: string
+          id: string
+          read: boolean
+          result: NonNullable<Json>
+          rule_id: string
+          trigger: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          read?: boolean
+          result: NonNullable<Json>
+          rule_id: string
+          trigger?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          read?: boolean
+          result?: NonNullable<Json>
+          rule_id?: string
+          trigger?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alerts_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "alert_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_trials: {
         Row: {
           ends_at: string
@@ -184,6 +272,7 @@ export type Database = {
           id: string
           is_sample: boolean
           kind: string
+          rule_id: string | null
           title: string
           unread: boolean
           updated_at: string
@@ -196,6 +285,7 @@ export type Database = {
           id?: string
           is_sample?: boolean
           kind?: string
+          rule_id?: string | null
           title: string
           unread?: boolean
           updated_at?: string
@@ -207,12 +297,21 @@ export type Database = {
           id?: string
           is_sample?: boolean
           kind?: string
+          rule_id?: string | null
           title?: string
           unread?: boolean
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "conversations_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "alert_rules"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       document_chunks: {
         Row: {

@@ -15,7 +15,7 @@ import { freePlan } from './chat-free';
 import { agendaCalendar, classifyAgenda, resolveAgenda, type AgendaResult } from './chat-agenda.server';
 import { classifyActivities, hasActivities, resolveActivities } from './chat-activities.server';
 import { hasHealth, resolveHealth } from './chat-health.server';
-import { classifyGoal, goalActive, mayAskGoal } from './chat-goal.server';
+import { weekQuestionMetric } from './alert-chat';
 
 const inputSchema = z.object({ conversationId: z.string().uuid(), message: z.string().trim().min(1).max(20000), messageId: z.string().uuid() });
 export async function handleChatAnswer(request: Request) {
@@ -52,29 +52,11 @@ export async function handleChatAnswer(request: Request) {
  // With Garmin activities stored, a question about them is answered from those rows; any other question never sees them.
  // The same goes for Garmin's daily health data (sleep, steps, heart rate…).
  const activities = await hasActivities(db, auth.user.id) || await hasHealth(db, auth.user.id);
- // With «Entreno semanal» switched on, a question about this week's training progress is answered by the goal itself.
- const goalOn = mayAskGoal(question) && await goalActive(db, auth.user.id);
- const [extracted, classified, sport, asksGoal] = await Promise.all([
+ const [extracted, classified, sport] = await Promise.all([
   extractSearchQuery(question, apiKey, request.signal, temporal !== null).catch(() => null),
   calendar ? classifyAgenda(question, apiKey, request.signal).catch(() => null) : null,
   activities ? classifyActivities(question, apiKey, request.signal).catch(() => null) : null,
-  goalOn ? classifyGoal(question, request.signal).catch(() => false) : false,
  ]);
- if (asksGoal) {
-  // The calculation, the question and its answer go to the week's goal conversation, which the client then opens.
-  let opened: string;
-  try {
-   const { runGoal } = await import('./goals.server');
-   opened = (await runGoal(db, auth.user.id, now, 'chat', { id: messageId, content: message })).conversationId;
-  } catch (e) { return Response.json({ error: e instanceof Error ? e.message : 'No se ha podido calcular tu objetivo. Inténtalo de nuevo.' }, { status: 502 }); }
-  if (opened !== conversationId) {
-   // A conversation started only to ask this is left empty: it is removed rather than kept as an empty row.
-   const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', conversationId);
-   if (count === 0) await db.from('conversations').delete().eq('id', conversationId).eq('kind', 'chat');
-  }
-  const lines = [{ type: 'open', conversationId: opened }, { type: 'done' }].map(event => JSON.stringify(event)).join('\n') + '\n';
-  return new Response(lines, { headers: { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' } });
- }
  // Free-time questions get their gaps from code (freePlan); the classifier only says that is what is asked.
  const plan = sport?.activities || sport?.health || !calendar || !classified ? null : classified.agenda && classified.mode === 'huecos' ? freePlan(question, agendaRange(question, now), now) : agendaPlan(classified, agendaRange(question, now), now);
  let agenda: AgendaResult | null = null;
@@ -88,6 +70,9 @@ export async function handleChatAnswer(request: Request) {
   try { agenda = await resolveAgenda(db, auth.user.id, calendar, plan, now); }
   catch { return Response.json({ error: 'No se ha podido consultar tu agenda. Inténtalo de nuevo.' }, { status: 502 }); }
  }
+ // A question about this week's training sessions or steps keeps its usual Garmin answer and gets one line pointing to «Avisos».
+ const hintMetric = sport?.activities || sport?.health ? weekQuestionMetric(question) : null;
+ const hint = hintMetric ? await import('./alerts.server').then(module => module.alertHint(db, auth.user.id, hintMetric)).catch(() => '') : '';
  if (!agenda && !extracted) return Response.json({ error: 'No se han podido extraer los temas de tu pregunta. Inténtalo de nuevo.' }, { status: 502 });
  if (extracted) ({ query: searchQuery, focus } = extracted);
  // Chunks come from the whole library; documents are only the grouping used for citations.
@@ -162,6 +147,7 @@ export async function handleChatAnswer(request: Request) {
     // Events read straight from Google are not in the Library: the text says where they come from, and nothing is cited.
     if (agenda?.live) answer = { ...answer, document_ids: [] };
    }
+   if (hint) { answer = { ...answer, text: `${answer.text}\n\n${hint}` }; emit({ type: 'text', text: answer.text }); }
      const metadata = { retrieved: docs, conflicts: answer.conflicts, difference: answer.difference, standalone_question: question, search_attempts: retrieval.attempts, focus: focusMode, ...(agenda ? { agenda: agenda.audit } : {}), ...(agenda?.visual ? { visual: agenda.visual } : {}), run_id: run.getRunId() ?? null };
    const { data: saved, error } = await db.from('messages').insert({ conversation_id: conversationId, role: 'assistant', content: answer.text, citations: answer.document_ids.map(document_id => ({ document_id })), answer_metadata: metadata as unknown as NonNullable<Json> }).select('id').single();
    if (error || !saved) throw new Error('La respuesta no se ha podido guardar.');

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { HiloLogo } from './hilo-logo';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Brain, CreditCard, ArrowLeft, ExternalLink } from 'lucide-react';
+import { CreditCard, ArrowLeft, ExternalLink } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from '@stripe/react-stripe-js';
 import { Button } from '@/components/ui/button';
@@ -46,7 +47,7 @@ export function BillingView() {
  return <div className="w-full overflow-y-auto">
   {token?.startsWith('pk_test_') ? <div className="border-b border-border bg-warning-surface px-4 py-3 text-center text-sm text-warning">Pagos de prueba · No se cobra dinero real.</div> : !token ? <div className="border-b border-border bg-warning-surface px-4 py-3 text-center text-sm text-warning">Los pagos reales todavía no están activados.</div> : null}
   <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
-   <div className="mb-8 flex items-center gap-3 text-primary"><Brain size={24}/><span className="text-xl font-semibold">Second Brain</span></div>
+   <div className="mb-8 flex items-center gap-3 text-primary"><HiloLogo height={44}/></div>
    <h1 className="text-2xl font-semibold">Tu suscripción</h1>
    {query.isPending ? <p className="mt-4 text-muted-foreground">Comprobando tu acceso…</p> : query.error ? <div className="mt-4"><p role="alert">{query.error.message}</p><Button className="mt-4" onClick={() => query.refetch()}>Reintentar</Button></div> : <>
     {query.data?.freeAccess ? <div className="mt-8 border-y border-border py-7"><h2 className="text-lg font-medium">Acceso gratuito</h2><Button variant="outline" className="mt-6" asChild><Link to="/"><ArrowLeft/>Volver al chat</Link></Button></div> : <>
@@ -55,7 +56,7 @@ export function BillingView() {
     {paid?.status === 'past_due' && <p className="mt-3 text-sm text-warning">Hay un cobro pendiente. Actualiza tu método de pago para evitar la interrupción del acceso.</p>}
     {paymentPending && <p className="mt-3 text-sm text-warning">Tu pago está pendiente de confirmación.</p>}
     <section className="mt-8 border-y border-border py-7">
-     <h2 className="text-lg font-medium">Second Brain</h2><div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">5 €</span><span className="text-muted-foreground">/ mes</span></div>
+     <h2 className="text-lg font-medium">Hilo</h2><div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">5 €</span><span className="text-muted-foreground">/ mes</span></div>
      <p className="mt-3 text-sm text-muted-foreground">Chat, biblioteca y conexiones en tu espacio personal.</p>
      <p className="mt-2 text-xs text-muted-foreground">Impuestos incluidos. Renovación mensual. Puedes cancelar antes del siguiente cobro.</p>
      <div className="mt-6 flex flex-wrap gap-3">{paid || query.data?.subscriptions.length ? <Button onClick={portal} disabled={busy}><ExternalLink/>Gestionar suscripción</Button> : <Button onClick={checkout} disabled={busy || !!clientSecret || !token || previewing} title={previewing ? 'Desactivado en la vista previa' : undefined}><CreditCard/>{busy ? 'Abriendo pago…' : 'Suscribirme'}</Button>}

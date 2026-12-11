@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionLoading } from '@/components/session-loading';
+import { sessionTransition } from '@/lib/session-transition';
 import { supabase } from "@/integrations/supabase/client";
 import { clearInvitationNotice, getInvitationNotice, getServerInvitationNotice, subscribeInvitationNotice } from '@/services/registration';
 
@@ -86,9 +87,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Second Brain" },
+      { title: "Hilo · Tira del hilo" },
       { name: "description", content: "Tu conocimiento personal, conectado." },
-      { property: "og:title", content: "Second Brain" },
+      { property: "og:title", content: "Hilo" },
+      { property: "og:site_name", content: "Hilo" },
       { property: "og:description", content: "Tu conocimiento personal, conectado." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -99,7 +101,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -125,40 +128,66 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  // The full-screen view only covers the first session check and a real sign-in.
   const [checkingSession, setCheckingSession] = useState(true);
+  const [blocking, setBlocking] = useState(true);
   const routePending = useRouterState({ select: state => state.isLoading || state.status === 'pending' });
   useEffect(() => {
     let active = true;
     let revision = 0;
+    let ready = false;
+    let userId: string | null = null;
     async function settleSession(initial = false) {
       const current = ++revision;
-      setCheckingSession(true);
       try {
-        if (initial) await supabase.auth.getSession();
+        if (initial) {
+          const { data } = await supabase.auth.getSession();
+          userId = data.session?.user.id ?? null;
+          ready = true;
+        }
         await router.invalidate({ sync: true });
       } catch {
         // Route guards retain ownership of auth redirects and route errors.
+        ready = true;
       } finally {
         if (active && current === revision) setCheckingSession(false);
       }
     }
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      if (event === 'SIGNED_OUT') clearInvitationNotice();
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      if (!ready) return;
+      const transition = sessionTransition(userId, nextUserId);
+      userId = nextUserId;
+      if (transition === 'none') {
+        // Focus and token renewals stay silent; only refresh data in the background after a profile edit.
+        if (event === 'USER_UPDATED') void queryClient.invalidateQueries();
+        return;
+      }
+      if (transition === 'signed-out') {
+        clearInvitationNotice();
+        // Do not await route work inside the auth callback's session lock.
+        queueMicrotask(() => {
+          if (!active) return;
+          queryClient.clear();
+          if (router.state.matches.some(match => match.routeId === '/_authenticated')) void router.navigate({ to: '/', replace: true });
+        });
+        return;
+      }
+      setBlocking(true);
       setCheckingSession(true);
-      // Do not await auth/route work inside the auth callback's session lock.
       queueMicrotask(() => { if (active) void settleSession(); });
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+      void queryClient.invalidateQueries();
     });
     void settleSession(true);
     return () => { active = false; data.subscription.unsubscribe(); };
   }, [router, queryClient]);
+  useEffect(() => { if (!checkingSession && !routePending) setBlocking(false); }, [checkingSession, routePending]);
 
-  const loading = checkingSession || routePending;
+  const loading = blocking;
   return (
     <QueryClientProvider client={queryClient}>
       {loading && <SessionLoading />}
-      {/* Keep SSR content and route resolution mounted, but never visible before session resolution. */}
+      {/* Keep SSR content mounted; it is hidden only during the first session check or a sign-in. */}
       <div className="session-content" hidden={loading} inert={loading}>
         <InvitationNotice />
         <Outlet />

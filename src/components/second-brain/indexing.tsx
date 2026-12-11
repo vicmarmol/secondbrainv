@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { HiloLogo } from './hilo-logo';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, Brain, Check, Database, FolderOpen, KeyRound, ListChecks, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, Database, FolderOpen, KeyRound, ListChecks, Loader2, LogOut, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { loadSampleData, signOut } from '@/services';
 import { beginNotionSync, stepNotionSync, syncNotion, startNotionConnect, completeNotionConnect } from '@/services/notion';
@@ -89,7 +90,7 @@ export function IndexingPage() {
  }
  async function logout() {
   setBusy('logout'); setViewAs(null);
-  try { await queryClient.cancelQueries(); queryClient.clear(); await signOut(); await navigate({ to: '/auth', replace: true }); }
+  try { await queryClient.cancelQueries(); queryClient.clear(); await signOut(); await navigate({ to: '/', replace: true }); }
   finally { setBusy(null); }
  }
 
@@ -97,7 +98,7 @@ export function IndexingPage() {
  const blocked = counts.data?.inaccessible ?? 0;
  return <main className="welcome-page">
   <div className="welcome-content indexing-content">
-   <div className="welcome-brand"><span className="brand-mark"><Brain size={21} aria-hidden="true"/></span>Second Brain</div>
+   <div className="welcome-brand"><HiloLogo height={44}/></div>
    <ol className="welcome-steps" aria-label="Primeros pasos"><li className="welcome-step-done"><span><Check size={13} aria-hidden="true"/></span>Conecta</li><li aria-hidden="true"><ArrowRight size={14}/></li><li aria-current="step"><span>2</span>Pregunta</li></ol>
    {phase === 'indexing' && <section className="indexing-card" aria-live="polite">
     <IndexingProgress indexed={indexed} variant="page"/>

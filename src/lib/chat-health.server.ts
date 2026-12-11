@@ -24,7 +24,7 @@ async function stats(db: Db, range: ActivityRange | null, group: string): Promis
 const periodText = (from: string, to: string) => from === to ? dayText(from) : `del ${dayText(from)} al ${dayText(to)}`;
 
 /**
- * Answers a question about daily health data from what Second Brain has stored. Every figure comes from a database
+ * Answers a question about daily health data from what Hilo has stored. Every figure comes from a database
  * query (health_stats, sleep_before_activities) run as the user; the text, chart and table are written by the app.
  */
 export async function resolveHealth(db: Db, userId: string, question: string, ask: ActivityAsk, now: Date): Promise<AgendaResult> {

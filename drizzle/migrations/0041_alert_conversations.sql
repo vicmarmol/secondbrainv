@@ -1,0 +1,10 @@
+ALTER TABLE public.conversations DROP CONSTRAINT conversations_kind_check;
+ALTER TABLE public.conversations ADD CONSTRAINT conversations_kind_check CHECK (kind IN ('chat', 'objetivo', 'aviso'));
+ALTER TABLE public.conversations ADD COLUMN rule_id uuid REFERENCES public.alert_rules(id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX conversations_rule_id_idx ON public.conversations (rule_id) WHERE rule_id IS NOT NULL;
+COMMENT ON COLUMN public.conversations.kind IS 'chat = ordinary conversation; aviso = the conversation of one alert rule, started by Second Brain and shown only in Avisos; objetivo = DEPRECATED weekly goal conversation';
+COMMENT ON COLUMN public.conversations.rule_id IS 'The alert rule an aviso conversation belongs to (one conversation per rule); null for ordinary conversations';
+COMMENT ON COLUMN public.conversations.unread IS 'Second Brain posted a message and the owner has not opened the conversation yet';
+COMMENT ON COLUMN public.conversations.goal_week IS 'DEPRECATED: week of the old goal conversations, replaced by rule_id';
+COMMENT ON TABLE public.alerts IS 'DEPRECATED: every check of a rule is now a message in the rule''s aviso conversation (conversations.rule_id)';
+COMMENT ON TABLE public.goal_runs IS 'DEPRECATED: replaced by the messages of aviso conversations';

@@ -22,10 +22,10 @@ describe('formato de las respuestas de salud', () => {
  it('sin datos en el periodo lo dice en texto y no dibuja nada', () => {
   const answer = healthAnswer({ kind: 'line', metric: 'estres', by: 'semana' }, stats({}, []), week, '2026-12-09');
   expect(answer.visual).toBeNull();
-  expect(answer.text).toBe('No hay datos de estrés esta semana. Solo consulto los datos de salud de Garmin Connect guardados en Second Brain.');
+  expect(answer.text).toBe('No hay datos de estrés esta semana. Solo consulto los datos de salud de Garmin Connect guardados en Hilo.');
  });
  it('si preguntan por la HRV, la respuesta es que no hay datos de HRV', () => {
-  expect(NO_HRV_ANSWER).toBe('No hay datos de HRV. Solo consulto los datos de salud de Garmin Connect guardados en Second Brain.');
+  expect(NO_HRV_ANSWER).toBe('No hay datos de HRV. Solo consulto los datos de salud de Garmin Connect guardados en Hilo.');
   expect(HEALTH_ASK_KEYS).toContain('hrv');
   expect(HEALTH_METRIC_KEYS).not.toContain('hrv');
  });

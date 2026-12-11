@@ -18,10 +18,10 @@ export function InaccessibleHelpDialog({ open, onOpenChange, onReauthorize }: { 
   finally { setBusy(false); }
  }
  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent>
-  <DialogHeader><DialogTitle>Cómo solucionarlo</DialogTitle><DialogDescription>Second Brain solo puede leer las páginas de Notion compartidas con su integración.</DialogDescription></DialogHeader>
+  <DialogHeader><DialogTitle>Cómo solucionarlo</DialogTitle><DialogDescription>Hilo solo puede leer las páginas de Notion compartidas con su integración.</DialogDescription></DialogHeader>
   <ol className="list-decimal space-y-2 pl-5 text-sm">
    <li>En Notion, abre la página (o su página padre) que quieres indexar.</li>
-   <li>Pulsa ··· (arriba a la derecha) → «Conexiones» y añade la integración de Second Brain.</li>
+   <li>Pulsa ··· (arriba a la derecha) → «Conexiones» y añade la integración de Hilo.</li>
    <li>Vuelve aquí y pulsa «Sincronizar ahora» en Conexiones.</li>
   </ol>
   <div className="flex justify-end"><Button onClick={reauthorize} disabled={busy}>{busy ? <Loader2 className="animate-spin"/> : <KeyRound/>}Reautorizar y elegir páginas</Button></div>

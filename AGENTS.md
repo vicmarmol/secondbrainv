@@ -53,7 +53,7 @@ use the editor.
 - Account approvals live in an owner-readable, write-protected table; pending email lists require server-verified admin before privileged auth reads, and decisions use a locked admin-checked database function to prevent trial resets.
 - Invitation codes and usage history are admin-only; code management is an atomic RPC with a single-active index and expected-id confirmation, and recipient emails require server-verified admin before privileged auth reads.
 - Redemption serializes per user, persists failed attempts without submitted codes, and uses the same private approval/trial helper as manual decisions; its failure DTO commits attempt accounting.
-- Scheduled sync POST and PUT both use managed cron authentication; continuations forward only the validated bearer to the same origin without following redirects, keeping credentials server-only.
+- Scheduled sync POST, PUT and PATCH all use managed cron authentication; continuations forward only the validated bearer to the same origin without following redirects, keeping credentials server-only. Alert-rule checks ride the same hourly schedule (PATCH chain) so there is one scheduler and one credential.
 - The public SSR home at / redirects sessions client-side to protected /chat; /login uses the unchanged auth form and /auth redirects to /login for existing links and managed guards. This keeps the landing crawlable without weakening app access.
 - Public landing styles are scoped under .landing-page in the shared stylesheet so app presentation stays unchanged.
 - Consume invitations before access reads; notices stay in the root. Welcome uses owner counts and existing OAuth/sample services, not new auth.
@@ -64,4 +64,6 @@ use the editor.
 - Empty-chat source-dependent content uses the chat-home query's loading/error/data states, with a separate account greeting; sync health never interprets missing query data as no connections.
 
 - The landing chat demo uses visibility-gated client timers and keeps all final content in layout; this prevents page shifts and supports a static reduced-motion view.
-- Root session loading hides, but keeps mounted, SSR route content until initial session hydration and router redirects finish; one root auth subscriber handles identity transitions, and router pending states share the same full-screen loading view to prevent landing flashes.
+- The full-screen session loading view covers only the first session check and a real sign-in (user id change), keeping SSR content mounted but hidden; same-user auth events (focus, token refresh) never touch the UI, and a lost session navigates protected routes to the landing. This prevents landing flashes without unmounting the app on tab return.
+- The brand lockup and symbol render only through HiloLogo (variant full/mark, inline SVG following text colour) and public/favicon.svg plus apple-touch-icon.png; never a lucide icon as logo, so the identity changes in one place.
+- Waiting states (session check, assistant reply, source sync in progress) render through HiloLoader; skeletons and in-button spinners stay as they are, so the loading identity changes in one place.

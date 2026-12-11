@@ -29,8 +29,8 @@ export const interpretSaveRequest = createServerFn({ method: 'POST' }).middlewar
  const { writable } = await writableTargets(context.supabase, context.userId);
  const named = sourceFromName(o.source);
  const usable = writable.length ? ` (puedes usar ${writable.map(w => sourceNames[w.source]).join(', ')})` : '';
- if (o.source?.trim() && !named) return { kind: 'unsupported', message: `Esa fuente no está disponible en Second Brain${usable}. No se ha guardado nada.` };
- if (named && !writable.some(w => w.source === named)) return { kind: 'unsupported', message: `${sourceNames[named]} no permite crear contenido desde Second Brain${usable}. No se ha guardado nada.` };
+ if (o.source?.trim() && !named) return { kind: 'unsupported', message: `Esa fuente no está disponible en Hilo${usable}. No se ha guardado nada.` };
+ if (named && !writable.some(w => w.source === named)) return { kind: 'unsupported', message: `${sourceNames[named]} no permite crear contenido desde Hilo${usable}. No se ha guardado nada.` };
  if (!writable.length) return { kind: 'unsupported', message: 'Ninguna de tus conexiones activas permite crear contenido. Conecta Notion en Conexiones. No se ha guardado nada.' };
  const content = verbatimContent(data.message, o.content);
  const source = named ?? (writable.length === 1 ? writable[0]!.source : null);
