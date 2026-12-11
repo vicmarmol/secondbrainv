@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Brain, Plus, MessageSquare, Library, Plug, ChevronDown, ChevronRight, ArrowUp, Menu, X, ExternalLink, FileText, Settings2, Pencil, Trash2, Check, Settings, CreditCard, LogOut, Target } from 'lucide-react';
+import { Brain, Plus, MessageSquare, Library, Plug, ChevronRight, ArrowUp, Menu, X, ExternalLink, FileText, Pencil, Trash2, Check, Settings, CreditCard, LogOut, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { getConversations, sendMessage, createConversation, saveMessage, renameConversation, deleteConversation, groupFor, signOut, getCurrentEmail } from '@/services';
@@ -225,7 +225,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  const sourceTopics = [{ source: 'notion', label: 'notas' }, { source: 'drive', label: 'documentos' }, { source: 'calendar', label: 'agenda' }, { source: 'garmin', label: 'entrenos' }].filter(item => connectedSources.includes(item.source)).map(item => item.label);
  const topicList = sourceTopics.length > 1 ? `${sourceTopics.slice(0, -1).join(', ')} y ${sourceTopics.at(-1)}` : sourceTopics[0];
  const welcomeSubtitle = topicList ? `Busco en tus ${topicList}, y te digo de dónde sale cada dato` : 'Conecta una herramienta para empezar a preguntar';
- const composer = <form className="composer" onSubmit={event => { event.preventDefault(); send(input); }}><textarea ref={textareaRef} aria-label="Pregunta a Second Brain" placeholder={messages.length ? 'Pregunta a tu Second Brain…' : 'Pregunta lo que quieras o pide que guarde algo…'} value={input} rows={2} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}/><div className="composer-tools">{messages.length > 0 && <div className="composer-sources"><Settings2/><span>Todas las fuentes</span><ChevronDown size={12}/></div>}<Button className="ml-auto" size="icon" type="submit" disabled={!input.trim() || !!pending || noDocuments} aria-label="Enviar mensaje" title="Enviar mensaje"><ArrowUp/></Button></div></form>;
+ const composer = <form className="composer" onSubmit={event => { event.preventDefault(); send(input); }}><textarea ref={textareaRef} aria-label="Pregunta a Second Brain" placeholder={messages.length ? 'Pregunta a tu Second Brain…' : 'Pregunta lo que quieras o pide que guarde algo…'} value={input} rows={2} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}/><div className="composer-tools"><Button className="ml-auto" size="icon" type="submit" disabled={!input.trim() || !!pending || noDocuments} aria-label="Enviar mensaje" title="Enviar mensaje"><ArrowUp/></Button></div></form>;
  return <div className="app-frame">
  {viewAs && <div className="view-as-banner" role="status"><span>Estás viendo la app como: <strong>{viewAsLabel(viewAs)}</strong></span><Button size="sm" variant="outline" onClick={() => setViewAs(null)}>Volver a mi vista</Button></div>}
  <div className="app-shell">
