@@ -97,7 +97,7 @@ export function WelcomePage() {
  return <main className="welcome-page">
   <div className="welcome-content">
    {viewAs && <div className="view-as-banner mb-6" role="status"><span>Estás viendo la app como: <strong>{viewAsLabel(viewAs)}</strong></span><Button size="sm" variant="outline" onClick={() => setViewAs(null)}>Salir de la vista previa</Button></div>}
-   <div className="welcome-brand"><HiloLogo height={30}/></div>
+   <div className="welcome-brand"><HiloLogo height={44}/></div>
    <ol className="welcome-steps" aria-label="Primeros pasos"><li aria-current="step"><span>1</span>Conecta</li><li aria-hidden="true"><ArrowRight size={14}/></li><li><span>2</span>Pregunta</li></ol>
    <header className="welcome-heading"><h1>Conecta tu primera herramienta</h1><p>Second Brain responde con lo que hay en tus fuentes. Conecta una para empezar.</p></header>
    <div className="welcome-sources">

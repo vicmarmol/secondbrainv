@@ -98,7 +98,7 @@ export function IndexingPage() {
  const blocked = counts.data?.inaccessible ?? 0;
  return <main className="welcome-page">
   <div className="welcome-content indexing-content">
-   <div className="welcome-brand"><HiloLogo height={30}/></div>
+   <div className="welcome-brand"><HiloLogo height={44}/></div>
    <ol className="welcome-steps" aria-label="Primeros pasos"><li className="welcome-step-done"><span><Check size={13} aria-hidden="true"/></span>Conecta</li><li aria-hidden="true"><ArrowRight size={14}/></li><li aria-current="step"><span>2</span>Pregunta</li></ol>
    {phase === 'indexing' && <section className="indexing-card" aria-live="polite">
     <IndexingProgress indexed={indexed} variant="page"/>

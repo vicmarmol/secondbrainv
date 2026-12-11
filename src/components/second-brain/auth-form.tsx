@@ -55,7 +55,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
  }
  return <main className="flex min-h-screen items-center justify-center bg-background p-6">
   <div className="w-full max-w-sm">
-   <div className="mb-8 flex items-center justify-center gap-2 font-semibold"><HiloLogo height={32}/></div>
+   <div className="mb-8 flex items-center justify-center gap-2 font-semibold"><HiloLogo height={44}/></div>
    <div className={signup ? 'registration-card' : undefined}>
    <h1 className="text-center text-2xl font-semibold">{signup ? 'Crea tu cuenta' : 'Inicia sesión'}</h1>
    {!signup && <p className="mt-1 text-center text-sm text-muted-foreground">Vuelve a tu espacio personal.</p>}

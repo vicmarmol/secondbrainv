@@ -83,7 +83,7 @@ const crossSourceQuestions = [
 
 export function LandingPage() {
  return <div className="landing-page">
-  <header className="landing-header"><div className="landing-header-inner landing-container"><div className="landing-brand"><HiloLogo height={34}/></div><nav aria-label="Navegación principal"><Button variant="ghost" asChild><Link to="/login">Iniciar sesión</Link></Button><Button size="lg" asChild className="landing-header-access"><Link to="/registro">Solicitar acceso</Link></Button></nav></div></header>
+  <header className="landing-header"><div className="landing-header-inner landing-container"><div className="landing-brand"><HiloLogo height={44} animated/></div><nav aria-label="Navegación principal"><Button variant="ghost" asChild><Link to="/login">Iniciar sesión</Link></Button><Button size="lg" asChild className="landing-header-access"><Link to="/registro">Solicitar acceso</Link></Button></nav></div></header>
   <main>
    <section className="landing-hero landing-container" aria-labelledby="landing-title">
     <div className="landing-hero-copy"><h1 id="landing-title">Tus notas, tu agenda y tus entrenos, <span>en una sola conversación</span></h1><p className="landing-subtitle">Pregunta como hablarías. Second Brain busca en todas tus herramientas, te responde citando de dónde sale cada dato y te avisa si dos fuentes no coinciden.</p><div className="landing-hero-access"><AccessButton className="landing-hero-cta"/><p className="landing-trial">7 días de prueba · Sin tarjeta</p></div></div>
