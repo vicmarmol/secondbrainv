@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { alertBody, alertHintLine, alertText, alertVisual, draftHours, draftTitle, introIsFaithful, lastSaid, onlyHere, overlapsAny, replyHelp, replyStep, templateIntro, weekQuestionMetric, type AlertState } from './alert-chat';
+import { NO_RULE_CHANGE, alertHintLine, alertNotes, alertText, alertVisual, changeText, draftExpired, draftHours, draftLabel, draftTitle, eventsDraft, headline, introIsFaithful, lastSaid, onlyHere, overlapsAny, proposalsOf, replyHelp, replyStep, templateIntro, threadWeeks, unplacedNote, weekLabel, weekQuestionMetric, type AlertState } from './alert-chat';
 import { actionText, readAction, type ChatAction } from './chat-action';
 import { visualFootnote } from './chat-visual';
 import { durationText } from './event-draft';
-import { stepsAlert, trainingAlert, type AlertResult } from './alerts';
+import { ruleSummary, stepsAlert, trainingAlert, type AlertResult, type RuleInput } from './alerts';
 import { DEFAULT_GOAL_SETTINGS, firstGap, weeklyTraining } from './goals';
 
 // Friday 11 December 2026, 12:00 in Spain; one session done on Monday, three by now the week before.
@@ -14,32 +14,38 @@ const week = (target: number, avoid = {}, done = DONE) => trainingAlert('6 entre
 const state = (result: AlertResult, extra: Partial<AlertState> = {}): AlertState => ({ result, week: '2026-12-07', weekTarget: null, skipDays: [], blocked: [], pending: null, pendingTarget: null, ...extra });
 const STEPS = stepsAlert('70.000 pasos por semana', { target: 70_000, reminderDays: [1], reminderTime: '08:00' }, [{ day: '2026-12-07', steps: 8000 }, { day: '2026-12-08', steps: 6000 }], NOW, null);
 const WALK = { start: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:45:00.000Z' };
-const reply = (intent: 'anadir' | 'cambiar' | 'objetivo' | 'si' | 'no' | 'otra', extra = {}) => ({ intent, days: [], slots: [], target: 0, ...extra });
+const reply = (intent: 'anadir' | 'cambiar' | 'objetivo' | 'regla' | 'si' | 'no' | 'otra', extra = {}) => ({ intent, days: [], slots: [], target: 0, rule: NO_RULE_CHANGE, ...extra });
+const RULE: RuleInput = { metric: 'entrenos', settings: DEFAULT_GOAL_SETTINGS };
 
-describe('texto del aviso', () => {
- it('por detrás en entrenos: propone los huecos y pregunta si los añade al calendario', () => {
+describe('mensaje de una comprobación', () => {
+ it('por detrás en entrenos: titular calculado, sin «es viernes», y los huecos van en el borrador, no en el texto', () => {
   const behind = week(6);
   expect(behind.onPace).toBe(false);
+  expect(headline(behind)).toBe('Vas 2 entrenos por detrás');
   const text = alertText(templateIntro(behind), behind);
-  expect(text).toContain('llevas 1 de 6 entrenos');
-  expect(text).toContain('llevabas 3');
-  expect(text).toContain('- viernes, 11 de diciembre, 18:00–19:00');
-  expect(text.endsWith('¿Los añado a tu calendario?')).toBe(true);
+  expect(text.startsWith('**Vas 2 entrenos por detrás**\n\n')).toBe(true);
+  expect(text).toContain('Llevas 1 de 6 entrenos');
+  expect(text).not.toMatch(/viernes|[?¿]/);
+  expect(draftLabel(behind)).toBe('Te he buscado 5 huecos');
+  const fewer = week(6, { skipDays: ['2026-12-11'] });
+  expect(draftLabel(fewer)).toBe('Te he buscado 4 huecos');
+  expect(unplacedNote(fewer)).toBe('1 entreno no cabe');
+  expect(eventsDraft('entrenos', proposalsOf(fewer), [{ id: 'c', label: 'Personal' }])).toMatchObject({ status: 'pending', draft: { title: 'Entreno · Second Brain', calendarId: 'c', events: [{ date: '2026-12-12', start: '08:00', end: '09:00' }, {}, {}, {}] } });
  });
- it('a ritmo: solo ánimo, sin huecos ni preguntas', () => {
+ it('a ritmo: solo titular y frase, sin notas ni borrador', () => {
   const fine = week(1);
   expect(fine.onPace).toBe(true);
-  expect(alertBody(fine)).toBe('');
-  expect(alertText(templateIntro(fine), fine)).not.toMatch(/[?¿]/);
+  expect(headline(fine)).toBe('Objetivo cumplido, 1 de 1');
+  expect(headline(week(6, {}, [...DONE, '2026-12-08T18:00:00Z', '2026-12-09T18:00:00Z', '2026-12-10T18:00:00Z']))).toBe('Vas a ritmo, 4 de 6');
+  expect(alertNotes(fine)).toBe('');
+  expect(proposalsOf(fine)).toEqual([]);
  });
- it('por detrás en pasos: da la media diaria que necesita', () => {
-  const steps = stepsAlert('70.000 pasos por semana', { target: 70_000, reminderDays: [1], reminderTime: '08:00' }, [{ day: '2026-12-07', steps: 8000 }, { day: '2026-12-08', steps: 6000 }], NOW, null);
-  expect(alertBody(steps)).toBe('Te faltan 56.000 pasos: unos 18.700 al día hasta el domingo.');
- });
- it('por detrás en pasos con hueco libre: propone el paseo y termina con la pregunta', () => {
-  const text = alertBody({ ...STEPS, walk: WALK });
-  expect(text).toContain('viernes, 11 de diciembre, 18:00–18:45');
-  expect(text.endsWith('¿Te bloqueo un paseo de 45 min hoy o mañana?')).toBe(true);
+ it('por detrás en pasos: titular, media diaria y el paseo en el borrador', () => {
+  expect(headline(STEPS)).toBe('Vas 26.000 pasos por detrás');
+  expect(alertNotes(STEPS)).toBe('Te faltan 56.000 pasos: unos 18.700 al día hasta el domingo.');
+  const walk = { ...STEPS, walk: WALK };
+  expect(draftLabel(walk)).toBe('Te he buscado un hueco para un paseo de 45 min');
+  expect(eventsDraft('pasos', proposalsOf(walk), [])).toMatchObject({ draft: { title: 'Paseo · Second Brain', events: [{ date: '2026-12-11', start: '18:00', end: '18:45' }] } });
  });
  it('si Garmin no se pudo sincronizar, el pie dice desde cuándo son los datos', () => {
   const stale = alertVisual({ ...week(6), garminStale: true });
@@ -62,7 +68,7 @@ describe('paseo de una regla de pasos', () => {
  it('no propone nada si no hay hueco hoy ni mañana, ni en un día descartado', () => {
   expect(firstGap(DEFAULT_GOAL_SETTINGS, [], NOW, 45, { skipDays: ['2026-12-11', '2026-12-12'] })).toBeNull();
  });
- it('«sí» tras la pregunta pide el borrador; sin paseo propuesto no hay nada que añadir', () => {
+ it('«sí» con el borrador esperando pide el borrador; sin paseo propuesto no hay nada que añadir', () => {
   expect(replyStep(state({ ...STEPS, walk: WALK }, { pending: 'calendar' }), reply('si'), '2026-12-07')).toEqual({ kind: 'drafts' });
   expect(replyStep(state(STEPS), reply('anadir'), '2026-12-07')).toMatchObject({ kind: 'text' });
   expect(replyStep(state(STEPS), reply('otra'), '2026-12-07')).toEqual({ kind: 'text', text: onlyHere('pasos') });
@@ -93,7 +99,7 @@ describe('borrador único con varios eventos', () => {
 describe('línea de cada conversación en Recibidos', () => {
  it('es lo último que escribió Second Brain: nunca un borrador ni la respuesta del usuario', () => {
   expect(lastSaid([
-   { role: 'assistant', content: 'Es viernes y llevas 1 de 6 entrenos: vas algo por detrás.\n\nTe propongo estos huecos:\n- viernes' },
+   { role: 'assistant', content: '**Vas 2 entrenos por detrás**\n\nLlevas 1 de 6 entrenos.' },
    { role: 'user', content: 'sí, añádelos' },
    { role: 'assistant', content: 'Aquí tienes **el borrador** con los 3 entrenos.' },
    { role: 'assistant', content: 'Borrador de 3 eventos: … Pendiente de confirmar.', action: {} },
@@ -104,16 +110,17 @@ describe('línea de cada conversación en Recibidos', () => {
 describe('texto redactado por la IA', () => {
  const behind = week(6);
  it('se acepta si solo usa las cifras calculadas', () => {
-  expect(introIsFaithful('Ya es viernes y llevas 1 de 6 entrenos. La semana pasada a estas alturas ibas por 3, así que vas 2 por detrás. ¡Ánimo, que aún hay margen!', behind)).toBe(true);
+  expect(introIsFaithful('Llevas 1 de 6 entrenos y la semana pasada a estas alturas ibas por 3. ¡Ánimo, que aún hay margen!', behind)).toBe(true);
  });
  it('se descarta si inventa o cambia una cifra, en dígitos o en palabras', () => {
-  expect(introIsFaithful('Es viernes y llevas 2 de 6 entrenos, vas un poco por detrás pero bien.', { ...behind, done: 1, previousByNow: 3, remaining: 5 })).toBe(true);
-  expect(introIsFaithful('Es viernes y llevas 4 de 6 entrenos, vas un poco por detrás pero bien.', behind)).toBe(false);
-  expect(introIsFaithful('Es viernes y llevas 1 de 6 entrenos: te quedan cuatro por hacer esta semana.', behind)).toBe(false);
-  expect(introIsFaithful('Es viernes y llevas 1 de 6 entrenos, un 17% del objetivo de la semana.', behind)).toBe(false);
+  expect(introIsFaithful('Llevas 4 de 6 entrenos, vas un poco por detrás pero bien.', behind)).toBe(false);
+  expect(introIsFaithful('Llevas 1 de 6 entrenos: te quedan cuatro por hacer esta semana.', behind)).toBe(false);
+  expect(introIsFaithful('Llevas 1 de 6 entrenos, un 17% del objetivo de la semana.', behind)).toBe(false);
  });
- it('se descarta si hace preguntas', () => {
-  expect(introIsFaithful('Es viernes y llevas 1 de 6 entrenos. ¿Te animas a salir hoy un rato?', behind)).toBe(false);
+ it('se descarta si hace preguntas o empieza diciendo qué día es', () => {
+  expect(introIsFaithful('Llevas 1 de 6 entrenos. ¿Te animas a salir hoy un rato?', behind)).toBe(false);
+  expect(introIsFaithful('Hoy es viernes y llevas 1 de 6 entrenos, toca apretar un poco.', behind)).toBe(false);
+  expect(introIsFaithful('Es viernes y llevas 1 de 6 entrenos, toca apretar un poco.', behind)).toBe(false);
  });
 });
 
@@ -126,12 +133,13 @@ describe('gráfico del aviso', () => {
   expect(visual.series?.[1]?.values).toEqual([1, 2, 2, 3, 3, 3, 3]);
   expect(visual.series?.[2]).toMatchObject({ dashed: true, values: [0.9, 1.7, 2.6, 3.4, 4.3, 5.1, 6] });
   expect(visual.period).toBe('semana del 7 de diciembre al 13 de diciembre');
+  expect(visual.today).toBe('V');
  });
 });
 
 describe('respuestas en la conversación de un aviso', () => {
  const behind = week(6);
- it('«sí» tras la pregunta del calendario pide los borradores; nada más', () => {
+ it('«sí» con el borrador esperando pide el borrador; nada más', () => {
   expect(replyStep(state(behind, { pending: 'calendar' }), reply('si'), '2026-12-07')).toEqual({ kind: 'drafts' });
   expect(replyStep(state(behind), reply('si'), '2026-12-07')).toEqual({ kind: 'text', text: onlyHere('entrenos') });
  });
@@ -172,9 +180,9 @@ describe('línea de Avisos bajo una respuesta del chat', () => {
   expect(weekQuestionMetric('¿Cuántos km en bici llevo esta semana?')).toBeNull();
   expect(weekQuestionMetric('¿Cuánto dormí esta semana?')).toBeNull();
  });
- it('enlaza a la conversación del aviso si hay regla, o a Reglas si no', () => {
+ it('enlaza a la conversación del aviso si lo hay, o a crear uno si no', () => {
   expect(alertHintLine('abc', true)).toBe('[Tienes un aviso para este objetivo](/avisos?aviso=abc)');
-  expect(alertHintLine(null, false)).toBe('¿Quieres que te avise de cómo vas? [Crea una regla en Avisos](/avisos?tab=reglas)');
+  expect(alertHintLine(null, false)).toBe('¿Quieres que te avise de cómo vas? [Crea un aviso en Avisos](/avisos?nuevo=1)');
  });
 });
 
@@ -196,5 +204,51 @@ describe('hours already in a pending draft', () => {
   expect(plan.proposals.length).toBeGreaterThan(0);
   expect(plan.proposals.some(item => overlapsAny(item, taken))).toBe(false);
   expect(weeklyTraining(DEFAULT_GOAL_SETTINGS, DONE, [], NOW, SYNCED).proposals.some(item => overlapsAny(item, taken))).toBe(true);
+ });
+});
+
+describe('un solo borrador activo por aviso', () => {
+ const behind = week(6);
+ const sunday = behind.proposals.find(item => item.start.startsWith('2026-12-13'))!;
+ it('«el domingo a las 8 no puedo» sustituye el borrador y el mensaje dice qué ha cambiado', () => {
+  const step = replyStep(state(behind, { pending: 'calendar' }), reply('cambiar', { slots: [behind.proposals.indexOf(sunday)] }), '2026-12-07', RULE);
+  expect(step).toMatchObject({ kind: 'change', blocked: [{ start: sunday.start, end: sunday.end }] });
+  const again = week(6, { blocked: [{ start: sunday.start, end: sunday.end }] });
+  expect(changeText(proposalsOf(behind), proposalsOf(again))).toMatch(/^Cambiado: domingo a las \d+:\d\d/);
+  expect(changeText(proposalsOf(behind), proposalsOf(behind))).toBe('Los huecos siguen igual.');
+  expect(changeText(proposalsOf(behind), [])).toBe('No he encontrado otro hueco libre dentro de tus franjas.');
+ });
+ it('un borrador sin confirmar caduca cuando su semana ha terminado', () => {
+  const draft = eventsDraft('entrenos', proposalsOf(behind), [])!;
+  expect(draftExpired(draft, '2026-12-07')).toBe(false);
+  expect(draftExpired(draft, '2026-12-14')).toBe(true);
+  expect(actionText({ ...draft, status: 'replaced' })).toContain('sustituido');
+  expect(actionText({ ...draft, status: 'expired' })).toContain('caducado');
+  expect(draftHours([{ ...draft, status: 'replaced' }, { ...draft, status: 'expired' }], '2026-12-07')).toEqual([]);
+ });
+});
+
+describe('cambiar el aviso desde su conversación', () => {
+ const behind = week(6);
+ it('«cámbialo a 5 entrenos» propone la tarjeta con el cambio, sin guardar nada', () => {
+  expect(replyStep(state(behind), reply('regla', { rule: { ...NO_RULE_CHANGE, target: 5 } }), '2026-12-07', RULE)).toEqual({ kind: 'rule', rule: { metric: 'entrenos', settings: { ...DEFAULT_GOAL_SETTINGS, target: 5 } } });
+  expect(replyStep(state(behind), reply('regla', { rule: { ...NO_RULE_CHANGE, days: [0, 3], time: '07:00', weekdaysFrom: '07:00', weekdaysTo: '09:00' } }), '2026-12-14', RULE)).toEqual({ kind: 'rule', rule: { metric: 'entrenos', settings: { ...DEFAULT_GOAL_SETTINGS, reminderDays: [0, 3], reminderTime: '07:00', weekdays: { from: '07:00', to: '09:00' } } } });
+ });
+ it('no propone un aviso imposible ni uno igual al que ya hay', () => {
+  expect(replyStep(state(behind), reply('regla', { rule: { ...NO_RULE_CHANGE, target: 40 } }), '2026-12-07', RULE)).toMatchObject({ kind: 'text' });
+  expect(replyStep(state(behind), reply('regla', { rule: { ...NO_RULE_CHANGE, target: 6 } }), '2026-12-07', RULE)).toMatchObject({ kind: 'text' });
+ });
+ it('el resumen de la cabecera dice días, hora y franjas', () => {
+  expect(ruleSummary(RULE)).toBe('mar, jue y sáb 8:00 · L–V 18–22 · S–D 8–15');
+  expect(ruleSummary({ metric: 'pasos', settings: { target: 70_000, reminderDays: [0, 1, 2, 3, 4, 5, 6], reminderTime: '19:30' } })).toBe('cada día 19:30');
+ });
+});
+
+describe('semanas de la conversación', () => {
+ it('separa por semanas; las anteriores llevan su resultado para plegarse en una línea', () => {
+  const old = { ...state({ ...week(6), done: 5 }), week: '2026-11-30' };
+  const weeks = threadWeeks([{ createdAt: '2026-12-01T08:00:00Z' }, { createdAt: '2026-12-05T08:00:00Z', alert: old }, { createdAt: '2026-12-11T08:00:00Z', alert: state(week(6)) }, {}], '2026-12-07');
+  expect(weeks.map(item => [item.week, item.current, item.result, item.messages.length])).toEqual([['2026-11-30', false, '5 de 6', 2], ['2026-12-07', true, '1 de 6', 2]]);
+  expect(weekLabel('2026-11-30')).toBe('Semana del 30 nov');
  });
 });
