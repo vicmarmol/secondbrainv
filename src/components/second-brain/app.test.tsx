@@ -45,7 +45,7 @@ describe('chat while initial conversation history is pending', () => {
  beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  mocks.getChatHome.mockResolvedValue({ hasDocuments: true, connectedSources: [], suggestions: [{ kind: 'AGENDA', label: question, autoSend: true }] });
+  mocks.getChatHome.mockResolvedValue({ hasDocuments: true, connectedSources: ['calendar'], suggestions: [{ kind: 'AGENDA', label: question, input: question, sources: ['calendar'] }] });
   mocks.createConversation.mockResolvedValue(undefined);
   mocks.looksLikeEventRequest.mockReturnValue(false);
  });
@@ -66,7 +66,11 @@ describe('chat while initial conversation history is pending', () => {
    mocks.getConversations.mockImplementationOnce(() => history.promise);
    rendered.enterChat();
   }
-  if (entry === 'suggestion') fireEvent.click(await screen.findByRole('button', { name: /Qué tengo mañana/ }));
+  if (entry === 'suggestion') {
+   fireEvent.click(await screen.findByRole('button', { name: /Qué tengo mañana/ }));
+   expect(mocks.sendMessage).not.toHaveBeenCalled();
+   fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
+  }
   else {
    fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: question } });
    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
@@ -97,6 +101,24 @@ describe('chat while initial conversation history is pending', () => {
   renderChat();
   expect(await screen.findByText('Respuesta anterior')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Anterior', pressed: true })).toBeVisible();
+ });
+
+ it.each([
+  { kind: 'AGENDA', label: question, input: question, sources: ['calendar'] },
+  { kind: 'GUARDA', label: 'Guarda una nota en Notion', input: 'Guarda en Notion: ', sources: ['notion'] },
+ ])('only fills and focuses the composer on suggestion selection: $kind', async suggestion => {
+  mocks.getChatHome.mockResolvedValue({ hasDocuments: false, connectedSources: suggestion.sources, suggestions: [suggestion] });
+  mocks.getConversations.mockResolvedValue([]);
+  renderChat();
+  fireEvent.click(await screen.findByRole('button', { name: suggestion.label }));
+  const textbox = screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }) as HTMLTextAreaElement;
+  await waitFor(() => expect(textbox).toHaveFocus());
+  expect(textbox.value).toBe(suggestion.input);
+  expect(textbox.selectionStart).toBe(suggestion.input.length);
+  expect(textbox.selectionEnd).toBe(suggestion.input.length);
+  expect(mocks.sendMessage).not.toHaveBeenCalled();
+  expect(mocks.createConversation).not.toHaveBeenCalled();
+  expect(mocks.saveMessage).not.toHaveBeenCalled();
  });
 });
 

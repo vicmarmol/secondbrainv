@@ -445,7 +445,11 @@
 .empty-chat .composer-sources { gap: 5px; }
 .empty-chat .composer-sources .source-logo svg { width: 16px; height: 16px; }
 .empty-chat .composer-tools > button { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; }
-.empty-chat .suggestions { margin-top: 22px; }
+.empty-chat .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.empty-chat .suggestion { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; width: auto; max-width: 100%; height: auto; min-height: 36px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); box-shadow: none; font-size: 14px; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; }
+.empty-chat .suggestion:hover { border-color: var(--primary); background: var(--accent); }
+.suggestion-sources { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; color: var(--primary); }
+.empty-chat .suggestion > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .empty-chat-footer { flex-shrink: 0; padding: 12px 28px 20px; }
 .empty-chat-footer .source-row { flex-wrap: wrap; gap: 10px; margin-top: 0; font-size: 11px; }
 .empty-chat-footer .source-row a { height: auto; padding: 0; font-size: 11px; }
