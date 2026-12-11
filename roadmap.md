@@ -153,4 +153,4 @@
 - [x] Garmin sincronizado antes de cada comprobación; paseo de 45 min en pasos cuando va por detrás.
 - [x] Comprobado con la cuenta del titular (dos reglas, «sí, añádelos», «sí», escritorio/móvil, claro/oscuro) sin confirmar borradores; conversaciones vaciadas antes y después.
 - [ ] No probado en la app: el pie cuando falla la sincronización de Garmin (cubierto por prueba de reglas) y confirmar un borrador (lo hará el titular).
-- [ ] Pendiente de respuesta del titular: en qué horas buscar el paseo de las reglas de pasos (ahora, las franjas por defecto de entrenos).
+- [x] Horas del paseo confirmadas por el titular: las mismas que los entrenos.
