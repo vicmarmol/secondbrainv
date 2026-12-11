@@ -133,6 +133,7 @@
 - [ ] No pedido todavía: ejecutar los avisos en los días elegidos y crear los eventos propuestos en el calendario.
 
 ## Base visual
+- [x] Evitar estados sin fuentes durante la carga del chat, reservar los espacios y verificar Biblioteca y Conexiones; comprobado con fuentes reales y lecturas retrasadas, sin mover el cuadro de texto.
 - [x] Sustituir solo las sugerencias del chat vacío por píldoras según fuentes conectadas, limpiar títulos y rellenar sin enviar; comprobar en portátil y móvil.
 - [x] Ajustar solo Nueva conversación: saludo personal, subtítulo según fuentes, cuadro central y pie conectado; conservar sugerencias y barra lateral.
 - [x] Unificar DM Sans, colores, botones en píldora, tarjetas de 16 px y cuadro del chat de 24 px sin cambiar estructura ni textos.

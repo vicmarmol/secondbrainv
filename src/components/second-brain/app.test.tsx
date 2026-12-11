@@ -13,7 +13,7 @@ vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/services', () => ({ ...mocks, groupFor: () => 'Hoy', getCurrentEmail: async () => 'prueba@example.com', signOut: vi.fn(), renameConversation: vi.fn(), deleteConversation: vi.fn() }));
 vi.mock('@/services/billing', () => ({ getBilling: async () => ({ freeAccess: false, hasAccess: true, approvalStatus: 'aprobado' }) }));
 vi.mock('@/services/approval', () => ({ pendingApprovalsOptions: { queryKey: ['approvals'], queryFn: async () => [] } }));
-vi.mock('@/services/chat-home', () => ({ getChatHome: () => mocks.getChatHome() }));
+vi.mock('@/services/chat-home', () => ({ getChatHome: () => mocks.getChatHome(), getChatUserName: async () => 'Víctor' }));
 vi.mock('@/services/source-write', () => ({ SAVE_PATTERN: /^guardar /, interpretSaveRequest: vi.fn(), saveToSource: vi.fn() }));
 vi.mock('@/lib/view-as', () => ({ useViewAs: () => null, setViewAs: vi.fn(), viewAsLabel: vi.fn() }));
 vi.mock('./settings', () => ({ SettingsView: () => null }));
@@ -145,6 +145,34 @@ describe('chat while initial conversation history is pending', () => {
   expect(mocks.sendMessage).not.toHaveBeenCalled();
   expect(mocks.createConversation).not.toHaveBeenCalled();
   expect(mocks.saveMessage).not.toHaveBeenCalled();
+ });
+
+ it.each([true, false])('waits for source data before exposing real suggestions: hasDocuments=%s', async hasDocuments => {
+  const home = deferred<{ hasDocuments: boolean; connectedSources: string[]; suggestions: { kind: 'AGENDA'; label: string; input: string; sources: string[] }[] }>();
+  mocks.getChatHome.mockReturnValue(home.promise);
+  mocks.getConversations.mockResolvedValue([]);
+  renderChat();
+  await screen.findByRole('status', { name: 'Cargando tus fuentes' });
+  expect(screen.queryByRole('button', { name: question })).not.toBeInTheDocument();
+  expect(mocks.navigate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: 'Mi pregunta' } });
+  // Unknown document availability is not treated as an empty library.
+  expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled();
+  await act(async () => home.resolve({ hasDocuments, connectedSources: hasDocuments ? ['calendar'] : [], suggestions: hasDocuments ? [{ kind: 'AGENDA', label: question, input: question, sources: ['calendar'] }] : [] }));
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando tus fuentes' })).not.toBeInTheDocument());
+  if (hasDocuments) expect(screen.getByRole('button', { name: question })).toBeEnabled();
+  else expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeDisabled();
+  expect(mocks.navigate).not.toHaveBeenCalled();
+ });
+
+ it('does not interpret a failed source read as an empty library', async () => {
+  mocks.getChatHome.mockRejectedValue(new Error('Read failed'));
+  mocks.getConversations.mockResolvedValue([]);
+  renderChat();
+  await screen.findByRole('alert');
+  expect(mocks.navigate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: 'Mi pregunta' } });
+  expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled();
  });
 });
 
