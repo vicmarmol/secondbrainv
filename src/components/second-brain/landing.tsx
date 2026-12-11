@@ -25,6 +25,13 @@ const benefits = [
  { Icon: TriangleAlert, title: 'Avisa de contradicciones', text: 'Si dos fuentes no coinciden, lo ves' },
 ];
 
+const integrations = [
+ { source: 'notion', name: 'Notion', description: 'Notas, decisiones y bases de datos' },
+ { source: 'drive', name: 'Google Drive', description: 'Documentos, PDF y presentaciones' },
+ { source: 'calendar', name: 'Google Calendar', description: 'Agenda, reuniones y huecos libres' },
+ { source: 'garmin', name: 'Garmin Connect', description: 'Entrenos, sueño, pulso y pasos' },
+];
+
 const steps = [
  { number: '01', title: 'Conecta tus herramientas', text: 'Autoriza Notion en un par de clics' },
  { number: '02', title: 'Pregunta lo que necesites', text: 'En lenguaje natural' },
@@ -39,7 +46,7 @@ export function LandingPage() {
     <div className="landing-hero-copy"><div className="landing-news"><span>Nuevo</span>Ahora también con Google Calendar y Garmin</div><h1 id="landing-title">Tus notas, tu agenda y tus entrenos, <span>en una sola conversación</span></h1><p className="landing-subtitle">Pregunta como hablarías. Second Brain busca en todas tus herramientas, te responde citando de dónde sale cada dato y te avisa si dos fuentes no coinciden.</p><div className="landing-hero-access"><AccessButton className="landing-hero-cta"/><p className="landing-trial">7 días de prueba · Sin tarjeta</p></div></div>
     <ChatExample/>
    </section>
-   <div className="landing-source-band" id="integraciones"><div className="landing-source-strip landing-container" aria-label="Fuentes compatibles"><span>Funciona con</span><span><strong>Notion</strong> <span className="landing-available">(Disponible)</span></span><span><strong>Google Drive</strong> <span className="landing-available">(Disponible)</span></span><span><strong>Google Calendar</strong> <span className="landing-available">(Disponible)</span></span><span><strong>Garmin Connect</strong> <span className="landing-available">(Disponible)</span></span></div></div>
+   <section className="landing-integrations" id="integraciones" aria-labelledby="landing-integrations-title"><div className="landing-container"><div className="landing-integrations-heading"><h2 id="landing-integrations-title">Conecta las herramientas que ya usas</h2><p>Tú eliges qué se indexa. Tus documentos se quedan donde están.</p></div><div className="landing-integration-grid">{integrations.map(({ source, name, description }) => <article className="landing-integration-card" key={source}><SourceLogo source={source} size="lg"/><h3>{name}</h3><p>{description}</p></article>)}</div><p className="landing-integrations-soon">Próximamente: Granola · Dropbox · Gmail</p></div></section>
    <section className="landing-benefits landing-container" aria-label="Beneficios"><div className="landing-section-heading"><h2>Lo que sabes, a una pregunta de distancia</h2></div><div className="landing-benefit-grid">{benefits.map(({ Icon, title, text }) => <article className="landing-benefit" key={title}><span className="landing-benefit-icon"><Icon size={20} aria-hidden="true"/></span><h3>{title}</h3><p>{text}</p></article>)}</div></section>
    <section className="landing-how" id="como-funciona" aria-labelledby="landing-how-title"><div className="landing-container"><div className="landing-section-heading"><h2 id="landing-how-title">Cómo funciona</h2></div><ol className="landing-steps">{steps.map(({ number, title, text }, index) => <li className="landing-step" key={number}><article className="landing-step-card"><span className="landing-step-number">{number}</span><h3>{title}</h3><p>{text}</p></article>{index < steps.length - 1 && <span className="landing-step-arrow" aria-hidden="true"><ArrowRight size={16}/></span>}</li>)}</ol></div></section>
    <section className="landing-close landing-container"><h2>Empieza a recuperar lo que ya sabes</h2><ul className="landing-trust">{[{ Icon: ShieldCheck, text: 'Solo tú ves tus datos' }, { Icon: LockKeyhole, text: 'Credenciales cifradas' }, { Icon: Check, text: 'Tú eliges qué se indexa' }].map(({ Icon, text }, index) => <li key={text}>{index > 0 && <span className="landing-trust-separator" aria-hidden="true">·</span>}<Icon size={14} aria-hidden="true"/><span>{text}</span></li>)}</ul><AccessButton/><p>El acceso se aprueba manualmente</p></section>
