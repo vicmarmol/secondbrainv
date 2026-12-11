@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
  getConversations: vi.fn(), createConversation: vi.fn(), sendMessage: vi.fn(), saveMessage: vi.fn(), discardDraft: vi.fn(), getChatHome: vi.fn(), navigate: vi.fn(),
  looksLikeEventRequest: vi.fn(), interpretEventRequest: vi.fn(), createEventFromDraft: vi.fn(),
 }));
-vi.mock('@tanstack/react-router', () => ({ Link: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => <a onClick={onClick}>{children}</a>, useNavigate: () => mocks.navigate }));
+vi.mock('@tanstack/react-router', () => ({ Link: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => <a onClick={onClick}>{children}</a>, useNavigate: () => mocks.navigate, useRouter: () => null }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/services', () => ({ ...mocks, groupFor: () => 'Hoy', getCurrentEmail: async () => 'prueba@example.com', signOut: vi.fn(), renameConversation: vi.fn(), deleteConversation: vi.fn() }));
 vi.mock('@/services/billing', () => ({ getBilling: async () => ({ freeAccess: false, hasAccess: true, approvalStatus: 'aprobado' }) }));

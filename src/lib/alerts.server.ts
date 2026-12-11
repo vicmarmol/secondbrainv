@@ -1,5 +1,5 @@
 import type { Json } from '@/integrations/supabase/types';
-import { alertText, alertVisual, asksCalendar, readAlertState, type AlertState } from './alert-chat';
+import { alertHintLine, alertText, alertVisual, asksCalendar, readAlertState, type AlertState } from './alert-chat';
 import { ruleInputSchema, ruleTitle, stepsAlert, trainingAlert, type AlertResult, type RuleInput } from './alerts';
 import { madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
@@ -104,8 +104,9 @@ export interface NewMessage { id?: string; role: 'user' | 'assistant'; content: 
 export async function postMessages(db: Db, userId: string, conversationId: string, messages: NewMessage[], unread: boolean): Promise<void> {
  const base = Date.now();
  const { error } = await db.from('messages').insert(messages.map((message, index) => ({
-  ...(message.id ? { id: message.id } : {}), conversation_id: conversationId, user_id: userId, role: message.role, content: message.content, citations: [],
-  created_at: new Date(base + index).toISOString(), ...(message.metadata ? { answer_metadata: message.metadata as unknown as NonNullable<Json> } : {}),
+  // Every row carries the same keys: a batch insert refuses rows of different shapes.
+  id: message.id ?? crypto.randomUUID(), conversation_id: conversationId, user_id: userId, role: message.role, content: message.content, citations: [],
+  created_at: new Date(base + index).toISOString(), answer_metadata: (message.metadata ?? {}) as unknown as NonNullable<Json>,
  })));
  if (error) throw new Error('No se ha podido guardar el mensaje en la conversación.');
  await db.from('conversations').update({ updated_at: new Date(base + messages.length).toISOString(), ...(unread ? { unread: true } : {}) }).eq('id', conversationId).eq('user_id', userId);
@@ -132,4 +133,11 @@ export async function checkRule(db: Db, userId: string, id: string, now = new Da
  const result = await ruleResult(db, userId, rule, now, connected, changes);
  const { writeIntro } = await import('./alert-text.server');
  await postMessages(db, userId, conversationId, [alertMessage(await writeIntro(result), result, week, changes)], true);
+}
+
+/** The line under a chat answer about this week's sessions or steps: the conversation of the newest rule of that metric, or the invitation to create one. */
+export async function alertHint(db: Db, userId: string, metric: RuleInput['metric']): Promise<string> {
+ const { data: rule } = await db.from('alert_rules').select('id').eq('user_id', userId).eq('metric', metric).order('created_at', { ascending: false }).limit(1).maybeSingle();
+ const { data: conversation } = rule ? await db.from('conversations').select('id').eq('user_id', userId).eq('rule_id', rule.id).maybeSingle() : { data: null };
+ return alertHintLine(conversation?.id ?? null, !!rule);
 }

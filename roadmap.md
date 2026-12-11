@@ -131,7 +131,6 @@
 - [x] «Entreno semanal»: máximo 2 entrenos al día, Calendar actualizado al pulsar, cabecera de progreso, gráfico acumulado, huecos con casilla y ajustes plegados.
 - [x] «Entreno semanal»: 2 horas entre entrenos del mismo día, ejecución automática en los días de aviso, conversación semanal en el grupo «Objetivos» con punto azul y respuesta desde el chat.
 - [x] «Objetivos» pasa a «Avisos» con Recibidos y Reglas: reglas en lenguaje natural con borrador (entrenos y pasos), «Entreno semanal» convertido en regla, avisos visuales (cabecera, gráfico, tira de la semana, mensaje, huecos) y punto azul; comprobado con la cuenta del titular en escritorio, móvil, claro y oscuro.
-- [ ] No pedido todavía: comprobaciones automáticas de las reglas (paradas por decisión del titular) y «Añadir al calendario».
 
 ## Base visual
 - [x] Evitar estados sin fuentes durante la carga del chat, reservar los espacios y verificar Biblioteca y Conexiones; comprobado con fuentes reales y lecturas retrasadas, sin mover el cuadro de texto.
@@ -140,3 +139,10 @@
 - [x] Unificar DM Sans, colores, botones en píldora, tarjetas de 16 px y cuadro del chat de 24 px sin cambiar estructura ni textos.
 - [x] Aplicar el degradado únicamente a la portada pública y al chat vacío; comprobar las demás vistas con fondo liso.
 - [x] Crear SourceLogo con SVG oficiales, tres tamaños, nombre opcional y símbolo neutro; usarlo en Nueva conversación, citas, Conexiones y Biblioteca.
+
+## Avisos como conversaciones
+- [x] Recibidos como lista de conversaciones (una por regla) con la vista del chat, texto redactado por IA con cifras de código, gráfico de tres líneas, respuestas (añadir al calendario con borrador, cambiar huecos, objetivo solo de esta semana) y sin grupo «Objetivos».
+- [x] Comprobado con la cuenta del titular: «Comprobar ahora» en las dos reglas, «el viernes no puedo», «sí, añádelos» hasta los borradores (sin confirmar), escritorio/móvil y claro/oscuro.
+- [x] Chat: en preguntas sobre entrenos o pasos de la semana, línea final con enlace al aviso o a Reglas; comprobado con una pregunta real.
+- [ ] No probado en la app: cambiar el objetivo solo para esta semana (cubierto por pruebas de reglas) y confirmar un borrador (lo hará el titular).
+- [ ] No pedido todavía: comprobaciones automáticas de las reglas.

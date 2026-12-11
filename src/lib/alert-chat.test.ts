@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertBody, alertText, alertVisual, introIsFaithful, ONLY_HERE, replyStep, templateIntro, type AlertState } from './alert-chat';
+import { alertBody, alertHintLine, alertText, alertVisual, introIsFaithful, ONLY_HERE, replyStep, templateIntro, weekQuestionMetric, type AlertState } from './alert-chat';
 import { stepsAlert, trainingAlert, type AlertResult } from './alerts';
 import { DEFAULT_GOAL_SETTINGS, weeklyTraining } from './goals';
 
@@ -91,5 +91,21 @@ describe('respuestas en la conversación de un aviso', () => {
  });
  it('un aviso de una semana anterior no cambia nada', () => {
   expect(replyStep(state(behind, { pending: 'calendar' }), reply('si'), '2026-12-14')).toMatchObject({ kind: 'text' });
+ });
+});
+
+describe('línea de Avisos bajo una respuesta del chat', () => {
+ it('solo en preguntas sobre entrenos o pasos de esta semana', () => {
+  expect(weekQuestionMetric('¿Cómo voy con mis entrenos?')).toBe('entrenos');
+  expect(weekQuestionMetric('¿Cuántos entrenos llevo esta semana?')).toBe('entrenos');
+  expect(weekQuestionMetric('¿cuántos pasos llevo esta semana?')).toBe('pasos');
+  expect(weekQuestionMetric('¿Cuántos pasos di ayer?')).toBeNull();
+  expect(weekQuestionMetric('¿Cuántos entrenos hice el mes pasado?')).toBeNull();
+  expect(weekQuestionMetric('¿Cuántos km en bici llevo esta semana?')).toBeNull();
+  expect(weekQuestionMetric('¿Cuánto dormí esta semana?')).toBeNull();
+ });
+ it('enlaza a la conversación del aviso si hay regla, o a Reglas si no', () => {
+  expect(alertHintLine('abc', true)).toBe('[Tienes un aviso para este objetivo](/avisos?aviso=abc)');
+  expect(alertHintLine(null, false)).toBe('¿Quieres que te avise de cómo vas? [Crea una regla en Avisos](/avisos?tab=reglas)');
  });
 });

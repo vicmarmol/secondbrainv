@@ -15,6 +15,7 @@ import { freePlan } from './chat-free';
 import { agendaCalendar, classifyAgenda, resolveAgenda, type AgendaResult } from './chat-agenda.server';
 import { classifyActivities, hasActivities, resolveActivities } from './chat-activities.server';
 import { hasHealth, resolveHealth } from './chat-health.server';
+import { weekQuestionMetric } from './alert-chat';
 
 const inputSchema = z.object({ conversationId: z.string().uuid(), message: z.string().trim().min(1).max(20000), messageId: z.string().uuid() });
 export async function handleChatAnswer(request: Request) {
@@ -69,6 +70,9 @@ export async function handleChatAnswer(request: Request) {
   try { agenda = await resolveAgenda(db, auth.user.id, calendar, plan, now); }
   catch { return Response.json({ error: 'No se ha podido consultar tu agenda. Inténtalo de nuevo.' }, { status: 502 }); }
  }
+ // A question about this week's training sessions or steps keeps its usual Garmin answer and gets one line pointing to «Avisos».
+ const hintMetric = sport?.activities || sport?.health ? weekQuestionMetric(question) : null;
+ const hint = hintMetric ? await import('./alerts.server').then(module => module.alertHint(db, auth.user.id, hintMetric)).catch(() => '') : '';
  if (!agenda && !extracted) return Response.json({ error: 'No se han podido extraer los temas de tu pregunta. Inténtalo de nuevo.' }, { status: 502 });
  if (extracted) ({ query: searchQuery, focus } = extracted);
  // Chunks come from the whole library; documents are only the grouping used for citations.
@@ -143,6 +147,7 @@ export async function handleChatAnswer(request: Request) {
     // Events read straight from Google are not in the Library: the text says where they come from, and nothing is cited.
     if (agenda?.live) answer = { ...answer, document_ids: [] };
    }
+   if (hint) { answer = { ...answer, text: `${answer.text}\n\n${hint}` }; emit({ type: 'text', text: answer.text }); }
      const metadata = { retrieved: docs, conflicts: answer.conflicts, difference: answer.difference, standalone_question: question, search_attempts: retrieval.attempts, focus: focusMode, ...(agenda ? { agenda: agenda.audit } : {}), ...(agenda?.visual ? { visual: agenda.visual } : {}), run_id: run.getRunId() ?? null };
    const { data: saved, error } = await db.from('messages').insert({ conversation_id: conversationId, role: 'assistant', content: answer.text, citations: answer.document_ids.map(document_id => ({ document_id })), answer_metadata: metadata as unknown as NonNullable<Json> }).select('id').single();
    if (error || !saved) throw new Error('La respuesta no se ha podido guardar.');

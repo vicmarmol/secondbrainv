@@ -151,3 +151,19 @@ export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: st
  const note = days.length ? `Entendido, sin ${days.length === 1 ? 'el' : 'los'} ${list(days.map(day => WEEKDAY_NAMES[day] ?? ''))}.` : 'Entendido, busco otra hora.';
  return { kind: 'change', skipDays: [...new Set([...state.skipDays, ...days.map(day => addDays(state.week, day))])], blocked: [...state.blocked, ...slots], note };
 }
+
+const OTHER_PERIOD = /\b(ayer|anteayer|hoy|manana|mes|meses|ano|anos|trimestre|semanas|semana pasada|semana anterior|ultima semana|ultimos|ultimas|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|20\d\d)\b/;
+const PROGRESS = /\b(como voy|que tal voy|voy bien|llevo|me quedan|me faltan|objetivo)\b/;
+/**
+ * The metric of a chat question about this week's training sessions or steps, the only questions that get the line
+ * pointing to «Avisos» under their answer; null for anything else (other periods, other data).
+ */
+export function weekQuestionMetric(question: string): Metric | null {
+ const text = plain(question).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ');
+ const metric: Metric | null = /\bpasos\b/.test(text) ? 'pasos' : /\bentren/.test(text) ? 'entrenos' : null;
+ if (!metric || OTHER_PERIOD.test(text)) return null;
+ return /\b(esta|la) semana\b/.test(text) || PROGRESS.test(text) ? metric : null;
+}
+/** The short line added under such an answer: where the alert of that goal is, or where to create its rule. */
+export const alertHintLine = (conversationId: string | null, hasRule: boolean) => conversationId ? `[Tienes un aviso para este objetivo](/avisos?aviso=${conversationId})`
+ : hasRule ? '[Tienes un aviso para este objetivo](/avisos?tab=reglas)' : '¿Quieres que te avise de cómo vas? [Crea una regla en Avisos](/avisos?tab=reglas)';
