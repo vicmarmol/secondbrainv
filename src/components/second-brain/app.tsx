@@ -96,7 +96,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
    }
    setConversations(data);
    if (view === 'chat') {
-    const destination: ChatDestination = pendingChatDestination ?? { kind: 'last' };
+    const destination: ChatDestination = pendingChatDestination ?? { kind: 'new' };
     pendingChatDestination = null;
     const id = destination.kind === 'new' ? null : destination.kind === 'conversation'
      ? data.some(conversation => conversation.id === destination.id) ? destination.id : null

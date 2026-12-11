@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
  getConversations: vi.fn(), createConversation: vi.fn(), sendMessage: vi.fn(), saveMessage: vi.fn(), discardDraft: vi.fn(), getChatHome: vi.fn(), navigate: vi.fn(),
  looksLikeEventRequest: vi.fn(), interpretEventRequest: vi.fn(), createEventFromDraft: vi.fn(),
 }));
-vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>, useNavigate: () => mocks.navigate }));
+vi.mock('@tanstack/react-router', () => ({ Link: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => <a onClick={onClick}>{children}</a>, useNavigate: () => mocks.navigate }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/services', () => ({ ...mocks, groupFor: () => 'Hoy', getCurrentEmail: async () => 'prueba@example.com', signOut: vi.fn(), renameConversation: vi.fn(), deleteConversation: vi.fn() }));
 vi.mock('@/services/billing', () => ({ getBilling: async () => ({ freeAccess: false, hasAccess: true, approvalStatus: 'aprobado' }) }));
@@ -95,12 +95,38 @@ describe('chat while initial conversation history is pending', () => {
   expect(localStorage.getItem('second-brain.last-conversation')).toBe(saved?.id);
  });
 
- it('still restores the last conversation when no question was sent', async () => {
+ it('starts empty on app entry even with a remembered conversation', async () => {
   mocks.getConversations.mockResolvedValue([oldConversation]);
   localStorage.setItem('second-brain.last-conversation', 'old');
   renderChat();
+  await screen.findByRole('button', { name: 'Anterior', pressed: false });
+  expect(screen.queryByText('Respuesta anterior')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' })).toHaveValue('');
+  expect(mocks.createConversation).not.toHaveBeenCalled();
+  expect(localStorage.getItem('second-brain.last-conversation')).toBe('old');
+ });
+
+ it('still opens the last conversation from Chat and clears it from Nueva conversación', async () => {
+  mocks.getConversations.mockResolvedValue([oldConversation]);
+  localStorage.setItem('second-brain.last-conversation', 'old');
+  renderChat();
+  await screen.findByRole('button', { name: 'Anterior', pressed: false });
+  fireEvent.click(screen.getByText('Chat', { selector: 'a' }));
   expect(await screen.findByText('Respuesta anterior')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Anterior', pressed: true })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva conversación' }));
+  expect(screen.queryByText('Respuesta anterior')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' })).toHaveValue('');
+ });
+
+ it('honors an explicit Chat destination when entering from another app screen', async () => {
+  mocks.getConversations.mockResolvedValue([oldConversation]);
+  localStorage.setItem('second-brain.last-conversation', 'old');
+  const rendered = renderChat('connections');
+  await screen.findByText('Anterior', { selector: 'a span' });
+  fireEvent.click(screen.getByText('Chat', { selector: 'a' }));
+  rendered.enterChat();
+  expect(await screen.findByText('Respuesta anterior')).toBeVisible();
  });
 
  it.each([
@@ -190,6 +216,7 @@ describe('creating from the chat happens inside the conversation', () => {
  it('shows a reopened pending draft ready to save or discard', async () => {
   mocks.getConversations.mockResolvedValue([{ id: 'c1', title: request, group: 'Hoy', messages: [{ id: 'u1', role: 'user', content: request, citations: [] }, { id: 'a1', role: 'assistant', content: 'Borrador', citations: [], action: { type: 'event', status: 'pending', draft } }] }]);
   renderChat();
+  fireEvent.click(await screen.findByRole('button', { name: request, pressed: false }));
   expect(await screen.findByRole('region', { name: 'Borrador de evento' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Descartar' })).toBeEnabled();
