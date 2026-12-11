@@ -281,6 +281,13 @@
       "when": 1796859772082,
       "tag": "0039_goal_conversations_and_auto_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796986543214,
+      "tag": "0040_alert_rules_and_alerts",
+      "breakpoints": true
     }
   ]
 }

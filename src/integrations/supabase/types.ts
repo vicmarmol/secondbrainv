@@ -14,6 +14,76 @@ export type Database = {
   }
   public: {
     Tables: {
+      alert_rules: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          metric: string
+          settings: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          metric: string
+          settings: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          metric?: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      alerts: {
+        Row: {
+          created_at: string
+          id: string
+          read: boolean
+          result: NonNullable<Json>
+          rule_id: string
+          trigger: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          read?: boolean
+          result: NonNullable<Json>
+          rule_id: string
+          trigger?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          read?: boolean
+          result?: NonNullable<Json>
+          rule_id?: string
+          trigger?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alerts_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "alert_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_trials: {
         Row: {
           ends_at: string

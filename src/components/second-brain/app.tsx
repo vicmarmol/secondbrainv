@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Brain, Plus, MessageSquare, Library, Plug, ChevronRight, ArrowUp, Menu, X, ExternalLink, FileText, Pencil, Trash2, Check, Settings, CreditCard, LogOut, Target } from 'lucide-react';
+import { Brain, Plus, MessageSquare, Library, Plug, ChevronRight, ArrowUp, Menu, X, ExternalLink, FileText, Pencil, Trash2, Check, Settings, CreditCard, LogOut, Target, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -16,7 +16,8 @@ import { AssistantMessage, formatDate } from './message';
 import { AssistantMarkdown } from './assistant-markdown';
 import { LibraryView } from './library';
 import { BillingView } from './billing';
-import { GoalsView } from './goals';
+import { AlertsView } from './alerts';
+import { getUnreadAlerts } from '@/services/alerts';
 import { SyncIndicator } from './sync-indicator';
 import { ActionMessage } from './action-message';
 import { interpretSaveRequest, SAVE_PATTERN } from '@/services/source-write';
@@ -47,7 +48,7 @@ function rememberLastConversation(id: string) {
  catch { /* Storage can be unavailable without blocking chat navigation. */ }
 }
 
-export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 'connections' | 'settings' | 'billing' | 'goals' }) {
+export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 'connections' | 'settings' | 'billing' | 'alerts' }) {
  const [dark, setDark] = useState(false);
  const [mobile, setMobile] = useState(false);
  const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -78,6 +79,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  const textareaRef = useRef<HTMLTextAreaElement>(null);
  const messages = conversations.find(c => c.id === active)?.messages ?? [];
  const homeQuery = useQuery({ queryKey: ['chat-home'], queryFn: getChatHome, enabled: view === 'chat' && !active, refetchOnWindowFocus: false });
+ const unreadAlerts = useQuery({ queryKey: ['alerts-unread'], queryFn: getUnreadAlerts, refetchOnWindowFocus: false });
  const nameQuery = useQuery({ queryKey: ['chat-user-name'], queryFn: getChatUserName, enabled: view === 'chat', staleTime: Infinity });
  const home = homeQuery.data;
  const homeLoading = !home && !homeQuery.isError;
@@ -206,7 +208,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
   try { await deleteConversation(c.id); setConversations(prev => prev.filter(x => x.id !== c.id)); if (active === c.id) newChat(); }
   catch (e) { toast.error((e as Error).message); }
  }
- const title = view === 'chat' ? 'Chat' : view === 'library' ? 'Biblioteca' : view === 'settings' ? 'Ajustes' : view === 'billing' ? 'Suscripción' : view === 'goals' ? 'Objetivos' : 'Conexiones';
+ const title = view === 'chat' ? 'Chat' : view === 'library' ? 'Biblioteca' : view === 'settings' ? 'Ajustes' : view === 'billing' ? 'Suscripción' : view === 'alerts' ? 'Avisos' : 'Conexiones';
  const historyRow = (c: Conversation) => {
   const goal = c.kind === 'objetivo';
   const mark = goal ? <Target size={13}/> : <MessageSquare size={13}/>;
@@ -238,7 +240,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  <aside className={`sidebar ${mobile ? 'mobile-open' : ''}`}>
   <Link to="/chat" className="brand" aria-label="Second Brain: abrir Chat" onClick={openLastChat}><span className="brand-mark"><Brain size={21}/></span>Second Brain</Link>
   <Button variant="ghost" className="new-chat" onClick={newChat} asChild={view !== 'chat'}>{view === 'chat' ? <><Plus/>Nueva conversación</> : <Link to="/chat"><Plus/>Nueva conversación</Link>}</Button>
-  <nav aria-label="Navegación principal"><Button variant="ghost" className="nav-item" data-active={view === 'chat'} asChild><Link to="/chat" onClick={openLastChat}><MessageSquare/>Chat{view === 'chat' && <span className="nav-tail"/>}</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'goals'} asChild><Link to="/objetivos" onClick={() => setMobile(false)}><Target/>Objetivos</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'library'} asChild><Link to="/biblioteca" onClick={() => setMobile(false)}><Library/>Biblioteca</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'connections'} asChild><Link to="/conexiones" onClick={() => setMobile(false)}><Plug/>Conexiones</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'settings'} asChild><Link to="/ajustes" onClick={() => setMobile(false)}><Settings/>Ajustes{isAdmin && !viewAs && !!approvals.data?.length && <span className="ml-auto text-xs font-semibold text-primary" aria-label={`${approvals.data.length} solicitudes pendientes`}>{approvals.data.length}</span>}</Link></Button></nav>
+  <nav aria-label="Navegación principal"><Button variant="ghost" className="nav-item" data-active={view === 'chat'} asChild><Link to="/chat" onClick={openLastChat}><MessageSquare/>Chat{view === 'chat' && <span className="nav-tail"/>}</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'alerts'} asChild><Link to="/avisos" onClick={() => setMobile(false)}><Bell/>Avisos{(unreadAlerts.data ?? 0) > 0 && <span className="nav-unread" role="img" aria-label="Hay avisos sin leer"/>}</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'library'} asChild><Link to="/biblioteca" onClick={() => setMobile(false)}><Library/>Biblioteca</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'connections'} asChild><Link to="/conexiones" onClick={() => setMobile(false)}><Plug/>Conexiones</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'settings'} asChild><Link to="/ajustes" onClick={() => setMobile(false)}><Settings/>Ajustes{isAdmin && !viewAs && !!approvals.data?.length && <span className="ml-auto text-xs font-semibold text-primary" aria-label={`${approvals.data.length} solicitudes pendientes`}>{approvals.data.length}</span>}</Link></Button></nav>
   <div className="history">
    {!loading && goalHistory.length > 0 && <div className="history-goals" role="group" aria-label="Conversaciones de objetivos"><div className="history-label">Objetivos</div>{goalHistory.map(historyRow)}</div>}
    <div className="history-label">Conversaciones recientes</div>
@@ -250,7 +252,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
   <div className="sidebar-bottom"><Button variant="ghost" className="nav-item" data-active={view === 'billing'} asChild><Link to="/suscripcion" onClick={() => setMobile(false)}><CreditCard/>Suscripción</Link></Button><div className="profile"><div className="avatar">{(email ?? '?').slice(0, 2).toUpperCase()}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-medium" title={email ?? undefined}>{email ?? '…'}</div><div className="text-[10px] text-muted-foreground mt-1">Espacio personal</div></div><Button variant="ghost" size="icon" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={logout}><LogOut/></Button></div></div>
  </aside>
  <main className={`workspace ${citation ? 'preview-open' : ''}`}><header className="topbar"><div className="breadcrumb"><Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir menú" onClick={() => setMobile(!mobile)}>{mobile ? <X/> : <Menu/>}</Button><span>Mi espacio</span><ChevronRight size={12}/><span className="text-foreground font-medium">{title}</span></div><div className="top-status"><SyncIndicator loading={view === 'chat' && !messages.length && homeLoading}/></div></header>
- {view === 'billing' ? <BillingView/> : view === 'goals' ? <GoalsView onRun={() => { getConversations().then(setConversations).catch(() => {}); }}/> : view === 'library' ? <LibraryView/> : view === 'settings' ? <SettingsView admin={isAdmin && !viewAs} dark={dark} onDarkChange={setDark} pendingCount={approvals.data?.length ?? 0}/> : view === 'connections' ? <ConnectionsView/> : view !== 'chat' ? <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><h1>{title}</h1><p>Tus fuentes de información, en un solo lugar.</p><span className="text-xs text-muted-foreground">Disponible en la siguiente etapa del prototipo</span><div className="mt-7"><Button variant="outline" asChild><Link to="/">Volver al chat</Link></Button></div></div> : <>
+ {view === 'billing' ? <BillingView/> : view === 'alerts' ? <AlertsView/> : view === 'library' ? <LibraryView/> : view === 'settings' ? <SettingsView admin={isAdmin && !viewAs} dark={dark} onDarkChange={setDark} pendingCount={approvals.data?.length ?? 0}/> : view === 'connections' ? <ConnectionsView/> : view !== 'chat' ? <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><h1>{title}</h1><p>Tus fuentes de información, en un solo lugar.</p><span className="text-xs text-muted-foreground">Disponible en la siguiente etapa del prototipo</span><div className="mt-7"><Button variant="outline" asChild><Link to="/">Volver al chat</Link></Button></div></div> : <>
  <div className="chat-body" ref={bodyRef}>
  {!messages.length ? <section className="empty-chat" aria-busy={homeLoading}><div className="empty-chat-center"><h1>{userName ? `¿Qué quieres saber hoy, ${userName}?` : '¿Qué quieres saber hoy?'}</h1><div className="intro">{homeLoading ? <Skeleton className="chat-subtitle-skeleton" role="status" aria-label="Cargando tus fuentes"/> : homeQuery.isError && !home ? <span role="alert">No se han podido cargar tus fuentes.</span> : welcomeSubtitle}</div>{composer}{suggestions}</div></section> : <div className="messages">{messages.map(m => m.role === 'user' ? <div key={m.id} className="user-message">{m.content}</div> : m.goal ? <GoalMessage key={m.id} result={m.goal}/> : m.action ? <ActionMessage key={m.id} message={m} action={m.action} onResult={action => { if (active) setAction(active, m.id, action); }}/> : <AssistantMessage key={m.id} message={m} animate={animatedIds.includes(m.id)} onCitation={setCitation} onFeedback={value => setConversations(prev => prev.map(c => c.id === active ? { ...c, messages: c.messages.map(item => item.id === m.id ? { ...item, feedback: item.feedback === value ? undefined : value } : item) } : c))}/>)}{pending === active && <div className="assistant-message" role="status"><div className="assistant-heading"><Brain size={19} className="text-primary"/>{reading ? 'Un momento…' : 'Buscando en tus fuentes…'}</div><AssistantMarkdown content={partial}/><div className="loading-dots"><span/><span/><span/></div></div>}</div>}
  </div>

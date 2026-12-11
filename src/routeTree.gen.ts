@@ -18,6 +18,7 @@ import { Route as PrivacidadRouteImport } from './routes/privacidad'
 import { Route as RegistroRouteImport } from './routes/registro'
 import { Route as AuthenticatedAjustesRouteImport } from './routes/_authenticated/ajustes'
 import { Route as AuthenticatedAprobacionRouteImport } from './routes/_authenticated/aprobacion'
+import { Route as AuthenticatedAvisosRouteImport } from './routes/_authenticated/avisos'
 import { Route as AuthenticatedBibliotecaRouteImport } from './routes/_authenticated/biblioteca'
 import { Route as AuthenticatedBienvenidaRouteImport } from './routes/_authenticated/bienvenida'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
@@ -74,6 +75,11 @@ const AuthenticatedAjustesRoute = AuthenticatedAjustesRouteImport.update({
 const AuthenticatedAprobacionRoute = AuthenticatedAprobacionRouteImport.update({
   id: '/aprobacion',
   path: '/aprobacion',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAvisosRoute = AuthenticatedAvisosRouteImport.update({
+  id: '/avisos',
+  path: '/avisos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedBibliotecaRoute = AuthenticatedBibliotecaRouteImport.update({
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/registro': typeof RegistroRoute
   '/ajustes': typeof AuthenticatedAjustesRoute
   '/aprobacion': typeof AuthenticatedAprobacionRoute
+  '/avisos': typeof AuthenticatedAvisosRoute
   '/biblioteca': typeof AuthenticatedBibliotecaRoute
   '/bienvenida': typeof AuthenticatedBienvenidaRoute
   '/chat': typeof AuthenticatedChatRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/registro': typeof RegistroRoute
   '/ajustes': typeof AuthenticatedAjustesRoute
   '/aprobacion': typeof AuthenticatedAprobacionRoute
+  '/avisos': typeof AuthenticatedAvisosRoute
   '/biblioteca': typeof AuthenticatedBibliotecaRoute
   '/bienvenida': typeof AuthenticatedBienvenidaRoute
   '/chat': typeof AuthenticatedChatRoute
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/registro': typeof RegistroRoute
   '/_authenticated/ajustes': typeof AuthenticatedAjustesRoute
   '/_authenticated/aprobacion': typeof AuthenticatedAprobacionRoute
+  '/_authenticated/avisos': typeof AuthenticatedAvisosRoute
   '/_authenticated/biblioteca': typeof AuthenticatedBibliotecaRoute
   '/_authenticated/bienvenida': typeof AuthenticatedBienvenidaRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/registro'
     | '/ajustes'
     | '/aprobacion'
+    | '/avisos'
     | '/biblioteca'
     | '/bienvenida'
     | '/chat'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/registro'
     | '/ajustes'
     | '/aprobacion'
+    | '/avisos'
     | '/biblioteca'
     | '/bienvenida'
     | '/chat'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/registro'
     | '/_authenticated/ajustes'
     | '/_authenticated/aprobacion'
+    | '/_authenticated/avisos'
     | '/_authenticated/biblioteca'
     | '/_authenticated/bienvenida'
     | '/_authenticated/chat'
@@ -372,6 +384,13 @@ declare module '@tanstack/react-router' {
       path: '/aprobacion'
       fullPath: '/aprobacion'
       preLoaderRoute: typeof AuthenticatedAprobacionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/avisos': {
+      id: '/_authenticated/avisos'
+      path: '/avisos'
+      fullPath: '/avisos'
+      preLoaderRoute: typeof AuthenticatedAvisosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/biblioteca': {
@@ -471,6 +490,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAjustesRoute: typeof AuthenticatedAjustesRoute
   AuthenticatedAprobacionRoute: typeof AuthenticatedAprobacionRoute
+  AuthenticatedAvisosRoute: typeof AuthenticatedAvisosRoute
   AuthenticatedBibliotecaRoute: typeof AuthenticatedBibliotecaRoute
   AuthenticatedBienvenidaRoute: typeof AuthenticatedBienvenidaRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
@@ -483,6 +503,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAjustesRoute: AuthenticatedAjustesRoute,
   AuthenticatedAprobacionRoute: AuthenticatedAprobacionRoute,
+  AuthenticatedAvisosRoute: AuthenticatedAvisosRoute,
   AuthenticatedBibliotecaRoute: AuthenticatedBibliotecaRoute,
   AuthenticatedBienvenidaRoute: AuthenticatedBienvenidaRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,

@@ -130,7 +130,8 @@
 - [x] Sección «Objetivos» con «Entreno semanal»: ajustes guardados, «¿Cómo voy?» (progreso, comparación, gráfico y huecos) y ejecuciones guardadas.
 - [x] «Entreno semanal»: máximo 2 entrenos al día, Calendar actualizado al pulsar, cabecera de progreso, gráfico acumulado, huecos con casilla y ajustes plegados.
 - [x] «Entreno semanal»: 2 horas entre entrenos del mismo día, ejecución automática en los días de aviso, conversación semanal en el grupo «Objetivos» con punto azul y respuesta desde el chat.
-- [ ] No pedido todavía: ejecutar los avisos en los días elegidos y crear los eventos propuestos en el calendario.
+- [x] «Objetivos» pasa a «Avisos» con Recibidos y Reglas: reglas en lenguaje natural con borrador (entrenos y pasos), «Entreno semanal» convertido en regla, avisos visuales (cabecera, gráfico, tira de la semana, mensaje, huecos) y punto azul; comprobado con la cuenta del titular en escritorio, móvil, claro y oscuro.
+- [ ] No pedido todavía: comprobaciones automáticas de las reglas (paradas por decisión del titular) y «Añadir al calendario».
 
 ## Base visual
 - [x] Evitar estados sin fuentes durante la carga del chat, reservar los espacios y verificar Biblioteca y Conexiones; comprobado con fuentes reales y lecturas retrasadas, sin mover el cuadro de texto.
