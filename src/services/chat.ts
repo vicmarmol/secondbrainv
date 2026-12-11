@@ -5,6 +5,7 @@ import { removedDocument, toDocument, type RemovedSnapshot } from './library';
 import { conversationTitle } from '@/lib/conversation';
 import { readVisual } from '@/lib/chat-visual';
 import { actionText, OPEN_STATUSES, readAction, type ChatAction } from '@/lib/chat-action';
+import { readAlertState, readRuleDraft } from '@/lib/alert-chat';
 
 const madridDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
@@ -39,7 +40,7 @@ async function loadConversations(kind: 'chat' | 'aviso'): Promise<Conversation[]
  const ids = [...new Set((msgs.data ?? []).flatMap(m => ((m.citations as unknown as StoredCitation[] | null) ?? []).map(c => c.document_id)))];
  const docs = ids.length ? (await supabase.from('documents').select('*').or(`id.in.(${ids.join(',')}),external_id.in.(${ids.join(',')})`)).data ?? [] : [];
  const byId = new Map(docs.flatMap(d => [[d.id, toDocument(d)], [d.external_id, toDocument(d)]] as const));
- return (convs.data ?? []).map(c => ({ id: c.id, title: c.title, group: groupFor(c.updated_at), updatedAt: c.updated_at, kind, unread: c.unread, ...metricOf(c.rule_id), messages: (msgs.data ?? []).filter(m => m.conversation_id === c.id).map(m => ({ id: m.id, role: m.role, content: m.content, ...readMetadata(m.answer_metadata), citations: ((m.citations as unknown as StoredCitation[] | null) ?? []).flatMap(s => resolveCitation(s, byId)) })) }));
+ return (convs.data ?? []).map(c => ({ id: c.id, title: c.title, group: groupFor(c.updated_at), updatedAt: c.updated_at, kind, unread: c.unread, ...metricOf(c.rule_id), ...(c.rule_id ? { ruleId: c.rule_id } : {}), messages: (msgs.data ?? []).filter(m => m.conversation_id === c.id).map(m => ({ id: m.id, role: m.role, content: m.content, createdAt: m.created_at, ...readMetadata(m.answer_metadata), ...(kind === 'aviso' ? { alert: readAlertState(m.answer_metadata) ?? undefined, ruleDraft: readRuleDraft(m.answer_metadata) ?? undefined } : {}), citations: ((m.citations as unknown as StoredCitation[] | null) ?? []).flatMap(s => resolveCitation(s, byId)) })) }));
 }
 
 export async function createConversation(id: string, title: string) {

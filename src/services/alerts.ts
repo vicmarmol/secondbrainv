@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { getAlerts } from '@/lib/alerts.functions';
-export { getAlerts, draftAlertRule, saveAlertRule, setAlertRuleActive, deleteAlertRule, checkAlertRule, replyToAlert } from '@/lib/alerts.functions';
+export { getAlerts, draftAlertRule, createAlert, updateAlertRule, setAlertRuleActive, deleteAlertRule, checkAlertRule, replyToAlert } from '@/lib/alerts.functions';
 export { getAlertConversations, markConversationRead } from './chat';
 export type AlertsState = Awaited<ReturnType<typeof getAlerts>>;
 export type AlertRule = AlertsState['rules'][number];

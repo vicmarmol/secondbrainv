@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import type { ChatVisual } from '@/lib/chat-visual';
 
@@ -39,7 +39,7 @@ export default function AnswerChart({ visual }: { visual: ChatVisual }) {
   <YAxis key="y" width={Y_AXIS_WIDTH} tickLine={false} axisLine={false} tickFormatter={label} label={{ value: visual.unit, angle: -90, position: 'insideLeft', offset: 2, className: 'fill-muted-foreground' }}/>,
   <ChartTooltip key="tip" cursor={false} content={<ChartTooltipContent hideIndicator formatter={(_value, _name, item) => <span className="font-medium text-foreground">{(item.payload as { text?: string }).text}</span>}/>}/>,
  ];
- // Several lines over the same days (this week, last week, target pace): one colour each and a legend under the chart.
+ // Several lines over the same days: this week thicker and in the main colour, last week in grey, the target pace dashed, and a mark on today.
  const series = visual.kind === 'line' ? visual.series ?? [] : [];
  if (series.length) {
   const colors = ['var(--primary)', 'var(--muted-foreground)', 'var(--chart-pace)', 'var(--foreground)'];
@@ -51,10 +51,11 @@ export default function AnswerChart({ visual }: { visual: ChatVisual }) {
     <LineChart data={rows} margin={{ top: 22, right: 30, left: 0, bottom: 4 }}>
      {axes.slice(0, 3)}
      <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line"/>}/>
-     {series.map((line, index) => <Line key={line.name} dataKey={`s${index}`} name={line.name} type="linear" stroke={`var(--color-s${index})`} strokeWidth={2} {...(line.dashed ? { strokeDasharray: '5 4' } : {})} dot={index === 0 ? { r: 3, fill: `var(--color-s${index})` } : false} isAnimationActive={false}/>)}
+     {visual.today && <ReferenceLine x={visual.today} stroke="var(--muted-foreground)" strokeOpacity={0.5} strokeDasharray="2 3" label={{ value: 'hoy', position: 'top', fontSize: 11, className: 'fill-muted-foreground' }}/>}
+     {series.map((line, index) => <Line key={line.name} dataKey={`s${index}`} name={line.name} type="linear" stroke={`var(--color-s${index})`} strokeWidth={index === 0 ? 3.5 : 1.5} {...(line.dashed ? { strokeDasharray: '5 4' } : {})} dot={index === 0 ? { r: 4, fill: `var(--color-s${index})` } : false} isAnimationActive={false}/>)}
     </LineChart>
    </ChartContainer>
-   <ul className="chart-legend" aria-hidden="true">{series.map((line, index) => <li key={line.name}><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke={colors[index] ?? 'var(--foreground)'} strokeWidth="2" {...(line.dashed ? { strokeDasharray: '5 4' } : {})}/></svg>{line.name}</li>)}</ul>
+   <ul className="chart-legend" aria-hidden="true">{series.map((line, index) => <li key={line.name}><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke={colors[index] ?? 'var(--foreground)'} strokeWidth={index === 0 ? 3.5 : 1.5} {...(line.dashed ? { strokeDasharray: '5 4' } : {})}/></svg>{line.name}</li>)}</ul>
   </div>;
  }
  return <ChartContainer config={config} className="answer-chart aspect-auto h-[270px] w-full" role="img" aria-label={summary}>

@@ -21,7 +21,8 @@ const noteDraft = z.object({
  options: z.array(z.object({ source: sourceId, name: z.string(), destinations: z.array(option) })),
 });
 /** `saving` is only ever read back when a save never reported its end: whether it was created is then unknown. */
-const status = z.enum(['pending', 'saving', 'done', 'discarded', 'failed']);
+/** `replaced` and `expired` only happen in alert conversations: a newer draft took its place, or its week ended unconfirmed. */
+const status = z.enum(['pending', 'saving', 'done', 'discarded', 'failed', 'replaced', 'expired']);
 const link = z.string().regex(/^https:\/\//);
 export const chatActionSchema = z.discriminatedUnion('type', [
  z.object({ type: z.literal('event'), status, draft: eventDraft, error: z.string().optional(), result: z.object({ url: link, calendar: z.string(), title: z.string(), when: z.string(), guests: z.array(z.string()), indexed: z.boolean(),
@@ -48,6 +49,8 @@ const serviceOf = (action: ChatAction) => action.type === 'event' ? 'Google Cale
 /** The message text for each state of an action. */
 export function actionText(action: ChatAction): string {
  if (action.status === 'discarded') return DISCARDED_TEXT;
+ if (action.status === 'replaced') return 'Borrador sustituido por otro más reciente. No se ha creado nada.';
+ if (action.status === 'expired') return 'Borrador caducado: su semana terminó sin confirmarlo. No se ha creado nada.';
  if (action.status === 'done' && action.result) {
   if (action.type === 'note') return `Guardado en ${action.result.source}: «${action.result.title}». Ya aparece en tu Biblioteca.`;
   const r = action.result;

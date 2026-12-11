@@ -1,7 +1,7 @@
 import type { Json } from '@/integrations/supabase/types';
-import { alertHintLine, alertText, alertVisual, asksCalendar, draftHours, readAlertState, type AlertState } from './alert-chat';
-import { nextCheck, ruleInputSchema, ruleTitle, scheduleAfter, stepsAlert, trainingAlert, type AlertResult, type RuleInput } from './alerts';
-import { OPEN_STATUSES, readAction } from './chat-action';
+import { alertHintLine, alertText, alertVisual, draftExpired, draftHours, eventsDraft, proposalsOf, readAlertState, type AlertState, type RuleDraftState } from './alert-chat';
+import { nextCheck, ruleInputSchema, ruleSummary, ruleTitle, scheduleAfter, stepsAlert, trainingAlert, type AlertResult, type RuleInput } from './alerts';
+import { actionText, OPEN_STATUSES, readAction, type ChatAction } from './chat-action';
 import { madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
 import { madridInstant } from './chat-free';
@@ -9,7 +9,7 @@ import { weekStart } from './goals';
 import { sources, trainingResult, walkGap, type Sources } from './goals.server';
 import type { Db } from './sync/types';
 
-export type RuleView = RuleInput & { id: string; active: boolean; /** Sessions or steps so far this week. */ done: number; /** When the hourly job next checks it; null before it was first worked out. */ nextCheckAt: string | null };
+export type RuleView = RuleInput & { id: string; active: boolean; /** Sessions or steps so far this week. */ done: number; /** When the hourly job next checks it; null before it was first worked out. */ nextCheckAt: string | null; /** The conversation of this alert. */ conversationId: string };
 export interface AlertsState { garmin: boolean; calendar: boolean; rules: RuleView[] }
 /** What the user changed for this week only, carried from one message of the conversation to the next. */
 export type WeekChanges = Pick<AlertState, 'weekTarget' | 'skipDays' | 'blocked'>;
@@ -21,7 +21,7 @@ const stepRows = async (db: Db, userId: string, from: string, to: string) => {
  return data ?? [];
 };
 
-/** What the Reglas tab shows: the saved rules with this week's progress. */
+/** What Avisos shows: every alert (rule) with this week's progress and the conversation it lives in. */
 export async function alertsState(db: Db, userId: string, now = new Date()): Promise<AlertsState> {
  const today = madridDate(now), monday = weekStart(today);
  const [connected, rules, sessions, steps] = await Promise.all([
@@ -32,19 +32,71 @@ export async function alertsState(db: Db, userId: string, now = new Date()): Pro
  ]);
  if (rules.error || sessions.error) throw new Error('No se han podido cargar tus avisos.');
  const walked = steps.reduce((sum, row) => sum + (row.steps ?? 0), 0);
- return {
-  garmin: connected.garmin, calendar: connected.calendar,
-  rules: (rules.data ?? []).flatMap(row => { const rule = ruleInputSchema.safeParse({ metric: row.metric, settings: row.settings }); return rule.success ? [{ ...rule.data, id: row.id, active: row.active, nextCheckAt: row.next_check_at, done: rule.data.metric === 'entrenos' ? sessions.count ?? 0 : walked }] : []; }),
- };
+ const { data: threads } = await db.from('conversations').select('id,rule_id').eq('user_id', userId).eq('kind', 'aviso');
+ const views: RuleView[] = [];
+ for (const row of rules.data ?? []) {
+  const rule = ruleInputSchema.safeParse({ metric: row.metric, settings: row.settings });
+  if (!rule.success) continue;
+  // Every alert has its conversation, also one saved before conversations existed or never checked.
+  const conversationId = (threads ?? []).find(thread => thread.rule_id === row.id)?.id ?? await ruleConversation(db, userId, row.id, ruleTitle(rule.data));
+  views.push({ ...rule.data, id: row.id, active: row.active, nextCheckAt: row.next_check_at, conversationId, done: rule.data.metric === 'entrenos' ? sessions.count ?? 0 : walked });
+ }
+ return { garmin: connected.garmin, calendar: connected.calendar, rules: views };
 }
 
-/** Saves a confirmed draft. A rule can only be saved with the sources it reads connected. */
-export async function createRule(db: Db, userId: string, rule: RuleInput): Promise<void> {
+export interface TranscriptLine { role: 'user' | 'assistant'; content: string }
+const ruleCard = (rule: RuleInput, status: RuleDraftState['status'], lead: string): NewMessage => ({ role: 'assistant', content: `${lead}: ${ruleTitle(rule)} · ${ruleSummary(rule)}.`, metadata: { ruleDraft: { rule, status } } });
+/**
+ * Creates the alert a configuration card was confirmed for. The thread it was drafted in becomes its conversation:
+ * what was said there is kept, ending in the card as created. An alert needs the sources it reads connected.
+ */
+export async function createAlert(db: Db, userId: string, rule: RuleInput, transcript: TranscriptLine[]): Promise<{ id: string; conversationId: string }> {
  const connected = await sources(db, userId);
- if (!connected.garmin) throw new Error('Conecta Garmin Connect para guardar esta regla.');
- if (rule.metric === 'entrenos' && !connected.calendar) throw new Error('Las reglas de entrenos necesitan también Google Calendar conectado, para buscar huecos.');
- const { error } = await db.from('alert_rules').insert({ user_id: userId, metric: rule.metric, settings: rule.settings as unknown as NonNullable<Json>, next_check_at: nextCheck(rule.settings, new Date()) });
- if (error) throw new Error('No se ha podido guardar la regla.');
+ if (!connected.garmin) throw new Error('Conecta Garmin Connect para crear este aviso.');
+ if (rule.metric === 'entrenos' && !connected.calendar) throw new Error('Los avisos de entrenos necesitan también Google Calendar conectado, para buscar huecos.');
+ const { data, error } = await db.from('alert_rules').insert({ user_id: userId, metric: rule.metric, settings: rule.settings as unknown as NonNullable<Json>, next_check_at: nextCheck(rule.settings, new Date()) }).select('id').maybeSingle();
+ if (error || !data) throw new Error('No se ha podido crear el aviso.');
+ const conversationId = await ruleConversation(db, userId, data.id, ruleTitle(rule));
+ await postMessages(db, userId, conversationId, [...transcript, ruleCard(rule, 'created', 'Aviso creado')], false);
+ return { id: data.id, conversationId };
+}
+/**
+ * Saves a change to an alert, confirmed from its configuration card: the card proposed in the conversation
+ * (`messageId`) becomes «saved», or one is added when the change comes from the menu. What it measures never changes.
+ */
+export async function updateRule(db: Db, userId: string, id: string, rule: RuleInput, messageId?: string): Promise<void> {
+ const now = new Date(), current = await readRule(db, userId, id);
+ if (current.rule.metric !== rule.metric) throw new Error('No se puede cambiar lo que mide un aviso. Crea otro aviso.');
+ const { error } = await db.from('alert_rules').update({ settings: rule.settings as unknown as NonNullable<Json>, updated_at: now.toISOString(), ...(current.active ? scheduleAfter(rule.settings, now) : {}) }).eq('id', id).eq('user_id', userId);
+ if (error) throw new Error('No se ha podido guardar el cambio.');
+ const conversationId = await ruleConversation(db, userId, id, ruleTitle(rule));
+ await db.from('conversations').update({ title: ruleTitle(rule) }).eq('id', conversationId).eq('user_id', userId);
+ const card = ruleCard(rule, 'saved', 'Aviso actualizado');
+ const marked = messageId ? await db.from('messages').update({ content: card.content, answer_metadata: card.metadata as unknown as NonNullable<Json> }).eq('id', messageId).eq('conversation_id', conversationId).eq('user_id', userId).eq('answer_metadata->ruleDraft->>status', 'pending').select('id') : null;
+ if (!marked?.data?.length) { await closeRuleCards(db, userId, conversationId); await postMessages(db, userId, conversationId, [card], false); }
+}
+/** Only the newest configuration card can be confirmed: earlier ones still waiting become «replaced». */
+export async function closeRuleCards(db: Db, userId: string, conversationId: string): Promise<void> {
+ const { data } = await db.from('messages').select('id,answer_metadata').eq('conversation_id', conversationId).eq('user_id', userId).eq('answer_metadata->ruleDraft->>status', 'pending');
+ for (const row of data ?? []) {
+  const meta = row.answer_metadata as { ruleDraft: RuleDraftState };
+  await db.from('messages').update({ answer_metadata: { ruleDraft: { ...meta.ruleDraft, status: 'replaced' } } as unknown as NonNullable<Json> }).eq('id', row.id);
+ }
+}
+/**
+ * One active event draft per alert: before a newer draft or a new check is posted, the drafts still waiting in the
+ * conversation become «replaced», or «expired» when their week is over. There are never two drafts that can be confirmed.
+ */
+export async function closeDrafts(db: Db, userId: string, conversationId: string, week: string): Promise<void> {
+ const { data, error } = await db.from('messages').select('id,answer_metadata').eq('conversation_id', conversationId).eq('user_id', userId).in('answer_metadata->action->>status', [...OPEN_STATUSES]);
+ if (error) throw new Error('No se han podido consultar tus borradores pendientes.');
+ for (const row of data ?? []) {
+  const action = readAction(row.answer_metadata);
+  if (!action) continue;
+  const { error: _previous, ...rest } = action;
+  const next = { ...rest, status: draftExpired(action, week) ? 'expired' : 'replaced' } as ChatAction;
+  await db.from('messages').update({ content: actionText(next), answer_metadata: { action: next } as unknown as NonNullable<Json> }).eq('id', row.id).in('answer_metadata->action->>status', [...OPEN_STATUSES]);
+ }
 }
 /** A paused rule is never checked; resuming it starts again from its next date, so a check missed while paused does not fire. */
 export async function setRuleActive(db: Db, userId: string, id: string, active: boolean): Promise<void> {
@@ -130,15 +182,30 @@ export async function postMessages(db: Db, userId: string, conversationId: strin
  await db.from('conversations').update({ updated_at: new Date(base + messages.length).toISOString(), ...(unread ? { unread: true } : {}) }).eq('id', conversationId).eq('user_id', userId);
 }
 
-/** The message of Second Brain for a result: opening lines, what follows them, the week's chart and the state replies act on. */
-export function alertMessage(intro: string, result: AlertResult, week: string, changes: WeekChanges): NewMessage {
- const state: AlertState = { result, week, ...changes, pending: asksCalendar(result) ? 'calendar' : null, pendingTarget: null };
- return { role: 'assistant', content: alertText(intro, result), metadata: { visual: alertVisual(result), alert: state } };
+/**
+ * What Second Brain posts for a result: one message with its text, optionally the week's chart, and the state replies
+ * act on; and, when the week is behind and a gap was found, the event draft that is shown inside that same message.
+ * The draft is its own row so the chat's confirm and discard paths act on it unchanged.
+ */
+export async function resultMessages(db: Db, userId: string, rule: RuleInput, result: AlertResult, week: string, changes: WeekChanges, content: string, chart: boolean): Promise<NewMessage[]> {
+ const proposals = proposalsOf(result);
+ let draft: ChatAction | null = null, problem = '';
+ if (proposals.length) {
+  const { draftCalendars } = await import('./event-draft.server');
+  const found = await draftCalendars(db, userId);
+  if ('problem' in found) problem = found.problem; else draft = eventsDraft(rule.metric, proposals, found.calendars);
+ }
+ const state: AlertState = { result, week, ...changes, pending: draft ? 'calendar' : null, pendingTarget: null };
+ return [
+  { role: 'assistant', content: [content, problem].filter(Boolean).join('\n\n'), metadata: { ...(chart ? { visual: alertVisual(result) } : {}), alert: state } },
+  ...(draft ? [{ role: 'assistant' as const, content: actionText(draft), metadata: { action: draft } }] : []),
+ ];
 }
 
 /**
- * One check of a rule: Second Brain writes to the rule's conversation as if asked «¿cómo voy con mi objetivo?». The
- * figures and the chart are code; a model only words the opening lines and a template replaces them when it fails.
+ * One check of a rule is one message of Second Brain in the rule's conversation: a headline, the chart and, when the
+ * week is behind, the event draft already prepared (the draft of an earlier check is closed first). The figures, the
+ * headline and the chart are code; a model only words one or two lines and a template replaces them when it fails.
  * What the user changed earlier in the same week (target, days they cannot train) still applies. Garmin is synced
  * first, as Calendar is before looking for gaps; when that fails the check uses what is stored and says so.
  * «Comprobar ahora» and the hourly job both end here; the job, whose invocations are short, runs the Garmin sync in
@@ -155,7 +222,9 @@ export async function checkRule(db: Db, userId: string, id: string, now = new Da
  const changes: WeekChanges = previous?.week === week ? { weekTarget: previous.weekTarget, skipDays: previous.skipDays, blocked: previous.blocked } : NO_CHANGES;
  const result = await ruleResult(db, userId, rule, now, connected, changes, conversationId, garminStale);
  const { writeIntro } = await import('./alert-text.server');
- await postMessages(db, userId, conversationId, [alertMessage(await writeIntro(result), result, week, changes)], true);
+ const messages = await resultMessages(db, userId, rule, result, week, changes, alertText(await writeIntro(result), result), true);
+ await closeDrafts(db, userId, conversationId, week);
+ await postMessages(db, userId, conversationId, messages, true);
  await db.from('alert_rules').update(scheduleAfter(rule.settings, new Date())).eq('id', id).eq('user_id', userId);
  return conversationId;
 }

@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { TIME_ZONE, madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
-import { alertResultSchema, formatNumber, type AlertResult, type Metric } from './alerts';
+import { alertResultSchema, formatNumber, ruleInputSchema, type AlertResult, type Metric, type RuleInput } from './alerts';
 import { isOpen, type ChatAction } from './chat-action';
 import { madridInstant } from './chat-free';
 import type { ChatVisual } from './chat-visual';
+import { MAX_DRAFT_EVENTS } from './event-draft';
 import { WALK_MINUTES, WEEKDAY_NAMES, weekStart } from './goals';
 
 /**
@@ -53,7 +54,7 @@ export function alertVisual(result: AlertResult): ChatVisual {
  return {
   kind: 'line', title: `${steps ? 'Pasos acumulados' : 'Entrenos acumulados'} esta semana`,
   period: `semana del ${longDay.format(new Date(`${monday}T12:00:00Z`))} al ${longDay.format(new Date(`${addDays(monday, 6)}T12:00:00Z`))}`,
-  synced: result.garminSyncedAt, ...(result.garminStale ? { syncFailed: true } : {}), zoneNote: false, unit, axis: 'Día de la semana',
+  synced: result.garminSyncedAt, ...(result.garminStale ? { syncFailed: true } : {}), zoneNote: false, unit, axis: 'Día de la semana', ...(result.days[result.today] ? { today: result.days[result.today]?.label ?? '' } : {}),
   points: rows.map(row => ({ label: row.label, value: row.current, text: row.current === null ? 'Todavía sin datos' : amount(result.metric, row.current) })),
   series: [
    { name: 'Esta semana', dashed: false, values: rows.map(row => row.current) },
@@ -65,65 +66,104 @@ export function alertVisual(result: AlertResult): ChatVisual {
 }
 
 const compared = (result: AlertResult) => { const gap = result.done - result.previousByNow; return gap === 0 ? 'vas igual' : `vas ${amount(result.metric, Math.abs(gap)).replace(/ (entrenos?|pasos)$/, '')} por ${gap > 0 ? 'delante' : 'detrás'}`; };
-/** The figures a model may use to word the opening lines, already written the way they must appear. */
+/** How far behind the even pace of the target the week is, in whole sessions or steps; 0 when on pace. */
+export function behindBy(result: AlertResult): number {
+ const expected = result.target * result.today / 7;
+ return Math.max(0, result.metric === 'entrenos' ? Math.floor(expected) - result.done : Math.ceil(expected - result.done));
+}
+/** The bold first line of every check, always worked out here: «Vas 2 entrenos por detrás», «Vas a ritmo, 4 de 6». */
+export function headline(result: AlertResult): string {
+ const progress = `${formatNumber(result.done)} de ${formatNumber(result.target)}`;
+ if (result.done >= result.target) return `Objetivo cumplido, ${progress}`;
+ return result.onPace ? `Vas a ritmo, ${progress}` : `Vas ${amount(result.metric, behindBy(result))} por detrás`;
+}
+/** The figures a model may use to word the lines under the headline, already written the way they must appear. */
 export function alertFacts(result: AlertResult) {
  return {
-  dia_de_hoy: WEEKDAY_NAMES[result.today] ?? '', dias_que_quedan_contando_hoy: String(7 - result.today), unidad: unitOf(result.metric),
+  titular_ya_mostrado: headline(result), dias_que_quedan_contando_hoy: String(7 - result.today), unidad: unitOf(result.metric),
   llevas: formatNumber(result.done), objetivo_de_la_semana: formatNumber(result.target), te_faltan: formatNumber(result.remaining),
   semana_pasada_a_estas_alturas: formatNumber(result.previousByNow), frente_a_la_semana_pasada: compared(result),
   estado: result.done >= result.target ? 'objetivo cumplido' : result.onPace ? 'a ritmo' : 'por detrás',
  };
 }
-/** The opening lines when no model wrote them, or when what it wrote cannot be used. */
+/** The lines under the headline when no model wrote them, or when what it wrote cannot be used. */
 export function templateIntro(result: AlertResult): string {
- const day = WEEKDAY_NAMES[result.today] ?? 'hoy', unit = unitOf(result.metric);
- const progress = `llevas ${formatNumber(result.done)} de ${formatNumber(result.target)} ${unit}`;
- const last = `La semana pasada a estas alturas llevabas ${formatNumber(result.previousByNow)}: ${compared(result)}.`;
- if (result.done >= result.target) return `¡Objetivo de la semana cumplido! Es ${day} y ${progress}. ${last}`;
- return result.onPace ? `Es ${day} y ${progress}: vas a ritmo. ${last} ¡Sigue así!` : `Es ${day} y ${progress}: vas algo por detrás. ${last} Todavía estás a tiempo de recuperarlo.`;
+ const last = `La semana pasada a estas alturas llevabas ${formatNumber(result.previousByNow)}`;
+ if (result.done >= result.target) return `Semana hecha antes de tiempo. ${last}: ${compared(result)}.`;
+ const progress = `Llevas ${formatNumber(result.done)} de ${formatNumber(result.target)} ${unitOf(result.metric)}`;
+ return result.onPace ? `${progress} y ${compared(result)} respecto a la semana pasada a estas alturas. ¡Sigue así!` : `${progress}. ${last}. Todavía estás a tiempo de recuperarlo.`;
 }
 
 const NUMBER_WORDS: Record<string, number> = { cero: 0, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, veinte: 20, cien: 100, mil: 1000 };
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 /**
- * Whether opening lines written by a model can be shown: short, no questions, lists, percentages or fractions, and no
- * figure (in digits or words) other than the ones worked out for this alert.
+ * Whether the lines a model wrote under the headline can be shown: one or two short sentences that do not open by
+ * saying what day it is, no questions, lists, percentages or fractions, and no figure (in digits or words) other than the ones worked out for this alert.
  */
 export function introIsFaithful(text: string, result: AlertResult): boolean {
  const clean = text.trim();
- if (clean.length < 20 || clean.length > 600 || /[?¿%]/.test(clean) || /\n\s*[-*•\d]/.test(clean)) return false;
- const allowed = new Set([result.done, result.target, result.remaining, result.previousByNow, Math.abs(result.done - result.previousByNow), 7 - result.today]);
+ if (clean.length < 20 || clean.length > 320 || /[?¿%*]/.test(clean) || /\n\s*[-•\d]/.test(clean)) return false;
+ if (/^(hoy es|ya es|es) (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|^hoy es\b/.test(plain(clean))) return false;
+ if (clean.split(/[.!…]+(?:\s|$)/).filter(part => part.trim()).length > 3) return false;
+ const allowed = new Set([result.done, result.target, result.remaining, result.previousByNow, Math.abs(result.done - result.previousByNow), 7 - result.today, behindBy(result)]);
  for (const match of clean.matchAll(/\d+(?:\.\d{3})*(,\d+)?/g)) if (match[1] || !allowed.has(Number(match[0].replace(/\./g, '')))) return false;
  const words = plain(clean).split(/[^a-z]+/);
  if (words.some(word => ['mitad', 'doble', 'triple', 'tercio', 'cuarto', 'media', 'medio'].includes(word))) return false;
  return words.every(word => NUMBER_WORDS[word] === undefined || allowed.has(NUMBER_WORDS[word]));
 }
 
-export const CALENDAR_QUESTION = '¿Los añado a tu calendario?';
-export const WALK_QUESTION = `¿Te bloqueo un paseo de ${WALK_MINUTES} min hoy o mañana?`;
-/** The gaps a «sí» would turn into the event draft: the proposed sessions, or the one walk of a steps rule. */
+/** The gaps of a behind week that go into its event draft: the proposed sessions, or the one walk of a steps rule. */
 export const proposalsOf = (result: AlertResult): { start: string; end: string }[] => result.metric === 'entrenos' ? result.proposals : result.walk ? [result.walk] : [];
 /** Title of the events drafted from an alert, so they are recognisable in the calendar. */
 export const draftTitle = (metric: Metric) => metric === 'entrenos' ? 'Entreno · Second Brain' : 'Paseo · Second Brain';
 /**
- * What follows the opening lines, always written here: nothing when on pace; for sessions the proposed gaps and the
- * question; for steps the daily average and, when a free gap was found, the walk and its question as the last line.
+ * What follows the model's lines in a check, always written here: nothing when on pace; for steps the daily average
+ * still needed; and why there is no draft when no gap was found. The gaps themselves are never text: they are the
+ * event draft shown inside the same message.
  */
-export function alertBody(result: AlertResult): string {
+export function alertNotes(result: AlertResult): string {
  if (result.onPace) return '';
  const stale = result.calendarStale ? 'No he podido actualizar tu calendario ahora mismo: los huecos salen de la última sincronización.' : '';
  if (result.metric === 'pasos') {
   const need = result.daysLeft === 1 ? `Te faltan ${formatNumber(result.remaining)} pasos y la semana acaba hoy.` : `Te faltan ${formatNumber(result.remaining)} pasos: unos ${formatNumber(result.perDay)} al día hasta el domingo.`;
-  return result.walk ? [need, `El primer hueco libre para un paseo es el ${slotLine(result.walk)}.`, stale, WALK_QUESTION].filter(Boolean).join('\n\n') : need;
+  return [need, result.walk ? stale : ''].filter(Boolean).join('\n\n');
  }
- if (!result.proposals.length) return ['No he encontrado huecos libres dentro de tus franjas de aquí al domingo.', stale].filter(Boolean).join('\n\n');
- const unplaced = result.unplaced > 0 ? `${result.unplaced === 1 ? '1 entreno no cabe' : `${result.unplaced} entrenos no caben`} esta semana dentro de tus franjas.` : '';
- const intro = result.proposals.length === 1 ? 'Te propongo este hueco:' : 'Te propongo estos huecos:';
- const question = result.proposals.length === 1 ? '¿Lo añado a tu calendario?' : CALENDAR_QUESTION;
- return [`${intro}\n${result.proposals.map(item => `- ${slotLine(item)}`).join('\n')}`, unplaced, stale, question].filter(Boolean).join('\n\n');
+ return [result.proposals.length ? '' : 'No he encontrado huecos libres dentro de tus franjas de aquí al domingo.', stale].filter(Boolean).join('\n\n');
 }
-export const alertText = (intro: string, result: AlertResult) => [intro.trim(), alertBody(result)].filter(Boolean).join('\n\n');
-/** Second Brain asked whether to add the gaps: a plain «sí» then means the calendar. */
+/** One check, one message: the headline in bold, the model's one or two lines and the notes. */
+export const alertText = (intro: string, result: AlertResult) => [`**${headline(result)}**`, intro.trim(), alertNotes(result)].filter(Boolean).join('\n\n');
+/** The line over the draft prepared with a behind check. */
+export function draftLabel(result: AlertResult): string {
+ const count = proposalsOf(result).length;
+ return result.metric === 'pasos' ? `Te he buscado un hueco para un paseo de ${WALK_MINUTES} min` : count === 1 ? 'Te he buscado 1 hueco' : `Te he buscado ${count} huecos`;
+}
+/** The small line under that draft: sessions still missing that found no gap this week. */
+export const unplacedNote = (result: AlertResult) => result.metric === 'entrenos' && result.unplaced > 0 ? result.unplaced === 1 ? '1 entreno no cabe' : `${result.unplaced} entrenos no caben` : '';
+const slotWeekday = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, weekday: 'long' });
+const shortSlot = (item: { start: string }) => `${slotWeekday.format(new Date(item.start))} a las ${slotTime(item.start).replace(/^0/, '')}`;
+/** The short message of a draft that replaces another: «Cambiado: domingo a las 12:00». */
+export function changeText(before: { start: string }[], after: { start: string }[]): string {
+ if (!after.length) return 'No he encontrado otro hueco libre dentro de tus franjas.';
+ const added = after.filter(item => !before.some(other => other.start === item.start)), removed = before.filter(item => !after.some(other => other.start === item.start));
+ return added.length ? `Cambiado: ${list(added.map(shortSlot))}` : removed.length ? `Quitado: ${list(removed.map(shortSlot))}` : 'Los huecos siguen igual.';
+}
+/** The one draft that lists every proposed gap; nothing reaches the calendar until it is confirmed. */
+export function eventsDraft(metric: Metric, proposals: { start: string; end: string }[], calendars: { id: string; label: string }[]): ChatAction | null {
+ const events = proposals.slice(0, MAX_DRAFT_EVENTS).map(item => ({ date: madridDate(new Date(item.start)), start: slotTime(item.start), end: slotTime(item.end) }));
+ const first = events[0];
+ if (!first) return null;
+ return { type: 'event', status: 'pending', draft: {
+  title: draftTitle(metric), date: first.date, endDate: first.date, allDay: false, start: first.start, end: first.end, endProposed: false, timeMissing: false, part: null,
+  location: null, description: null, people: [], calendars, calendarId: calendars.length === 1 ? calendars[0]?.id ?? null : null, events,
+ } };
+}
+/** A draft whose days all fall before the week starting on `week`: it can no longer be confirmed. */
+export function draftExpired(action: ChatAction, week: string): boolean {
+ if (action.type !== 'event') return false;
+ const days = action.draft.events?.map(event => event.date) ?? (action.draft.date ? [action.draft.date] : []);
+ return days.length > 0 && days.every(day => day < week);
+}
+/** A draft is waiting with the check: a plain «sí» then means the calendar. */
 export const asksCalendar = (result: AlertResult) => !result.onPace && proposalsOf(result).length > 0;
 
 const clock = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
@@ -144,30 +184,52 @@ export function draftHours(actions: (ChatAction | null)[], week: string): { star
 export const overlapsAny = (item: { start: string; end: string }, taken: { start: string; end: string }[]) => taken.some(other => Date.parse(other.start) < Date.parse(item.end) && Date.parse(other.end) > Date.parse(item.start));
 
 /** What a model read in the user's reply; the code decides what is done with it. */
-export const replyIntentSchema = z.object({ intent: z.enum(['anadir', 'cambiar', 'objetivo', 'si', 'no', 'otra']), days: z.array(z.number()), slots: z.array(z.number()), target: z.number() });
+const ruleChangeSchema = z.object({ target: z.number(), days: z.array(z.number()), time: z.string(), weekdaysFrom: z.string(), weekdaysTo: z.string(), weekendFrom: z.string(), weekendTo: z.string() });
+export type RuleChange = z.infer<typeof ruleChangeSchema>;
+export const NO_RULE_CHANGE: RuleChange = { target: 0, days: [], time: '', weekdaysFrom: '', weekdaysTo: '', weekendFrom: '', weekendTo: '' };
+export const replyIntentSchema = z.object({ intent: z.enum(['anadir', 'cambiar', 'objetivo', 'regla', 'si', 'no', 'otra']), days: z.array(z.number()), slots: z.array(z.number()), target: z.number(), rule: ruleChangeSchema });
 export type ReplyIntent = z.infer<typeof replyIntentSchema>;
 export type ReplyStep =
  | { kind: 'drafts' }
  | { kind: 'change'; skipDays: string[]; blocked: { start: string; end: string }[]; note: string }
  | { kind: 'askTarget'; target: number }
  | { kind: 'setTarget'; target: number }
+ | { kind: 'rule'; rule: RuleInput }
  | { kind: 'text'; text: string };
 
-export const onlyHere = (metric: Metric) => `Aquí solo puedo ${metric === 'entrenos' ? 'añadir los entrenos a tu calendario, cambiar o quitar huecos,' : 'bloquear un paseo en tu calendario'} o ajustar el objetivo solo para esta semana. Para cualquier otra cosa, pregúntame en el [Chat](/chat).`;
+export const onlyHere = (metric: Metric) => `Aquí solo puedo ${metric === 'entrenos' ? 'añadir los entrenos a tu calendario, cambiar o quitar huecos,' : 'bloquear un paseo en tu calendario,'} ajustar el objetivo solo para esta semana o cambiar el aviso. Para cualquier otra cosa, pregúntame en el [Chat](/chat).`;
+const clockOk = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+/** The rule with what the user asked to change applied; null when the result would not be a valid rule. Nothing is saved here. */
+export function changedRule(rule: RuleInput, change: RuleChange): RuleInput | null {
+ const days = [...new Set(change.days.filter(day => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b);
+ const base = { ...(change.target > 0 ? { target: Math.round(change.target) } : {}), ...(days.length ? { reminderDays: days } : {}), ...(clockOk(change.time) ? { reminderTime: change.time } : {}) };
+ const settings = rule.metric !== 'entrenos' ? { ...rule.settings, ...base } : { ...rule.settings, ...base,
+  weekdays: { from: clockOk(change.weekdaysFrom) ? change.weekdaysFrom : rule.settings.weekdays.from, to: clockOk(change.weekdaysTo) ? change.weekdaysTo : rule.settings.weekdays.to },
+  weekend: { from: clockOk(change.weekendFrom) ? change.weekendFrom : rule.settings.weekend.from, to: clockOk(change.weekendTo) ? change.weekendTo : rule.settings.weekend.to } };
+ const next = ruleInputSchema.safeParse({ metric: rule.metric, settings });
+ return next.success ? next.data : null;
+}
 /** What can be done by replying, shown under the text box of the conversation. */
 export const replyHelp = (metric: Metric) => `${metric === 'entrenos' ? 'Puedes añadir los entrenos a tu calendario, cambiar huecos o ajustar el objetivo de esta semana' : 'Puedes bloquear un paseo en tu calendario o ajustar el objetivo de esta semana'}. Nada se crea sin que lo confirmes.`;
-export const OLD_WEEK = 'Ese aviso es de una semana anterior. Pulsa «Comprobar ahora» en la regla para ver cómo vas esta semana.';
+export const OLD_WEEK = 'Esa comprobación es de una semana anterior. Pulsa «Comprobar ahora» para ver cómo vas esta semana.';
 const TARGET_LIMITS: Record<Metric, [number, number]> = { entrenos: [1, 21], pasos: [1000, 700_000] };
 
 /**
  * The only things a reply can do in an alert conversation: (a) draft the proposed sessions (or the walk of a steps
- * rule) as one Calendar event draft, (b) change or drop gaps, (c) change the target for this week only, after a yes. Anything else is sent to the chat.
+ * rule) as one Calendar event draft, (b) change or drop gaps, (c) change the target for this week only, after a yes,
+ * (d) propose a change to the alert itself, saved only from its configuration card. Anything else is sent to the chat.
  */
-export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: string): ReplyStep {
+export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: string, rule?: RuleInput): ReplyStep {
  const { result } = state, metric = result.metric;
  const intent = reply.intent === 'si' ? state.pending === 'target' && state.pendingTarget !== null ? 'confirmar' : state.pending === 'calendar' ? 'anadir' : 'otra' : reply.intent;
  if (intent === 'otra') return { kind: 'text', text: onlyHere(metric) };
  if (intent === 'no') return { kind: 'text', text: 'De acuerdo, lo dejo como está.' };
+ if (intent === 'regla') {
+  if (!rule) return { kind: 'text', text: onlyHere(metric) };
+  const next = changedRule(rule, reply.rule);
+  if (!next) return { kind: 'text', text: metric === 'entrenos' ? 'No puedo dejar el aviso así: tiene que ser entre 1 y 21 entrenos por semana, con franjas que terminen después de empezar.' : 'No puedo dejar el aviso así: tiene que ser entre 1.000 y 700.000 pasos por semana.' };
+  return JSON.stringify(next) === JSON.stringify(rule) ? { kind: 'text', text: `Dime qué quieres cambiar del aviso: el objetivo, los días o la hora de aviso${metric === 'entrenos' ? ', o las franjas para entrenar' : ''}.` } : { kind: 'rule', rule: next };
+ }
  if (state.week !== currentWeek) return { kind: 'text', text: OLD_WEEK };
  if (intent === 'confirmar') return { kind: 'setTarget', target: state.pendingTarget ?? result.target };
  if (intent === 'objetivo') {
@@ -197,9 +259,9 @@ export function weekQuestionMetric(question: string): Metric | null {
  if (!metric || OTHER_PERIOD.test(text)) return null;
  return /\b(esta|la) semana\b/.test(text) || PROGRESS.test(text) ? metric : null;
 }
-/** The short line added under such an answer: where the alert of that goal is, or where to create its rule. */
+/** The short line added under such an answer: where the alert of that goal is, or where to create one. */
 export const alertHintLine = (conversationId: string | null, hasRule: boolean) => conversationId ? `[Tienes un aviso para este objetivo](/avisos?aviso=${conversationId})`
- : hasRule ? '[Tienes un aviso para este objetivo](/avisos?tab=reglas)' : '¿Quieres que te avise de cómo vas? [Crea una regla en Avisos](/avisos?tab=reglas)';
+ : hasRule ? '[Tienes un aviso para este objetivo](/avisos)' : '¿Quieres que te avise de cómo vas? [Crea un aviso en Avisos](/avisos?nuevo=1)';
 
 /**
  * The line of a conversation in Recibidos: the last thing Second Brain wrote in words (never a draft, what became of
@@ -208,4 +270,31 @@ export const alertHintLine = (conversationId: string | null, hasRule: boolean) =
 export function lastSaid(messages: { role: string; content: string; action?: unknown }[]): string {
  const message = [...messages].reverse().find(item => item.role === 'assistant' && !item.action && item.content.trim());
  return (message?.content ?? '').trim().split('\n')[0]?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_#>`]/g, '').trim() ?? '';
+}
+
+/** The configuration card of an alert in its conversation: proposed when it is created or changed, saved only from its buttons. */
+export const ruleDraftSchema = z.object({ rule: ruleInputSchema, status: z.enum(['pending', 'created', 'saved', 'replaced']) });
+export type RuleDraftState = z.infer<typeof ruleDraftSchema>;
+export function readRuleDraft(metadata: unknown): RuleDraftState | null {
+ const parsed = ruleDraftSchema.safeParse((metadata as { ruleDraft?: unknown } | null)?.ruleDraft);
+ return parsed.success ? parsed.data : null;
+}
+
+const weekDay = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+/** «Semana del 30 nov». */
+export const weekLabel = (week: string) => `Semana del ${weekDay.format(new Date(`${week}T12:00:00Z`)).replace('.', '')}`;
+/**
+ * The conversation split by Monday–Sunday weeks, oldest first. Each week carries the result of its last check
+ * («5 de 6») for the one line a finished week folds into; a message without a date belongs to the current week.
+ */
+export function threadWeeks<T extends { createdAt?: string | undefined; alert?: AlertState | undefined }>(messages: T[], currentWeek: string): { week: string; current: boolean; result: string; messages: T[] }[] {
+ const weeks: { week: string; current: boolean; result: string; messages: T[] }[] = [];
+ for (const message of messages) {
+  const week = message.createdAt ? weekStart(madridDate(new Date(message.createdAt))) : currentWeek;
+  let group = weeks.at(-1);
+  if (!group || group.week !== week) { group = { week, current: week >= currentWeek, result: '', messages: [] }; weeks.push(group); }
+  group.messages.push(message);
+  if (message.alert && message.alert.week === week) group.result = `${formatNumber(message.alert.result.done)} de ${formatNumber(message.alert.result.target)}`;
+ }
+ return weeks;
 }

@@ -37,6 +37,16 @@ export const daysText = (days: number[]) => { const all = sortedDays(days); retu
 /** «6 entrenos por semana» / «70.000 pasos por semana»: the name of a rule everywhere. */
 export const ruleTitle = (rule: RuleInput) => rule.metric === 'entrenos' ? `${rule.settings.target} ${rule.settings.target === 1 ? 'entreno' : 'entrenos'} por semana` : `${formatNumber(rule.settings.target)} pasos por semana`;
 export const ruleSchedule = (rule: RuleInput) => `Aviso ${daysText(rule.settings.reminderDays)} a las ${clockText(rule.settings.reminderTime)}`;
+const DAY_ABBR = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const hourShort = (value: string) => value.endsWith(':00') ? String(Number(value.slice(0, 2))) : clockText(value);
+/** «mar, jue y sáb 8:00 · L–V 18–22 · S–D 8–15»: the rule in one line, under the name of its alert. */
+export function ruleSummary(rule: RuleInput): string {
+ const days = sortedDays(rule.settings.reminderDays);
+ const when = `${days.length === 7 ? 'cada día' : list(days.map(day => DAY_ABBR[day] ?? ''))} ${clockText(rule.settings.reminderTime)}`;
+ if (rule.metric !== 'entrenos') return when;
+ const { weekdays, weekend } = rule.settings;
+ return `${when} · L–V ${hourShort(weekdays.from)}–${hourShort(weekdays.to)} · S–D ${hourShort(weekend.from)}–${hourShort(weekend.to)}`;
+}
 export const ruleWindows = (settings: GoalSettings) => `Franjas para entrenar: de lunes a viernes de ${clockText(settings.weekdays.from)} a ${clockText(settings.weekdays.to)}, y sábado y domingo de ${clockText(settings.weekend.from)} a ${clockText(settings.weekend.to)}`;
 
 /** The next chosen weekday and time after `now` (Spain), or null when the rule has no day. */
