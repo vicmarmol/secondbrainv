@@ -115,6 +115,7 @@
 
 ## Sincronización automática
 - [x] Interfaz común de conector, Notion adaptado, tarea horaria genérica, sin solapes, errores con "Requiere atención" y "hace X (automática/manual)"; ejecución real verificada.
+- [x] Avisos: comprobaciones automáticas dentro de la tarea horaria (reglas activas con fecha pasada, un reintento en la vuelta siguiente, punto azul en el menú, huecos sin pisar borradores pendientes). Visto en la vista previa con la cuenta del titular lanzando una vuelta a mano; un fallo real y su reintento solo están cubiertos por pruebas automáticas. Necesita publicar para funcionar en la app publicada.
 
 ## Crear notas desde el chat
 - [x] Capacidad opcional «crear» en conectores (solo Notion), borrador Guardar/Editar/Descartar, guardado en Biblioteca con mismo id y huella, y deshacer si falla.
