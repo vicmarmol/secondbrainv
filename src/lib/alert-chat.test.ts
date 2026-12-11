@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { alertBody, alertHintLine, alertText, alertVisual, introIsFaithful, ONLY_HERE, replyStep, templateIntro, weekQuestionMetric, type AlertState } from './alert-chat';
+import { alertBody, alertHintLine, alertText, alertVisual, draftTitle, introIsFaithful, lastSaid, onlyHere, replyHelp, replyStep, templateIntro, weekQuestionMetric, type AlertState } from './alert-chat';
+import { actionText, readAction, type ChatAction } from './chat-action';
+import { visualFootnote } from './chat-visual';
+import { durationText } from './event-draft';
 import { stepsAlert, trainingAlert, type AlertResult } from './alerts';
-import { DEFAULT_GOAL_SETTINGS, weeklyTraining } from './goals';
+import { DEFAULT_GOAL_SETTINGS, firstGap, weeklyTraining } from './goals';
 
 // Friday 11 December 2026, 12:00 in Spain; one session done on Monday, three by now the week before.
 const NOW = new Date('2026-12-11T11:00:00Z');
@@ -9,6 +12,8 @@ const DONE = ['2026-12-07T18:00:00Z', '2026-11-30T18:00:00Z', '2026-12-01T18:00:
 const SYNCED = { calendar: null, garmin: '2026-12-11T08:00:00Z' };
 const week = (target: number, avoid = {}, done = DONE) => trainingAlert('6 entrenos por semana', weeklyTraining({ ...DEFAULT_GOAL_SETTINGS, target }, done, [], NOW, SYNCED, avoid));
 const state = (result: AlertResult, extra: Partial<AlertState> = {}): AlertState => ({ result, week: '2026-12-07', weekTarget: null, skipDays: [], blocked: [], pending: null, pendingTarget: null, ...extra });
+const STEPS = stepsAlert('70.000 pasos por semana', { target: 70_000, reminderDays: [1], reminderTime: '08:00' }, [{ day: '2026-12-07', steps: 8000 }, { day: '2026-12-08', steps: 6000 }], NOW, null);
+const WALK = { start: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:45:00.000Z' };
 const reply = (intent: 'anadir' | 'cambiar' | 'objetivo' | 'si' | 'no' | 'otra', extra = {}) => ({ intent, days: [], slots: [], target: 0, ...extra });
 
 describe('texto del aviso', () => {
@@ -30,6 +35,69 @@ describe('texto del aviso', () => {
  it('por detrás en pasos: da la media diaria que necesita', () => {
   const steps = stepsAlert('70.000 pasos por semana', { target: 70_000, reminderDays: [1], reminderTime: '08:00' }, [{ day: '2026-12-07', steps: 8000 }, { day: '2026-12-08', steps: 6000 }], NOW, null);
   expect(alertBody(steps)).toBe('Te faltan 56.000 pasos: unos 18.700 al día hasta el domingo.');
+ });
+ it('por detrás en pasos con hueco libre: propone el paseo y termina con la pregunta', () => {
+  const text = alertBody({ ...STEPS, walk: WALK });
+  expect(text).toContain('viernes, 11 de diciembre, 18:00–18:45');
+  expect(text.endsWith('¿Te bloqueo un paseo de 45 min hoy o mañana?')).toBe(true);
+ });
+ it('si Garmin no se pudo sincronizar, el pie dice desde cuándo son los datos', () => {
+  const stale = alertVisual({ ...week(6), garminStale: true });
+  expect(visualFootnote(stale)).toContain('No se ha podido sincronizar Garmin ahora: los datos son del 11 dic 2026, 09:00.');
+  expect(visualFootnote(alertVisual(week(6)))).toContain('Última sincronización con Garmin: 11 dic 2026, 09:00.');
+ });
+ it('la ayuda bajo el cuadro de respuesta depende del tipo de regla', () => {
+  expect(replyHelp('entrenos')).toBe('Puedes añadir los entrenos a tu calendario, cambiar huecos o ajustar el objetivo de esta semana. Nada se crea sin que lo confirmes.');
+  expect(replyHelp('pasos')).toBe('Puedes bloquear un paseo en tu calendario o ajustar el objetivo de esta semana. Nada se crea sin que lo confirmes.');
+ });
+});
+
+describe('paseo de una regla de pasos', () => {
+ const busy = (start: string, end: string) => ({ id: 'e', title: 'Reunión', text: '', url: null, calendars: ['c'], details: { start, end, allDay: false, calendar: 'c', location: null, attendees: [], busy: true } }) as never;
+ it('es el primer hueco libre de 45 min dentro de las franjas, hoy o mañana', () => {
+  expect(firstGap(DEFAULT_GOAL_SETTINGS, [], NOW, 45)).toEqual({ start: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:45:00.000Z' });
+  // Friday evening taken until 21:30: no 45 minutes left before 22:00, so Saturday morning.
+  expect(firstGap(DEFAULT_GOAL_SETTINGS, [busy('2026-12-11T16:00:00Z', '2026-12-11T20:30:00Z')], NOW, 45)).toEqual({ start: '2026-12-12T07:00:00.000Z', end: '2026-12-12T07:45:00.000Z' });
+ });
+ it('no propone nada si no hay hueco hoy ni mañana, ni en un día descartado', () => {
+  expect(firstGap(DEFAULT_GOAL_SETTINGS, [], NOW, 45, { skipDays: ['2026-12-11', '2026-12-12'] })).toBeNull();
+ });
+ it('«sí» tras la pregunta pide el borrador; sin paseo propuesto no hay nada que añadir', () => {
+  expect(replyStep(state({ ...STEPS, walk: WALK }, { pending: 'calendar' }), reply('si'), '2026-12-07')).toEqual({ kind: 'drafts' });
+  expect(replyStep(state(STEPS), reply('anadir'), '2026-12-07')).toMatchObject({ kind: 'text' });
+  expect(replyStep(state(STEPS), reply('otra'), '2026-12-07')).toEqual({ kind: 'text', text: onlyHere('pasos') });
+ });
+});
+
+describe('borrador único con varios eventos', () => {
+ const draft = (events: { date: string; start: string; end: string }[]): ChatAction => ({ type: 'event', status: 'pending', draft: { title: draftTitle('entrenos'), date: events[0]!.date, endDate: events[0]!.date, allDay: false, start: events[0]!.start, end: events[0]!.end, endProposed: false, timeMissing: false, part: null, location: null, description: null, people: [], calendars: [{ id: 'c', label: 'Personal' }], calendarId: 'c', events } });
+ const three = draft([{ date: '2026-12-11', start: '18:00', end: '19:00' }, { date: '2026-12-12', start: '08:00', end: '09:00' }, { date: '2026-12-13', start: '08:00', end: '09:00' }]);
+ it('lista cada evento con día, hora y duración, y se guarda como un solo borrador', () => {
+  expect(draftTitle('entrenos')).toBe('Entreno · Second Brain');
+  expect(draftTitle('pasos')).toBe('Paseo · Second Brain');
+  expect(actionText(three)).toBe('Borrador de 3 eventos: «Entreno · Second Brain» · viernes, 11 de diciembre · 18:00–19:00 · 1 h; sábado, 12 de diciembre · 08:00–09:00 · 1 h; domingo, 13 de diciembre · 08:00–09:00 · 1 h. Pendiente de confirmar.');
+  expect(readAction({ action: three })).toEqual(three);
+  expect(durationText('18:00', '18:45')).toBe('45 min');
+  expect(durationText('18:00', '19:30')).toBe('1 h 30 min');
+ });
+ it('un borrador de un solo evento del chat sigue igual', () => {
+  const { events: _events, ...single } = three.draft as typeof three.draft & { events?: unknown };
+  expect(actionText({ ...three, draft: single } as ChatAction)).toBe('Borrador de evento: «Entreno · Second Brain» · viernes, 11 de diciembre de 2026 · 18:00–19:00. Pendiente de confirmar.');
+ });
+ it('al crearse dice cuáles se han creado y cuáles no', () => {
+  const done = { ...three, status: 'done', result: { url: 'https://calendar.google.com/x', calendar: 'Personal', title: 'Entreno · Second Brain', when: 'a', guests: [], indexed: true, created: ['viernes · 18:00–19:00 · 1 h', 'sábado · 08:00–09:00 · 1 h'], missed: ['domingo · 08:00–09:00 · 1 h'] } } as ChatAction;
+  expect(actionText(done)).toBe('2 eventos creados en Personal: «Entreno · Second Brain» · viernes · 18:00–19:00 · 1 h; sábado · 08:00–09:00 · 1 h. No se ha podido crear: domingo · 08:00–09:00 · 1 h. Ya aparece en tu Biblioteca y en el chat.');
+ });
+});
+
+describe('línea de cada conversación en Recibidos', () => {
+ it('es lo último que escribió Second Brain: nunca un borrador ni la respuesta del usuario', () => {
+  expect(lastSaid([
+   { role: 'assistant', content: 'Es viernes y llevas 1 de 6 entrenos: vas algo por detrás.\n\nTe propongo estos huecos:\n- viernes' },
+   { role: 'user', content: 'sí, añádelos' },
+   { role: 'assistant', content: 'Aquí tienes **el borrador** con los 3 entrenos.' },
+   { role: 'assistant', content: 'Borrador de 3 eventos: … Pendiente de confirmar.', action: {} },
+  ])).toBe('Aquí tienes el borrador con los 3 entrenos.');
  });
 });
 
@@ -65,7 +133,7 @@ describe('respuestas en la conversación de un aviso', () => {
  const behind = week(6);
  it('«sí» tras la pregunta del calendario pide los borradores; nada más', () => {
   expect(replyStep(state(behind, { pending: 'calendar' }), reply('si'), '2026-12-07')).toEqual({ kind: 'drafts' });
-  expect(replyStep(state(behind), reply('si'), '2026-12-07')).toEqual({ kind: 'text', text: ONLY_HERE });
+  expect(replyStep(state(behind), reply('si'), '2026-12-07')).toEqual({ kind: 'text', text: onlyHere('entrenos') });
  });
  it('«el viernes no puedo» descarta ese día y los huecos se recalculan con las mismas reglas', () => {
   const step = replyStep(state(behind), reply('cambiar', { days: [4] }), '2026-12-07');
@@ -87,7 +155,7 @@ describe('respuestas en la conversación de un aviso', () => {
   expect(replyStep(state(behind), reply('objetivo', { target: 40 }), '2026-12-07')).toMatchObject({ kind: 'text' });
  });
  it('cualquier otra cosa se manda al chat', () => {
-  expect(replyStep(state(behind, { pending: 'calendar' }), reply('otra'), '2026-12-07')).toEqual({ kind: 'text', text: ONLY_HERE });
+  expect(replyStep(state(behind, { pending: 'calendar' }), reply('otra'), '2026-12-07')).toEqual({ kind: 'text', text: onlyHere('entrenos') });
  });
  it('un aviso de una semana anterior no cambia nada', () => {
   expect(replyStep(state(behind, { pending: 'calendar' }), reply('si'), '2026-12-14')).toMatchObject({ kind: 'text' });

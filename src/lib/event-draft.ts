@@ -18,6 +18,10 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export interface GuestCandidate { email: string; name: string | null; events: number }
 /** Someone the user named: with the email they gave, or with the emails found among the attendees of their own events. */
 export interface DraftPerson { name: string; email: string | null; candidates: GuestCandidate[] }
+/** One of several timed events created together from a single draft. */
+export interface DraftEvent { date: string; start: string; end: string }
+/** A draft never lists more events than this. */
+export const MAX_DRAFT_EVENTS = 14;
 export interface EventDraft {
  title: string;
  /** First day ("2026-12-10"), or null when the message names no date. */
@@ -37,6 +41,11 @@ export interface EventDraft {
  people: DraftPerson[];
  calendars: { id: string; label: string }[];
  calendarId: string | null;
+ /**
+  * Several timed events with this title and calendar, shown as one list and created together with one confirmation
+  * (the sessions or the walk proposed by an alert). Absent for the single event the chat drafts from a message.
+  */
+ events?: DraftEvent[] | undefined;
 }
 export type EventIntent = { kind: 'none' } | { kind: 'unsupported'; message: string } | { kind: 'draft'; draft: EventDraft };
 
@@ -215,3 +224,20 @@ export function draftWhen(input: { date: string | null; endDate: string | null; 
  if (input.allDay) return input.endDate && input.endDate > input.date ? `Del ${dayLabel(input.date)} al ${dayLabel(input.endDate)} · todo el día` : `${dayLabel(input.date)} · todo el día`;
  return `${dayLabel(input.date)} · ${input.start ?? '--:--'}–${input.end ?? '--:--'}`;
 }
+
+/** What the one confirmation of a draft with several events sends: the same title and calendar for each of them. */
+export const createEventsSchema = z.object({
+ calendarId: z.string().regex(CALENDAR_ID_PATTERN), title: z.string().trim().min(1).max(200),
+ events: z.array(z.object({ date: z.string().regex(DAY), start: z.string().regex(TIME), end: z.string().regex(TIME) })).min(1).max(MAX_DRAFT_EVENTS),
+});
+export type CreateEventsInput = z.infer<typeof createEventsSchema>;
+/** "1 h", "45 min", "1 h 30 min". */
+export function durationText(start: string, end: string): string {
+ const minutes = minutesOf(end) - minutesOf(start);
+ if (!(minutes > 0)) return '';
+ const h = Math.floor(minutes / 60), m = minutes % 60;
+ return [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+}
+const shortDay = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+/** One line of the list of a draft with several events: day, hours and length («viernes, 11 de diciembre · 18:00–19:00 · 1 h»). */
+export const draftEventLine = (event: DraftEvent) => [DAY.test(event.date) ? shortDay.format(new Date(`${event.date}T12:00:00Z`)) : 'Sin fecha', `${event.start}–${event.end}`, durationText(event.start, event.end)].filter(Boolean).join(' · ');

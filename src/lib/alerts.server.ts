@@ -5,7 +5,7 @@ import { madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
 import { madridInstant } from './chat-free';
 import { weekStart } from './goals';
-import { sources, trainingResult, type Sources } from './goals.server';
+import { sources, trainingResult, walkGap, type Sources } from './goals.server';
 import type { Db } from './sync/types';
 
 export type RuleView = RuleInput & { id: string; active: boolean; /** Sessions or steps so far this week. */ done: number };
@@ -63,19 +63,21 @@ export async function readRule(db: Db, userId: string, id: string): Promise<{ ru
 }
 
 /**
- * The week of a rule worked out in code from stored data (Garmin is never called; a training rule first refreshes
- * Google Calendar like an agenda question), with what the user changed for this week applied.
+ * The week of a rule worked out in code from stored data, with what the user changed for this week applied. Google
+ * Calendar is refreshed like an agenda question before any gap is looked for (the sessions of a training rule, the
+ * walk of a steps rule that is behind). `garminStale`: the Garmin sync a check runs first did not complete.
  */
-export async function ruleResult(db: Db, userId: string, rule: RuleInput, now: Date, connected: Sources, changes: WeekChanges): Promise<AlertResult> {
- const title = ruleTitle(rule);
+export async function ruleResult(db: Db, userId: string, rule: RuleInput, now: Date, connected: Sources, changes: WeekChanges, garminStale = false): Promise<AlertResult> {
+ const title = ruleTitle(rule), avoid = { skipDays: changes.skipDays, blocked: changes.blocked };
  if (rule.metric === 'entrenos') {
   const settings = changes.weekTarget === null ? rule.settings : { ...rule.settings, target: changes.weekTarget };
-  return trainingAlert(title, await trainingResult(db, userId, settings, now, connected, { skipDays: changes.skipDays, blocked: changes.blocked }));
+  return trainingAlert(title, await trainingResult(db, userId, settings, now, connected, avoid), garminStale);
  }
  if (!connected.garmin) throw new Error('Conecta Garmin Connect para comprobar esta regla.');
  const today = madridDate(now);
  const settings = changes.weekTarget === null ? rule.settings : { ...rule.settings, target: changes.weekTarget };
- return stepsAlert(title, settings, await stepRows(db, userId, addDays(weekStart(today), -7), today), now, connected.garminSyncedAt);
+ const result = stepsAlert(title, settings, await stepRows(db, userId, addDays(weekStart(today), -7), today), now, connected.garminSyncedAt, garminStale);
+ return result.onPace ? result : { ...result, ...await walkGap(db, userId, now, connected, avoid) };
 }
 
 /** The one conversation of a rule, created the first time Second Brain has something to say in it. */
@@ -121,18 +123,23 @@ export function alertMessage(intro: string, result: AlertResult, week: string, c
 /**
  * One check of a rule: Second Brain writes to the rule's conversation as if asked «¿cómo voy con mi objetivo?». The
  * figures and the chart are code; a model only words the opening lines and a template replaces them when it fails.
- * What the user changed earlier in the same week (target, days they cannot train) still applies.
+ * What the user changed earlier in the same week (target, days they cannot train) still applies. Garmin is synced
+ * first, as Calendar is before looking for gaps; when that fails the check uses what is stored and says so.
+ * Returns the conversation the message was added to.
  */
-export async function checkRule(db: Db, userId: string, id: string, now = new Date()): Promise<void> {
+export async function checkRule(db: Db, userId: string, id: string, now = new Date()): Promise<string> {
  const { rule, active } = await readRule(db, userId, id);
  if (!active) throw new Error('La regla está en pausa. Reanúdala para comprobarla.');
+ const { refreshGarmin } = await import('./garmin-refresh.server');
+ const garminStale = await refreshGarmin(db, userId, now) === 'sin_actualizar';
  const connected = await sources(db, userId);
  const conversationId = await ruleConversation(db, userId, id, ruleTitle(rule));
  const week = weekStart(madridDate(now)), previous = await latestState(db, conversationId);
  const changes: WeekChanges = previous?.week === week ? { weekTarget: previous.weekTarget, skipDays: previous.skipDays, blocked: previous.blocked } : NO_CHANGES;
- const result = await ruleResult(db, userId, rule, now, connected, changes);
+ const result = await ruleResult(db, userId, rule, now, connected, changes, garminStale);
  const { writeIntro } = await import('./alert-text.server');
  await postMessages(db, userId, conversationId, [alertMessage(await writeIntro(result), result, week, changes)], true);
+ return conversationId;
 }
 
 /** The line under a chat answer about this week's sessions or steps: the conversation of the newest rule of that metric, or the invitation to create one. */

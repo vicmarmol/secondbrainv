@@ -33,11 +33,13 @@ async function loadConversations(kind: 'chat' | 'aviso'): Promise<Conversation[]
  const convs = await supabase.from('conversations').select('*').eq('kind', kind).order('updated_at', { ascending: false });
  const owned = (convs.data ?? []).map(c => c.id);
  const msgs = kind === 'chat' ? await supabase.from('messages').select('*').order('created_at') : owned.length ? await supabase.from('messages').select('*').in('conversation_id', owned).order('created_at') : { data: [], error: null };
- if (convs.error || msgs.error) throw new Error('No se han podido cargar las conversaciones.');
+ const rules = kind === 'aviso' && owned.length ? await supabase.from('alert_rules').select('id,metric') : { data: [], error: null };
+ if (convs.error || msgs.error || rules.error) throw new Error('No se han podido cargar las conversaciones.');
+ const metricOf = (ruleId: string | null) => { const metric = (rules.data ?? []).find(rule => rule.id === ruleId)?.metric; return metric === 'entrenos' || metric === 'pasos' ? { metric } as const : {}; };
  const ids = [...new Set((msgs.data ?? []).flatMap(m => ((m.citations as unknown as StoredCitation[] | null) ?? []).map(c => c.document_id)))];
  const docs = ids.length ? (await supabase.from('documents').select('*').or(`id.in.(${ids.join(',')}),external_id.in.(${ids.join(',')})`)).data ?? [] : [];
  const byId = new Map(docs.flatMap(d => [[d.id, toDocument(d)], [d.external_id, toDocument(d)]] as const));
- return (convs.data ?? []).map(c => ({ id: c.id, title: c.title, group: groupFor(c.updated_at), updatedAt: c.updated_at, kind, unread: c.unread, messages: (msgs.data ?? []).filter(m => m.conversation_id === c.id).map(m => ({ id: m.id, role: m.role, content: m.content, ...readMetadata(m.answer_metadata), citations: ((m.citations as unknown as StoredCitation[] | null) ?? []).flatMap(s => resolveCitation(s, byId)) })) }));
+ return (convs.data ?? []).map(c => ({ id: c.id, title: c.title, group: groupFor(c.updated_at), updatedAt: c.updated_at, kind, unread: c.unread, ...metricOf(c.rule_id), messages: (msgs.data ?? []).filter(m => m.conversation_id === c.id).map(m => ({ id: m.id, role: m.role, content: m.content, ...readMetadata(m.answer_metadata), citations: ((m.citations as unknown as StoredCitation[] | null) ?? []).flatMap(s => resolveCitation(s, byId)) })) }));
 }
 
 export async function createConversation(id: string, title: string) {

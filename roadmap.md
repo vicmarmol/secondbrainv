@@ -146,3 +146,11 @@
 - [x] Chat: en preguntas sobre entrenos o pasos de la semana, línea final con enlace al aviso o a Reglas; comprobado con una pregunta real.
 - [ ] No probado en la app: cambiar el objetivo solo para esta semana (cubierto por pruebas de reglas) y confirmar un borrador (lo hará el titular).
 - [ ] No pedido todavía: comprobaciones automáticas de las reglas.
+
+## Pulir Avisos
+- [x] Un solo borrador para varios eventos ([Crear N eventos] [Editar] [Descartar]), títulos «Entreno · Second Brain» y «Paseo · Second Brain»; el borrador de un evento del chat no cambia.
+- [x] Recibidos como filas compactas; «Comprobar ahora» abre la conversación con el mensaje nuevo visible; ayuda bajo el cuadro según el tipo de regla.
+- [x] Garmin sincronizado antes de cada comprobación; paseo de 45 min en pasos cuando va por detrás.
+- [x] Comprobado con la cuenta del titular (dos reglas, «sí, añádelos», «sí», escritorio/móvil, claro/oscuro) sin confirmar borradores; conversaciones vaciadas antes y después.
+- [ ] No probado en la app: el pie cuando falla la sincronización de Garmin (cubierto por prueba de reglas) y confirmar un borrador (lo hará el titular).
+- [ ] Pendiente de respuesta del titular: en qué horas buscar el paseo de las reglas de pasos (ahora, las franjas por defecto de entrenos).

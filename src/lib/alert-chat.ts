@@ -3,7 +3,7 @@ import { TIME_ZONE, madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
 import { alertResultSchema, formatNumber, type AlertResult, type Metric } from './alerts';
 import type { ChatVisual } from './chat-visual';
-import { WEEKDAY_NAMES, weekStart } from './goals';
+import { WALK_MINUTES, WEEKDAY_NAMES, weekStart } from './goals';
 
 /**
  * An alert is a message of Second Brain in the conversation of its rule, shown with the chat's own components. The
@@ -51,7 +51,7 @@ export function alertVisual(result: AlertResult): ChatVisual {
  return {
   kind: 'line', title: `${steps ? 'Pasos acumulados' : 'Entrenos acumulados'} esta semana`,
   period: `semana del ${longDay.format(new Date(`${monday}T12:00:00Z`))} al ${longDay.format(new Date(`${addDays(monday, 6)}T12:00:00Z`))}`,
-  synced: result.garminSyncedAt, zoneNote: false, unit, axis: 'Día de la semana',
+  synced: result.garminSyncedAt, ...(result.garminStale ? { syncFailed: true } : {}), zoneNote: false, unit, axis: 'Día de la semana',
   points: rows.map(row => ({ label: row.label, value: row.current, text: row.current === null ? 'Todavía sin datos' : amount(result.metric, row.current) })),
   series: [
    { name: 'Esta semana', dashed: false, values: rows.map(row => row.current) },
@@ -98,11 +98,22 @@ export function introIsFaithful(text: string, result: AlertResult): boolean {
 }
 
 export const CALENDAR_QUESTION = '¿Los añado a tu calendario?';
-/** What follows the opening lines, always written here: nothing when on pace, the proposed gaps and the question for sessions, the daily average for steps. */
+export const WALK_QUESTION = `¿Te bloqueo un paseo de ${WALK_MINUTES} min hoy o mañana?`;
+/** The gaps a «sí» would turn into the event draft: the proposed sessions, or the one walk of a steps rule. */
+export const proposalsOf = (result: AlertResult): { start: string; end: string }[] => result.metric === 'entrenos' ? result.proposals : result.walk ? [result.walk] : [];
+/** Title of the events drafted from an alert, so they are recognisable in the calendar. */
+export const draftTitle = (metric: Metric) => metric === 'entrenos' ? 'Entreno · Second Brain' : 'Paseo · Second Brain';
+/**
+ * What follows the opening lines, always written here: nothing when on pace; for sessions the proposed gaps and the
+ * question; for steps the daily average and, when a free gap was found, the walk and its question as the last line.
+ */
 export function alertBody(result: AlertResult): string {
  if (result.onPace) return '';
- if (result.metric === 'pasos') return result.daysLeft === 1 ? `Te faltan ${formatNumber(result.remaining)} pasos y la semana acaba hoy.` : `Te faltan ${formatNumber(result.remaining)} pasos: unos ${formatNumber(result.perDay)} al día hasta el domingo.`;
  const stale = result.calendarStale ? 'No he podido actualizar tu calendario ahora mismo: los huecos salen de la última sincronización.' : '';
+ if (result.metric === 'pasos') {
+  const need = result.daysLeft === 1 ? `Te faltan ${formatNumber(result.remaining)} pasos y la semana acaba hoy.` : `Te faltan ${formatNumber(result.remaining)} pasos: unos ${formatNumber(result.perDay)} al día hasta el domingo.`;
+  return result.walk ? [need, `El primer hueco libre para un paseo es el ${slotLine(result.walk)}.`, stale, WALK_QUESTION].filter(Boolean).join('\n\n') : need;
+ }
  if (!result.proposals.length) return ['No he encontrado huecos libres dentro de tus franjas de aquí al domingo.', stale].filter(Boolean).join('\n\n');
  const unplaced = result.unplaced > 0 ? `${result.unplaced === 1 ? '1 entreno no cabe' : `${result.unplaced} entrenos no caben`} esta semana dentro de tus franjas.` : '';
  const intro = result.proposals.length === 1 ? 'Te propongo este hueco:' : 'Te propongo estos huecos:';
@@ -111,7 +122,7 @@ export function alertBody(result: AlertResult): string {
 }
 export const alertText = (intro: string, result: AlertResult) => [intro.trim(), alertBody(result)].filter(Boolean).join('\n\n');
 /** Second Brain asked whether to add the gaps: a plain «sí» then means the calendar. */
-export const asksCalendar = (result: AlertResult) => result.metric === 'entrenos' && !result.onPace && result.proposals.length > 0;
+export const asksCalendar = (result: AlertResult) => !result.onPace && proposalsOf(result).length > 0;
 
 /** What a model read in the user's reply; the code decides what is done with it. */
 export const replyIntentSchema = z.object({ intent: z.enum(['anadir', 'cambiar', 'objetivo', 'si', 'no', 'otra']), days: z.array(z.number()), slots: z.array(z.number()), target: z.number() });
@@ -123,18 +134,20 @@ export type ReplyStep =
  | { kind: 'setTarget'; target: number }
  | { kind: 'text'; text: string };
 
-export const ONLY_HERE = 'Aquí solo puedo añadir los entrenos a tu calendario, cambiar o quitar huecos, o ajustar el objetivo solo para esta semana. Para cualquier otra cosa, pregúntame en el [Chat](/chat).';
+export const onlyHere = (metric: Metric) => `Aquí solo puedo ${metric === 'entrenos' ? 'añadir los entrenos a tu calendario, cambiar o quitar huecos,' : 'bloquear un paseo en tu calendario'} o ajustar el objetivo solo para esta semana. Para cualquier otra cosa, pregúntame en el [Chat](/chat).`;
+/** What can be done by replying, shown under the text box of the conversation. */
+export const replyHelp = (metric: Metric) => `${metric === 'entrenos' ? 'Puedes añadir los entrenos a tu calendario, cambiar huecos o ajustar el objetivo de esta semana' : 'Puedes bloquear un paseo en tu calendario o ajustar el objetivo de esta semana'}. Nada se crea sin que lo confirmes.`;
 export const OLD_WEEK = 'Ese aviso es de una semana anterior. Pulsa «Comprobar ahora» en la regla para ver cómo vas esta semana.';
 const TARGET_LIMITS: Record<Metric, [number, number]> = { entrenos: [1, 21], pasos: [1000, 700_000] };
 
 /**
- * The only things a reply can do in an alert conversation: (a) draft the proposed sessions as Calendar events,
- * (b) change or drop gaps, (c) change the target for this week only, after a yes. Anything else is sent to the chat.
+ * The only things a reply can do in an alert conversation: (a) draft the proposed sessions (or the walk of a steps
+ * rule) as one Calendar event draft, (b) change or drop gaps, (c) change the target for this week only, after a yes. Anything else is sent to the chat.
  */
 export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: string): ReplyStep {
  const { result } = state, metric = result.metric;
  const intent = reply.intent === 'si' ? state.pending === 'target' && state.pendingTarget !== null ? 'confirmar' : state.pending === 'calendar' ? 'anadir' : 'otra' : reply.intent;
- if (intent === 'otra') return { kind: 'text', text: ONLY_HERE };
+ if (intent === 'otra') return { kind: 'text', text: onlyHere(metric) };
  if (intent === 'no') return { kind: 'text', text: 'De acuerdo, lo dejo como está.' };
  if (state.week !== currentWeek) return { kind: 'text', text: OLD_WEEK };
  if (intent === 'confirmar') return { kind: 'setTarget', target: state.pendingTarget ?? result.target };
@@ -143,11 +156,12 @@ export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: st
   if (!(target >= min && target <= max)) return { kind: 'text', text: `Dime el objetivo de esta semana con una cifra entre ${formatNumber(min)} y ${formatNumber(max)} ${metric}.` };
   return target === result.target ? { kind: 'text', text: `El objetivo de esta semana ya es de ${amount(metric, target)}.` } : { kind: 'askTarget', target };
  }
- if (result.metric !== 'entrenos') return { kind: 'text', text: 'En una regla de pasos no hay huecos que añadir ni cambiar. Aquí puedo ajustar el objetivo solo para esta semana.' };
- if (intent === 'anadir') return result.proposals.length ? { kind: 'drafts' } : { kind: 'text', text: 'Ahora mismo no hay huecos propuestos que añadir a tu calendario.' };
+ const proposals = proposalsOf(result), steps = metric === 'pasos';
+ if (intent === 'anadir') return proposals.length ? { kind: 'drafts' } : { kind: 'text', text: steps ? `Ahora mismo no hay ningún paseo propuesto${result.onPace ? '' : `: no he encontrado un hueco libre de ${WALK_MINUTES} min hoy ni mañana`}.` : 'Ahora mismo no hay huecos propuestos que añadir a tu calendario.' };
  const days = [...new Set(reply.days.filter(day => Number.isInteger(day) && day >= result.today && day <= 6))].sort((a, b) => a - b);
- const slots = [...new Set(reply.slots)].flatMap(index => { const item = result.proposals[index]; return item ? [{ start: item.start, end: item.end }] : []; });
- if (!days.length && !slots.length) return { kind: 'text', text: 'Dime qué día o qué hueco de esta semana no te va bien y busco otro.' };
+ const slots = [...new Set(reply.slots)].flatMap(index => { const item = proposals[index]; return item ? [{ start: item.start, end: item.end }] : []; });
+ if (steps && !proposals.length) return { kind: 'text', text: 'Ahora mismo no hay ningún paseo propuesto que cambiar.' };
+ if (!days.length && !slots.length) return { kind: 'text', text: steps ? 'Dime qué día o qué hora no te va bien para el paseo y busco otro hueco.' : 'Dime qué día o qué hueco de esta semana no te va bien y busco otro.' };
  const note = days.length ? `Entendido, sin ${days.length === 1 ? 'el' : 'los'} ${list(days.map(day => WEEKDAY_NAMES[day] ?? ''))}.` : 'Entendido, busco otra hora.';
  return { kind: 'change', skipDays: [...new Set([...state.skipDays, ...days.map(day => addDays(state.week, day))])], blocked: [...state.blocked, ...slots], note };
 }
@@ -167,3 +181,12 @@ export function weekQuestionMetric(question: string): Metric | null {
 /** The short line added under such an answer: where the alert of that goal is, or where to create its rule. */
 export const alertHintLine = (conversationId: string | null, hasRule: boolean) => conversationId ? `[Tienes un aviso para este objetivo](/avisos?aviso=${conversationId})`
  : hasRule ? '[Tienes un aviso para este objetivo](/avisos?tab=reglas)' : '¿Quieres que te avise de cómo vas? [Crea una regla en Avisos](/avisos?tab=reglas)';
+
+/**
+ * The line of a conversation in Recibidos: the last thing Second Brain wrote in words (never a draft, what became of
+ * it, or the user's reply), cut to its first paragraph and without Markdown marks.
+ */
+export function lastSaid(messages: { role: string; content: string; action?: unknown }[]): string {
+ const message = [...messages].reverse().find(item => item.role === 'assistant' && !item.action && item.content.trim());
+ return (message?.content ?? '').trim().split('\n')[0]?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_#>`]/g, '').trim() ?? '';
+}

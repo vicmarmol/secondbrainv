@@ -1,4 +1,4 @@
-import { alertBody, amount, replyStep, slotTime, templateIntro, type AlertState } from './alert-chat';
+import { alertBody, amount, draftTitle, proposalsOf, replyStep, slotTime, templateIntro, type AlertState } from './alert-chat';
 import { alertMessage, latestState, postMessages, readRule, ruleResult, type NewMessage } from './alerts.server';
 import { ruleTitle } from './alerts';
 import { madridDate } from './calendar-events';
@@ -7,11 +7,9 @@ import { weekStart } from './goals';
 import { sources } from './goals.server';
 import type { Db } from './sync/types';
 
-const SESSION_TITLE = 'Entreno';
-
 /**
- * A reply in an alert conversation. It can only draft the proposed sessions as Calendar events (each one is created
- * only when its draft is confirmed, through the chat's own event path), change or drop gaps with the same gap rules,
+ * A reply in an alert conversation. It can only draft the proposed sessions (or the walk of a steps rule) as one
+ * Calendar event draft listing them all (created only when it is confirmed, through the chat's own event path), change or drop gaps with the same gap rules,
  * or change the target for this week after a yes. The user's message is saved together with the answer.
  */
 export async function replyToAlert(db: Db, userId: string, input: { conversationId: string; message: string; messageId: string }, now = new Date()): Promise<void> {
@@ -29,22 +27,23 @@ export async function replyToAlert(db: Db, userId: string, input: { conversation
   answers = [say(`¿Cambio el objetivo solo para esta semana a ${amount(rule.metric, step.target)}? Tu regla seguirá siendo «${ruleTitle(rule)}».`, { ...state, pending: 'target', pendingTarget: step.target })];
  } else if (step.kind === 'drafts') {
   const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', conversation.id).in('answer_metadata->action->>status', [...OPEN_STATUSES]);
-  const proposals = state.result.metric === 'entrenos' ? state.result.proposals : [];
-  if (count) answers = [say('Ya tienes los borradores más arriba. Guarda o descarta cada uno antes de pedirme otros.', settled)];
+  const proposals = proposalsOf(state.result);
+  if (count) answers = [say('Ya tienes el borrador más arriba. Confírmalo o descártalo antes de pedirme otro.', settled)];
   else {
    const { draftCalendars } = await import('./event-draft.server');
    const found = await draftCalendars(db, userId);
+   const events = proposals.map(item => ({ date: madridDate(new Date(item.start)), start: slotTime(item.start), end: slotTime(item.end) }));
+   const first = events[0];
    if ('problem' in found) answers = [say(found.problem, state)];
+   else if (!first) answers = [say('Ahora mismo no hay huecos propuestos que añadir a tu calendario.', settled)];
    else {
-    const drafts = proposals.map((item): NewMessage => {
-     const day = madridDate(new Date(item.start));
-     const action: ChatAction = { type: 'event', status: 'pending', draft: {
-      title: SESSION_TITLE, date: day, endDate: day, allDay: false, start: slotTime(item.start), end: slotTime(item.end), endProposed: false, timeMissing: false, part: null,
-      location: null, description: null, people: [], calendars: found.calendars, calendarId: found.calendars.length === 1 ? found.calendars[0]?.id ?? null : null,
-     } };
-     return { role: 'assistant', content: actionText(action), metadata: { action } };
-    });
-    answers = [say(`Aquí ${drafts.length === 1 ? 'tienes el borrador' : `tienes un borrador por cada entreno (${drafts.length})`}. No se crea nada en tu calendario hasta que pulses Guardar${drafts.length === 1 ? '' : ' en cada uno'}; puedes editarlo o descartarlo.`, settled), ...drafts];
+    // One draft for all of them: nothing reaches the calendar until it is confirmed.
+    const action: ChatAction = { type: 'event', status: 'pending', draft: {
+     title: draftTitle(rule.metric), date: first.date, endDate: first.date, allDay: false, start: first.start, end: first.end, endProposed: false, timeMissing: false, part: null,
+     location: null, description: null, people: [], calendars: found.calendars, calendarId: found.calendars.length === 1 ? found.calendars[0]?.id ?? null : null, events,
+    } };
+    const what = rule.metric === 'pasos' ? 'el borrador del paseo' : events.length === 1 ? 'el borrador del entreno' : `el borrador con los ${events.length} entrenos`;
+    answers = [say(`Aquí tienes ${what}. No se crea nada en tu calendario hasta que pulses «${events.length === 1 ? 'Crear 1 evento' : `Crear ${events.length} eventos`}»; también puedes editarlo o descartarlo.`, settled), { role: 'assistant', content: actionText(action), metadata: { action } }];
    }
   }
  } else {

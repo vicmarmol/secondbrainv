@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, ArrowLeft, ArrowUp, Footprints, Loader2, Pause, Pencil, Play, Save, Trash2, X } from 'lucide-react';
@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { lastSaid, replyHelp } from '@/lib/alert-chat';
 import { formatNumber, nextCheck, ruleInputSchema, ruleSchedule, ruleTitle, ruleWindows, type RuleInput } from '@/lib/alerts';
 import { WEEKDAY_NAMES, WEEKDAY_SHORT } from '@/lib/goals';
 import { actionText, type ChatAction } from '@/lib/chat-action';
@@ -17,9 +18,6 @@ import { ChatComposer, ChatThread } from './chat-thread';
 const ALERT_WARNING = 'rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200';
 const CONVERSATIONS = ['alert-conversations'] as const;
 const lastAt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: false });
-/** One line of the last message, without Markdown marks. */
-const preview = (message: Message | undefined) => (message?.content ?? '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_#>`]/g, '').replace(/\s*\n+\s*-?\s*/g, ' ').trim();
-
 const nextText = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: false });
 const EXAMPLE = 'Quiero hacer 6 entrenamientos por semana, avísame cada dos días de cómo voy';
 
@@ -101,7 +99,13 @@ function AlertThread({ conversation }: { conversation: Conversation }) {
  const bodyRef = useRef<HTMLDivElement>(null);
  const stored = conversation.messages.map(message => feedback[message.id] ? { ...message, feedback: feedback[message.id] } : message);
  const messages = sending && !stored.some(message => message.id === sending.id) ? [...stored, sending] : stored;
- useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [messages.length, sending]);
+ // The newest message ends at the bottom; one taller than the screen starts at the top instead, so it is read from its first line.
+ useEffect(() => {
+  const body = bodyRef.current, last = body?.querySelector('.messages > :last-child');
+  if (!body) return;
+  const top = last ? body.scrollTop + last.getBoundingClientRect().top - body.getBoundingClientRect().top - 12 : 0;
+  body.scrollTop = last && last.getBoundingClientRect().height > body.clientHeight ? top : body.scrollHeight;
+ }, [messages.length, sending]);
  const { id, unread } = conversation;
  useEffect(() => {
   if (!unread) return;
@@ -120,7 +124,7 @@ function AlertThread({ conversation }: { conversation: Conversation }) {
  return <>
   <div className="thread-head"><Button variant="ghost" size="sm" asChild><Link to="/avisos"><ArrowLeft/>Avisos</Link></Button><h1 title={conversation.title}>{conversation.title}</h1></div>
   <div className="chat-body" ref={bodyRef}><ChatThread messages={messages} pending={!!sending} pendingLabel="Un momento…" onCitation={() => undefined} onAction={setAction} onFeedback={(messageId, value) => setFeedback(current => ({ ...current, [messageId]: current[messageId] === value ? undefined : value }))}/></div>
-  <div className="composer-wrap"><ChatComposer value={input} onChange={setInput} onSend={() => void send()} placeholder="Responde a tu Second Brain…" label="Responde a Second Brain" disabled={!!sending}/><p className="composer-note">Aquí puedes añadir los entrenos a tu calendario, cambiar huecos o ajustar el objetivo de esta semana. Nada se crea sin que lo confirmes.</p></div>
+  <div className="composer-wrap"><ChatComposer value={input} onChange={setInput} onSend={() => void send()} placeholder="Responde a tu Second Brain…" label="Responde a Second Brain" disabled={!!sending}/><p className="composer-note">{conversation.metric ? replyHelp(conversation.metric) : 'Nada se crea sin que lo confirmes.'}</p></div>
  </>;
 }
 
@@ -128,6 +132,7 @@ function AlertThread({ conversation }: { conversation: Conversation }) {
 export function AlertsView() {
  const { tab, open } = useSearch({ strict: false, select: search => { const value = search as { tab?: string; aviso?: string }; return { tab: value.tab === 'reglas' ? 'reglas' as const : 'recibidos' as const, open: value.aviso ?? null }; } });
  const queryClient = useQueryClient();
+ const navigate = useNavigate();
  const load = useServerFn(getAlerts), draftFn = useServerFn(draftAlertRule), saveFn = useServerFn(saveAlertRule), toggleFn = useServerFn(setAlertRuleActive), deleteFn = useServerFn(deleteAlertRule), checkFn = useServerFn(checkAlertRule);
  const query = useQuery({ queryKey: ['alerts'], queryFn: () => load(), refetchOnWindowFocus: false });
  const threads = useQuery({ queryKey: CONVERSATIONS, queryFn: getAlertConversations, refetchOnWindowFocus: false });
@@ -144,6 +149,18 @@ export function AlertsView() {
   setBusy(kind);
   try { queryClient.setQueryData(['alerts'], await action()); void queryClient.invalidateQueries({ queryKey: CONVERSATIONS }); void queryClient.invalidateQueries({ queryKey: ['alerts-unread'] }); if (done) toast.success(done); return true; }
   catch (e) { toast.error((e as Error).message); return false; }
+  finally { setBusy(null); }
+ }
+ /** «Comprobar ahora»: runs the check and opens that rule's conversation, with the new message at the end. */
+ async function check(ruleId: string) {
+  setBusy(`check:${ruleId}`);
+  try {
+   const result = await checkFn({ data: { id: ruleId } });
+   queryClient.setQueryData(['alerts'], result.state);
+   await queryClient.refetchQueries({ queryKey: CONVERSATIONS });
+   void queryClient.invalidateQueries({ queryKey: ['alerts-unread'] });
+   await navigate({ to: '/avisos', search: { aviso: result.conversationId } });
+  } catch (e) { toast.error((e as Error).message); }
   finally { setBusy(null); }
  }
  async function interpret() {
@@ -171,11 +188,13 @@ export function AlertsView() {
   : tab === 'recibidos' ? <section className="mt-6" aria-label="Avisos recibidos">
    {threads.isError && !threads.data ? <div><p role="alert">No se han podido cargar tus avisos.</p><Button className="mt-4" onClick={() => threads.refetch()}>Reintentar</Button></div>
    : conversations.length === 0 ? <div className="alert-card text-sm text-muted-foreground">Todavía no tienes avisos. {state?.rules.length ? 'Pulsa «Comprobar ahora» en una regla para recibir el primero.' : 'Crea tu primera regla para empezar.'} <Link to="/avisos" search={{ tab: 'reglas' }} className="font-medium text-primary underline underline-offset-2">Ir a Reglas</Link></div>
-   : <ul className="alert-threads">{conversations.map(conversation => { const last = conversation.messages.at(-1); return <li key={conversation.id}>
+   : <ul className="alert-threads">{conversations.map(conversation => <li key={conversation.id}>
      <Link to="/avisos" search={{ aviso: conversation.id }} className="alert-thread" data-unread={conversation.unread === true}>
-      <span className="alert-thread-main"><span className="alert-thread-title">{conversation.title}</span><span className="alert-thread-last">{last?.role === 'user' ? 'Tú: ' : ''}{preview(last)}</span></span>
-      <span className="alert-thread-side">{conversation.updatedAt && <time dateTime={conversation.updatedAt}>{lastAt.format(new Date(conversation.updatedAt))}</time>}{conversation.unread && <span className="alert-new" role="img" aria-label="Sin leer"/>}</span>
-     </Link></li>; })}</ul>}
+      <span className="alert-thread-title">{conversation.title}</span>
+      <span className="alert-thread-last">{lastSaid(conversation.messages)}</span>
+      {conversation.updatedAt && <time dateTime={conversation.updatedAt}>{lastAt.format(new Date(conversation.updatedAt))}</time>}
+      <span className="alert-thread-dot">{conversation.unread && <span className="alert-new" role="img" aria-label="Sin leer"/>}</span>
+     </Link></li>)}</ul>}
   </section>
   : !state ? <div className="mt-6"><p role="alert">{query.error?.message ?? 'No se han podido cargar tus avisos.'}</p><Button className="mt-4" onClick={() => query.refetch()}>Reintentar</Button></div>
   : <section className="mt-6" aria-label="Reglas">
@@ -189,7 +208,7 @@ export function AlertsView() {
    <h2 className="mt-8 text-xs font-medium uppercase tracking-wide text-muted-foreground">Tus reglas</h2>
    {state.rules.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Todavía no has guardado ninguna regla.</p>
    : <ul className="mt-3 space-y-4">{state.rules.map(rule => <RuleCard key={rule.id} rule={rule} state={state} busy={busy}
-     onCheck={() => void act(`check:${rule.id}`, () => checkFn({ data: { id: rule.id } }), 'Aviso creado: está en Recibidos')}
+     onCheck={() => void check(rule.id)}
      onToggle={() => void act(`toggle:${rule.id}`, () => toggleFn({ data: { id: rule.id, active: !rule.active } }), rule.active ? 'Regla en pausa' : 'Regla reanudada')}
      onDelete={() => { if (window.confirm(`¿Eliminar la regla «${ruleTitle(rule)}»? También se borran sus avisos.`)) void act(`delete:${rule.id}`, () => deleteFn({ data: { id: rule.id } }), 'Regla eliminada'); }}/>)}</ul>}
    {state.rules.length > 0 && <p className="mt-4 text-xs text-muted-foreground">Las comprobaciones automáticas todavía no están activas: por ahora, usa «Comprobar ahora».</p>}

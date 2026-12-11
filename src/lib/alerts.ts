@@ -52,12 +52,18 @@ export function nextCheck(settings: Pick<GoalSettings, 'reminderDays' | 'reminde
 }
 
 const day = z.object({ label: z.string(), current: z.number(), previous: z.number() });
-const trainingAlertSchema = goalResultSchema.extend({ metric: z.literal('entrenos'), title: z.string(), onPace: z.boolean() });
+/** Garmin could not be synced just before the check: the figures come from the last sync. */
+const garminStale = z.boolean().default(false);
+const trainingAlertSchema = goalResultSchema.extend({ metric: z.literal('entrenos'), title: z.string(), onPace: z.boolean(), garminStale });
 const stepsAlertSchema = z.object({
  metric: z.literal('pasos'), title: z.string(), onPace: z.boolean(), ranAt: z.string(), target: z.number(), done: z.number(), remaining: z.number(),
  previousByNow: z.number(), previousTotal: z.number(), days: z.array(day).length(7), today: z.number().int().min(0).max(6),
  /** Days left counting today, and the steps a day they need, rounded up to the hundred. */
- daysLeft: z.number(), perDay: z.number(), garminSyncedAt: z.string().nullable(),
+ daysLeft: z.number(), perDay: z.number(), garminSyncedAt: z.string().nullable(), garminStale,
+ /** Behind: the walk proposed in the first free gap today or tomorrow; null when there is none or no calendar. */
+ walk: z.object({ start: z.string(), end: z.string() }).nullable().default(null),
+ /** The calendar could not be refreshed before looking for that gap. */
+ calendarStale: z.boolean().default(false),
 });
 export const alertResultSchema = z.discriminatedUnion('metric', [trainingAlertSchema, stepsAlertSchema]);
 export type AlertResult = z.infer<typeof alertResultSchema>;
@@ -74,13 +80,13 @@ export function onPace(target: number, done: number, today: number, whole: boole
 }
 
 /** The training alert: the shared weekly calculation, with no proposed gaps when the week is on pace. */
-export function trainingAlert(title: string, result: GoalResult): TrainingAlert {
+export function trainingAlert(title: string, result: GoalResult, garminStale = false): TrainingAlert {
  const pace = onPace(result.target, result.done, result.today, true);
- return { ...result, metric: 'entrenos', title, onPace: pace, proposals: pace ? [] : result.proposals, unplaced: pace ? 0 : result.unplaced };
+ return { ...result, metric: 'entrenos', title, onPace: pace, garminStale, proposals: pace ? [] : result.proposals, unplaced: pace ? 0 : result.unplaced };
 }
 
 /** The steps alert, from Garmin's stored daily totals of this week and the one before. */
-export function stepsAlert(title: string, settings: StepsSettings, rows: { day: string; steps: number | null }[], now: Date, garminSyncedAt: string | null): StepsAlert {
+export function stepsAlert(title: string, settings: StepsSettings, rows: { day: string; steps: number | null }[], now: Date, garminSyncedAt: string | null, garminStale = false): StepsAlert {
  const date = madridDate(now), monday = weekStart(date), previousMonday = addDays(monday, -7), today = weekdayOf(date);
  const perDay = new Map(rows.map(row => [row.day, row.steps ?? 0]));
  const days = WEEKDAY_SHORT.map((label, index) => ({ label, current: index <= today ? perDay.get(addDays(monday, index)) ?? 0 : 0, previous: perDay.get(addDays(previousMonday, index)) ?? 0 }));
@@ -88,7 +94,7 @@ export function stepsAlert(title: string, settings: StepsSettings, rows: { day: 
  // Garmin gives one total a day: the same weekday of last week counts by the part of the day gone by.
  const previousByNow = days.reduce((sum, item, index) => sum + (index < today ? item.previous : index === today ? Math.round(item.previous * madridMinutes(now) / 1440) : 0), 0);
  const remaining = Math.max(0, settings.target - done), daysLeft = 7 - today;
- return { metric: 'pasos', title, onPace: onPace(settings.target, done, today, false), ranAt: now.toISOString(), target: settings.target, done, remaining, previousByNow, previousTotal, days, today, daysLeft, perDay: Math.ceil(remaining / daysLeft / 100) * 100, garminSyncedAt };
+ return { metric: 'pasos', title, onPace: onPace(settings.target, done, today, false), ranAt: now.toISOString(), target: settings.target, done, remaining, previousByNow, previousTotal, days, today, daysLeft, perDay: Math.ceil(remaining / daysLeft / 100) * 100, garminSyncedAt, garminStale, walk: null, calendarStale: false };
 }
 
 /** What the model read in the sentence; the code decides what it means. */

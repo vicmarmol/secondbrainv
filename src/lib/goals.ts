@@ -81,12 +81,12 @@ export function goalText(result: Pick<GoalResult, 'target' | 'done' | 'remaining
 
 const SESSION_MS = SESSION_MINUTES * 60_000, GAP_MS = MIN_GAP_MINUTES * 60_000;
 /** First whole session inside the gaps that starts at or after `after`: on a round quarter when the gap allows it, so it never starts at 18:07. */
-function sessionStart(slots: FreeSlot[], after: number): number | null {
+function sessionStart(slots: FreeSlot[], after: number, length = SESSION_MS): number | null {
  for (const slot of slots) {
   const from = Math.max(slot.start, after);
   const rounded = Math.ceil(from / QUARTER) * QUARTER;
-  const start = rounded + SESSION_MS <= slot.end ? rounded : from;
-  if (start + SESSION_MS <= slot.end) return start;
+  const start = rounded + length <= slot.end ? rounded : from;
+  if (start + length <= slot.end) return start;
  }
  return null;
 }
@@ -141,6 +141,25 @@ export function weeklyTraining(settings: GoalSettings, activities: (string | { s
  const proposals = open.flatMap(item => item.picked.map(start => ({ day: item.day, start: new Date(start).toISOString(), end: new Date(start + SESSION_MS).toISOString() })));
  const base = { target: settings.target, done, remaining, previousByNow };
  return { ranAt: now.toISOString(), ...base, previousTotal, days, today: weekdayOf(today), proposals, unplaced: left, text: goalText({ ...base, fits: proposals.length }), calendarStale: synced.calendarStale === true, calendarSyncedAt: synced.calendar, garminSyncedAt: synced.garmin };
+}
+
+/** A walk proposed by a steps rule lasts this long. */
+export const WALK_MINUTES = 45;
+/**
+ * The first free gap of `minutes` today (from now on) or tomorrow, inside the hours given, with the same gap rules as
+ * the training sessions: Calendar's free-time rule, round quarters, and never in a day or hour the user ruled out.
+ */
+export function firstGap(hours: Pick<GoalSettings, 'weekdays' | 'weekend'>, events: AgendaEvent[], now: Date, minutes: number, avoid: TrainingAvoid = {}): { start: string; end: string } | null {
+ const today = madridDate(now);
+ const blocked = (avoid.blocked ?? []).map(item => ({ start: Date.parse(item.start), end: Date.parse(item.end) })).filter(item => item.end > item.start);
+ for (const day of [today, addDays(today, 1)]) {
+  if (avoid.skipDays?.includes(day)) continue;
+  const window = weekdayOf(day) < 5 ? hours.weekdays : hours.weekend;
+  const [free] = freeDays({ from: day, to: day }, { windows: [{ from: minutesOf(window.from), to: minutesOf(window.to) }], label: '', minutes }, events, now);
+  const start = sessionStart(without(free?.slots ?? [], blocked), -Infinity, minutes * 60_000);
+  if (start !== null) return { start: new Date(start).toISOString(), end: new Date(start + minutes * 60_000).toISOString() };
+ }
+ return null;
 }
 
 const longDay = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long' });

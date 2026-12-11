@@ -25,6 +25,8 @@ export const chatVisualSchema = z.object({
  series: z.array(z.object({ name: z.string(), dashed: z.boolean(), values: z.array(z.number().nullable()).max(MAX_POINTS) })).max(4).optional(),
  /** Daily health data instead of activities: only changes the wording of the footnote. */
  health: z.boolean().optional(),
+ /** Garmin could not be synced just before working this out: the footnote says how old the data is. */
+ syncFailed: z.boolean().optional(),
 });
 export type ChatVisual = z.infer<typeof chatVisualSchema>;
 export function readVisual(metadata: unknown): ChatVisual | null {
@@ -33,7 +35,9 @@ export function readVisual(metadata: unknown): ChatVisual | null {
 }
 const syncedAt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 /** The line under every such answer: period queried, last sync and, when zones are involved, what a zone is. */
-export function visualFootnote(visual: Pick<ChatVisual, 'period' | 'synced' | 'zoneNote' | 'health'>) {
- const synced = visual.synced && !Number.isNaN(Date.parse(visual.synced)) ? `Última sincronización con Garmin: ${syncedAt.format(new Date(visual.synced))}.` : `Garmin Connect no está conectado: son ${visual.health ? 'los datos de salud que ya estaban guardados' : 'las actividades que ya estaban guardadas'}.`;
+export function visualFootnote(visual: Pick<ChatVisual, 'period' | 'synced' | 'zoneNote' | 'health' | 'syncFailed'>) {
+ const known = !!visual.synced && !Number.isNaN(Date.parse(visual.synced));
+ const synced = known && visual.syncFailed ? `No se ha podido sincronizar Garmin ahora: los datos son del ${syncedAt.format(new Date(visual.synced ?? ''))}.`
+  : known ? `Última sincronización con Garmin: ${syncedAt.format(new Date(visual.synced ?? ''))}.` : `Garmin Connect no está conectado: son ${visual.health ? 'los datos de salud que ya estaban guardados' : 'las actividades que ya estaban guardadas'}.`;
  return `Periodo consultado: ${visual.period}. ${synced}${visual.zoneNote ? ` ${VISUAL_ZONE_NOTE}` : ''}`;
 }

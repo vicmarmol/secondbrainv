@@ -37,8 +37,8 @@ export const deleteAlertRule = createServerFn({ method: 'POST' }).middleware([re
 export const checkAlertRule = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(id).handler(async ({ context, data }) => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
  const { alertsState, checkRule } = await import('./alerts.server');
- await checkRule(context.supabase, context.userId, data.id);
- return alertsState(context.supabase, context.userId);
+ const conversationId = await checkRule(context.supabase, context.userId, data.id);
+ return { state: await alertsState(context.supabase, context.userId), conversationId };
 });
 /** A reply written in the conversation of an alert; it is saved with its answer. */
 export const replyToAlert = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ conversationId: z.string().uuid(), message: z.string().trim().min(1).max(2000), messageId: z.string().uuid() })).handler(async ({ context, data }) => {
