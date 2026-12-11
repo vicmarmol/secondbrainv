@@ -1,0 +1,3 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { SecondBrainApp } from '@/components/second-brain/app';
+export const Route = createFileRoute('/_authenticated/objetivos')({ head: () => ({ meta: [{ title: 'Objetivos · Second Brain' }, { name: 'description', content: 'Tus objetivos personales y cómo vas con ellos.' }, { property: 'og:title', content: 'Objetivos · Second Brain' }, { property: 'og:description', content: 'Sigue tu entreno semanal con tus actividades y tu calendario.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: () => <SecondBrainApp view="goals"/> });

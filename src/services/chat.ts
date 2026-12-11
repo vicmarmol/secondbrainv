@@ -4,6 +4,7 @@ import type { Citation, Conversation, Document, Message } from '@/types/second-b
 import { removedDocument, toDocument, type RemovedSnapshot } from './library';
 import { conversationTitle } from '@/lib/conversation';
 import { readVisual } from '@/lib/chat-visual';
+import { goalResultSchema } from '@/lib/goals';
 import { actionText, OPEN_STATUSES, readAction, type ChatAction } from '@/lib/chat-action';
 
 const madridDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -34,7 +35,7 @@ export async function getConversations(): Promise<Conversation[]> {
  const ids = [...new Set((msgs.data ?? []).flatMap(m => ((m.citations as unknown as StoredCitation[] | null) ?? []).map(c => c.document_id)))];
  const docs = ids.length ? (await supabase.from('documents').select('*').or(`id.in.(${ids.join(',')}),external_id.in.(${ids.join(',')})`)).data ?? [] : [];
  const byId = new Map(docs.flatMap(d => [[d.id, toDocument(d)], [d.external_id, toDocument(d)]] as const));
- return (convs.data ?? []).map(c => ({ id: c.id, title: c.title, group: groupFor(c.updated_at), updatedAt: c.updated_at, messages: (msgs.data ?? []).filter(m => m.conversation_id === c.id).map(m => ({ id: m.id, role: m.role, content: m.content, ...readMetadata(m.answer_metadata), citations: ((m.citations as unknown as StoredCitation[] | null) ?? []).flatMap(s => resolveCitation(s, byId)) })) }));
+ return (convs.data ?? []).map(c => ({ id: c.id, title: c.title, group: groupFor(c.updated_at), updatedAt: c.updated_at, kind: c.kind === 'objetivo' ? 'objetivo' as const : 'chat' as const, unread: c.unread, messages: (msgs.data ?? []).filter(m => m.conversation_id === c.id).map(m => ({ id: m.id, role: m.role, content: m.content, ...readMetadata(m.answer_metadata), citations: ((m.citations as unknown as StoredCitation[] | null) ?? []).flatMap(s => resolveCitation(s, byId)) })) }));
 }
 
 export async function createConversation(id: string, title: string) {
@@ -69,7 +70,17 @@ export async function deleteConversation(id: string) {
  if (error) throw new Error('No se ha podido borrar la conversación.');
 }
 
-function readMetadata(value: Json): Pick<Message, 'retrieved' | 'conflicts' | 'difference' | 'kind' | 'action' | 'visual'> {
+function readMetadata(value: Json): Pick<Message, 'retrieved' | 'conflicts' | 'difference' | 'kind' | 'action' | 'visual' | 'goal'> {
  const meta = value as { retrieved?: Message['retrieved']; conflicts?: Message['conflicts']; difference?: string };
- return { retrieved: meta?.retrieved ?? [], conflicts: meta?.conflicts ?? [], difference: meta?.difference ?? '', kind: (meta?.conflicts?.length ?? 0) >= 2 ? 'conflict' : undefined, action: readAction(value) ?? undefined, visual: readVisual(value) ?? undefined };
+ return { retrieved: meta?.retrieved ?? [], conflicts: meta?.conflicts ?? [], difference: meta?.difference ?? '', kind: (meta?.conflicts?.length ?? 0) >= 2 ? 'conflict' : undefined, action: readAction(value) ?? undefined, visual: readVisual(value) ?? undefined, goal: readGoal(value) };
+}
+function readGoal(value: Json): Message['goal'] {
+ const parsed = goalResultSchema.safeParse((value as { goal?: unknown } | null)?.goal);
+ return parsed.success ? parsed.data : undefined;
+}
+
+/** Opening a goal conversation clears its unread mark. */
+export async function markConversationRead(id: string) {
+ const { error } = await supabase.from('conversations').update({ unread: false }).eq('id', id);
+ if (error) throw new Error('No se ha podido marcar la conversación como leída.');
 }

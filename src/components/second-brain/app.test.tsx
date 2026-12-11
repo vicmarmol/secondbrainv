@@ -8,18 +8,19 @@ const mocks = vi.hoisted(() => ({
  getConversations: vi.fn(), createConversation: vi.fn(), sendMessage: vi.fn(), saveMessage: vi.fn(), discardDraft: vi.fn(), getChatHome: vi.fn(), navigate: vi.fn(),
  looksLikeEventRequest: vi.fn(), interpretEventRequest: vi.fn(), createEventFromDraft: vi.fn(),
 }));
-vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>, useNavigate: () => mocks.navigate }));
+vi.mock('@tanstack/react-router', () => ({ Link: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => <a onClick={onClick}>{children}</a>, useNavigate: () => mocks.navigate }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/services', () => ({ ...mocks, groupFor: () => 'Hoy', getCurrentEmail: async () => 'prueba@example.com', signOut: vi.fn(), renameConversation: vi.fn(), deleteConversation: vi.fn() }));
 vi.mock('@/services/billing', () => ({ getBilling: async () => ({ freeAccess: false, hasAccess: true, approvalStatus: 'aprobado' }) }));
 vi.mock('@/services/approval', () => ({ pendingApprovalsOptions: { queryKey: ['approvals'], queryFn: async () => [] } }));
-vi.mock('@/services/chat-home', () => ({ getChatHome: () => mocks.getChatHome() }));
+vi.mock('@/services/chat-home', () => ({ getChatHome: () => mocks.getChatHome(), getChatUserName: async () => 'Víctor' }));
 vi.mock('@/services/source-write', () => ({ SAVE_PATTERN: /^guardar /, interpretSaveRequest: vi.fn(), saveToSource: vi.fn() }));
 vi.mock('@/lib/view-as', () => ({ useViewAs: () => null, setViewAs: vi.fn(), viewAsLabel: vi.fn() }));
 vi.mock('./settings', () => ({ SettingsView: () => null }));
 vi.mock('./connections', () => ({ ConnectionsView: () => null }));
 vi.mock('./library', () => ({ LibraryView: () => null }));
 vi.mock('./billing', () => ({ BillingView: () => null }));
+vi.mock('./goals', () => ({ GoalsView: () => null }));
 vi.mock('./sync-indicator', () => ({ SyncIndicator: () => null }));
 vi.mock('@/services/event-draft', () => ({ looksLikeEventRequest: (text: string) => mocks.looksLikeEventRequest(text), interpretEventRequest: (input: unknown) => mocks.interpretEventRequest(input), createEventFromDraft: (input: unknown) => mocks.createEventFromDraft(input), eventDraftConflicts: async () => ({ conflicts: [] }) }));
 
@@ -44,7 +45,7 @@ describe('chat while initial conversation history is pending', () => {
  beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  mocks.getChatHome.mockResolvedValue({ hasDocuments: true, connectedSources: [], suggestions: [{ kind: 'AGENDA', label: question, autoSend: true }] });
+  mocks.getChatHome.mockResolvedValue({ hasDocuments: true, connectedSources: ['calendar'], suggestions: [{ kind: 'AGENDA', label: question, input: question, sources: ['calendar'] }] });
   mocks.createConversation.mockResolvedValue(undefined);
   mocks.looksLikeEventRequest.mockReturnValue(false);
  });
@@ -65,7 +66,11 @@ describe('chat while initial conversation history is pending', () => {
    mocks.getConversations.mockImplementationOnce(() => history.promise);
    rendered.enterChat();
   }
-  if (entry === 'suggestion') fireEvent.click(await screen.findByRole('button', { name: /Qué tengo mañana/ }));
+  if (entry === 'suggestion') {
+   fireEvent.click(await screen.findByRole('button', { name: /Qué tengo mañana/ }));
+   expect(mocks.sendMessage).not.toHaveBeenCalled();
+   fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
+  }
   else {
    fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: question } });
    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
@@ -90,12 +95,84 @@ describe('chat while initial conversation history is pending', () => {
   expect(localStorage.getItem('second-brain.last-conversation')).toBe(saved?.id);
  });
 
- it('still restores the last conversation when no question was sent', async () => {
+ it('starts empty on app entry even with a remembered conversation', async () => {
   mocks.getConversations.mockResolvedValue([oldConversation]);
   localStorage.setItem('second-brain.last-conversation', 'old');
   renderChat();
+  await screen.findByRole('button', { name: 'Anterior', pressed: false });
+  expect(screen.queryByText('Respuesta anterior')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' })).toHaveValue('');
+  expect(mocks.createConversation).not.toHaveBeenCalled();
+  expect(localStorage.getItem('second-brain.last-conversation')).toBe('old');
+ });
+
+ it('still opens the last conversation from Chat and clears it from Nueva conversación', async () => {
+  mocks.getConversations.mockResolvedValue([oldConversation]);
+  localStorage.setItem('second-brain.last-conversation', 'old');
+  renderChat();
+  await screen.findByRole('button', { name: 'Anterior', pressed: false });
+  fireEvent.click(screen.getByText('Chat', { selector: 'a' }));
   expect(await screen.findByText('Respuesta anterior')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Anterior', pressed: true })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva conversación' }));
+  expect(screen.queryByText('Respuesta anterior')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' })).toHaveValue('');
+ });
+
+ it('honors an explicit Chat destination when entering from another app screen', async () => {
+  mocks.getConversations.mockResolvedValue([oldConversation]);
+  localStorage.setItem('second-brain.last-conversation', 'old');
+  const rendered = renderChat('connections');
+  await screen.findByText('Anterior', { selector: 'a span' });
+  fireEvent.click(screen.getByText('Chat', { selector: 'a' }));
+  rendered.enterChat();
+  expect(await screen.findByText('Respuesta anterior')).toBeVisible();
+ });
+
+ it.each([
+  { kind: 'AGENDA', label: question, input: question, sources: ['calendar'] },
+  { kind: 'GUARDA', label: 'Guarda una nota en Notion', input: 'Guarda en Notion: ', sources: ['notion'] },
+ ])('only fills and focuses the composer on suggestion selection: $kind', async suggestion => {
+  mocks.getChatHome.mockResolvedValue({ hasDocuments: false, connectedSources: suggestion.sources, suggestions: [suggestion] });
+  mocks.getConversations.mockResolvedValue([]);
+  renderChat();
+  fireEvent.click(await screen.findByRole('button', { name: suggestion.label }));
+  const textbox = screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }) as HTMLTextAreaElement;
+  await waitFor(() => expect(textbox).toHaveFocus());
+  expect(textbox.value).toBe(suggestion.input);
+  expect(textbox.selectionStart).toBe(suggestion.input.length);
+  expect(textbox.selectionEnd).toBe(suggestion.input.length);
+  expect(mocks.sendMessage).not.toHaveBeenCalled();
+  expect(mocks.createConversation).not.toHaveBeenCalled();
+  expect(mocks.saveMessage).not.toHaveBeenCalled();
+ });
+
+ it.each([true, false])('waits for source data before exposing real suggestions: hasDocuments=%s', async hasDocuments => {
+  const home = deferred<{ hasDocuments: boolean; connectedSources: string[]; suggestions: { kind: 'AGENDA'; label: string; input: string; sources: string[] }[] }>();
+  mocks.getChatHome.mockReturnValue(home.promise);
+  mocks.getConversations.mockResolvedValue([]);
+  renderChat();
+  await screen.findByRole('status', { name: 'Cargando tus fuentes' });
+  expect(screen.queryByRole('button', { name: question })).not.toBeInTheDocument();
+  expect(mocks.navigate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: 'Mi pregunta' } });
+  // Unknown document availability is not treated as an empty library.
+  expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled();
+  await act(async () => home.resolve({ hasDocuments, connectedSources: hasDocuments ? ['calendar'] : [], suggestions: hasDocuments ? [{ kind: 'AGENDA', label: question, input: question, sources: ['calendar'] }] : [] }));
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando tus fuentes' })).not.toBeInTheDocument());
+  if (hasDocuments) expect(screen.getByRole('button', { name: question })).toBeEnabled();
+  else expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeDisabled();
+  expect(mocks.navigate).not.toHaveBeenCalled();
+ });
+
+ it('does not interpret a failed source read as an empty library', async () => {
+  mocks.getChatHome.mockRejectedValue(new Error('Read failed'));
+  mocks.getConversations.mockResolvedValue([]);
+  renderChat();
+  await screen.findByRole('alert');
+  expect(mocks.navigate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: 'Mi pregunta' } });
+  expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled();
  });
 });
 
@@ -167,6 +244,7 @@ describe('creating from the chat happens inside the conversation', () => {
  it('shows a reopened pending draft ready to save or discard', async () => {
   mocks.getConversations.mockResolvedValue([{ id: 'c1', title: request, group: 'Hoy', messages: [{ id: 'u1', role: 'user', content: request, citations: [] }, { id: 'a1', role: 'assistant', content: 'Borrador', citations: [], action: { type: 'event', status: 'pending', draft } }] }]);
   renderChat();
+  fireEvent.click(await screen.findByRole('button', { name: request, pressed: false }));
   expect(await screen.findByRole('region', { name: 'Borrador de evento' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Descartar' })).toBeEnabled();

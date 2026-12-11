@@ -59,4 +59,9 @@ use the editor.
 - Consume invitations before access reads; notices stay in the root. Welcome uses owner counts and existing OAuth/sample services, not new auth.
 - /bienvenida/indexando: only for new spaces (src/lib/onboarding.ts); reuses the Notion sync loop.
 - Agenda range retrieval and daily counts share the pure overlapsRange rule for indexed and live events; all-day stored ends are inclusive and timed ends exclusive, so multi-day events cannot disappear on intermediate days.
-- Initial chat history preserves newer sent turns and selection, so late reads cannot reset chat.
+- Initial chat history defaults to an empty conversation unless navigation explicitly selects the last or a specific conversation; it preserves newer sent turns and selection so late reads cannot reset chat.
+- Empty-chat suggestions use a pure template builder with newest-first owner documents and connected sources; selecting one only fills and focuses the composer, so no inference or persisted turn starts before explicit submission.
+- Empty-chat source-dependent content uses the chat-home query's loading/error/data states, with a separate account greeting; sync health never interprets missing query data as no connections.
+
+- The landing chat demo uses visibility-gated client timers and keeps all final content in layout; this prevents page shifts and supports a static reduced-motion view.
+- Root session loading hides, but keeps mounted, SSR route content until initial session hydration and router redirects finish; one root auth subscriber handles identity transitions, and router pending states share the same full-screen loading view to prevent landing flashes.

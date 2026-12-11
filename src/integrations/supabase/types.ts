@@ -180,26 +180,35 @@ export type Database = {
       conversations: {
         Row: {
           created_at: string
+          goal_week: string | null
           id: string
           is_sample: boolean
+          kind: string
           title: string
+          unread: boolean
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          goal_week?: string | null
           id?: string
           is_sample?: boolean
+          kind?: string
           title: string
+          unread?: boolean
           updated_at?: string
           user_id?: string
         }
         Update: {
           created_at?: string
+          goal_week?: string | null
           id?: string
           is_sample?: boolean
+          kind?: string
           title?: string
+          unread?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -492,6 +501,65 @@ export type Database = {
         Update: {
           id?: boolean
           next_at?: string
+        }
+        Relationships: []
+      }
+      goal_runs: {
+        Row: {
+          id: string
+          kind: string
+          ran_at: string
+          result: NonNullable<Json>
+          trigger: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          kind: string
+          ran_at?: string
+          result: NonNullable<Json>
+          trigger?: string
+          user_id?: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          ran_at?: string
+          result?: NonNullable<Json>
+          trigger?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      goals: {
+        Row: {
+          active: boolean
+          auto_ran_on: string | null
+          created_at: string
+          kind: string
+          settings: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          auto_ran_on?: string | null
+          created_at?: string
+          kind: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          auto_ran_on?: string | null
+          created_at?: string
+          kind?: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }

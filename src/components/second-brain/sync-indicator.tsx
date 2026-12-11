@@ -3,12 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { getSyncHealthConnections } from '@/services/sync-status';
 import { firstSyncPending, syncHealth } from '@/lib/sync-status';
 import { timeAgo } from '@/lib/relative-time';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export function SyncIndicator() {
+export function SyncIndicator({ loading = false }: { loading?: boolean }) {
  const navigate = useNavigate();
  const q = useQuery({ queryKey: ['sync-health'], queryFn: () => getSyncHealthConnections(), refetchInterval: query => (query.state.data?.some(c => c.running) ? 5000 : 30000), refetchOnWindowFocus: true });
  const conns = q.data ?? [];
- const health = q.data ? syncHealth(conns) : { kind: 'none' as const, label: 'Comprobando…' };
+ if (loading || (!q.data && !q.isError)) return <Skeleton className="sync-status-skeleton" role="status" aria-label="Cargando estado de las fuentes"/>;
+ if (!q.data) return <span role="status">No se ha podido comprobar el estado.</span>;
+ const health = syncHealth(conns);
  return <div className="sync-indicator">
   <button type="button" className="sync-indicator-btn" data-kind={health.kind} onClick={() => navigate({ to: '/conexiones' })} aria-label={`Estado de sincronización: ${health.label}. Ir a Conexiones`} aria-describedby="sync-health-detail"><span className="status-dot"/><span>{health.label}</span></button>
   <div className="sync-detail" id="sync-health-detail" role="tooltip">

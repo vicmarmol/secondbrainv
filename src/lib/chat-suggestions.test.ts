@@ -1,18 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { buildSuggestions } from './chat-suggestions';
+import { buildSuggestions, cleanSuggestionTitle, SAVE_PREFIX } from './chat-suggestions';
 
 describe('empty chat suggestions', () => {
- it('builds all four cards from four titles with Notion', () => {
-  expect(buildSuggestions(['A', 'B', 'C', 'D'], true).map(s => s.label)).toEqual(['Resúmeme «A»', '¿Qué tengo sobre B?', '¿Qué relación hay entre «C» y «D»?', 'Guarda en Notion: ']);
+ it('prioritizes the requested source combinations, latest document, agenda and creation', () => {
+  const suggestions = buildSuggestions([{ title: 'Último', source: 'drive' }, { title: 'Anterior', source: 'notion' }], ['calendar', 'garmin', 'notion', 'drive']);
+  expect(suggestions.map(s => s.sources)).toEqual([['calendar', 'garmin'], ['drive'], ['calendar'], ['notion']]);
+  expect(suggestions.map(s => s.kind)).toEqual(['CONECTA', 'RESUME', 'AGENDA', 'GUARDA']);
  });
- it('only builds the cards it can with fewer documents', () => {
-  expect(buildSuggestions(['A', 'B', 'C'], false).map(s => s.kind)).toEqual(['RESUME', 'BUSCA']);
+ it('never uses disconnected sources or their documents', () => {
+  const suggestions = buildSuggestions([{ title: 'Oculto', source: 'notion' }, { title: 'Reciente', source: 'drive' }], ['drive']);
+  expect(suggestions.find(s => s.kind === 'RESUME')?.input).toContain('Reciente');
+  expect(suggestions.every(s => s.sources.every(source => source === 'drive'))).toBe(true);
+  expect(buildSuggestions([{ title: 'A', source: 'drive' }], [])).toEqual([]);
  });
- it('always includes GUARDA with Notion, which does not auto-send', () => {
-  expect(buildSuggestions([], true)).toEqual([{ kind: 'GUARDA', label: 'Guarda en Notion: ', autoSend: false }]);
+ it('uses the complete creation prefix rather than its display label', () => {
+  expect(buildSuggestions([], ['notion']).find(s => s.kind === 'GUARDA')?.input).toBe(SAVE_PREFIX);
+  expect(SAVE_PREFIX).toBe('Guarda en Notion: ');
  });
- it('offers an agenda question when calendar events are indexed, keeping four cards', () => {
-  expect(buildSuggestions(['A', 'B', 'C', 'D'], true, true).map(s => s.label)).toEqual(['Resúmeme «A»', '¿Qué tengo sobre B?', '¿Qué tengo mañana?', 'Guarda en Notion: ']);
-  expect(buildSuggestions([], false, true).map(s => s.kind)).toEqual(['AGENDA']);
+ it('fills missing combinations using connected sources up to a maximum of four', () => {
+  const suggestions = buildSuggestions([], ['calendar', 'garmin']);
+  expect(suggestions).toHaveLength(4);
+  expect(new Set(suggestions.map(s => s.input)).size).toBe(4);
+  expect(buildSuggestions([], ['garmin'])).toHaveLength(3);
+ });
+ it('removes document extensions, underscores and repeated whitespace', () => {
+  for (const extension of ['pdf', 'html', 'docx', 'pptx', 'xlsx', 'vtt']) {
+   expect(cleanSuggestionTitle(`  Plan_de\n  equipo.${extension}  `)).toBe('Plan de equipo');
+  }
+ });
+ it('limits titles to 40 characters and adds an ellipsis only when longer', () => {
+  expect(cleanSuggestionTitle('a'.repeat(40))).toBe('a'.repeat(40));
+  expect(cleanSuggestionTitle('a'.repeat(41))).toBe(`${'a'.repeat(40)}…`);
  });
 });

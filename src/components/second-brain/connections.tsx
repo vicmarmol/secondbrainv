@@ -6,6 +6,7 @@ import { getConnections, setConnected, syncNow } from '@/services';
 import { timeAgo } from '@/lib/relative-time';
 import type { Connection, Source } from '@/types/second-brain';
 import { SourceConnectionCard } from './connectors/source-connection-card';
+import { SourceLogo } from './source-logo';
 import { sourceIntegrations } from './connectors/registry';
 import { DocumentCountLink } from './document-count-link';
 import { syncResultMessage, sourceParam } from '@/lib/library-links';
@@ -57,7 +58,7 @@ export function ConnectionsView() {
   const on = c.status === 'Conectado';
   return <li key={c.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-4">
    <div className="min-w-0 flex-1">
-    <div className="flex items-center gap-2 font-medium">{source.name}<span className={`rounded px-1.5 py-0.5 text-[10px] ${on ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{c.status}</span></div>
+    <div className="flex items-center gap-2 font-medium"><SourceLogo source={source.source} size="md"/>{source.name}<span className={`rounded px-1.5 py-0.5 text-[10px] ${on ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{c.status}</span></div>
     <div className="mt-1 text-xs text-muted-foreground"><DocumentCountLink source={c.source} count={c.documentCount}/> · Última sincronización: <span title={fmt(c.lastSync)}>{timeAgo(c.lastSync)}</span>{c.lastSync && c.lastSyncTrigger && ` (${c.lastSyncTrigger === 'automatica' ? 'automática' : 'manual'})`}</div>
    </div>
    <div className="flex gap-2">
@@ -80,7 +81,7 @@ export function ConnectionsView() {
   <section aria-labelledby="upcoming-connections" className="mt-8">
    <h2 id="upcoming-connections" className="text-sm font-semibold">Próximamente</h2>
    <ul className="mt-3 grid gap-2">{upcoming.map(source => <li key={source.source} className="rounded-lg border border-border bg-muted/20 p-4 text-muted-foreground">
-    <div className="flex items-center gap-2 text-sm font-medium">{source.name}<span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">Próximamente</span></div>
+    <div className="flex items-center gap-2 text-sm font-medium"><SourceLogo source={source.source} size="md"/>{source.name}<span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">Próximamente</span></div>
     <p className="mt-1 text-xs">{source.description}</p>
    </li>)}</ul>
   </section>

@@ -53,6 +53,11 @@
 - [x] Verificar permisos y reglas con cuenta temporal; gestión, copia e historial en Ajustes, canjes concurrentes y prueba exacta de siete días. Pantalla pendiente intacta.
 
 ## Página pública
+- [x] Ajustar solo «Cómo funciona» a tres columnas sin tarjetas ni flechas, líneas superiores y números pequeños; conservar el ancla y comprobar escritorio/móvil.
+- [x] Unificar todos los títulos de sección de la portada (34 px, negrita; 28 px en móvil) y actualizar las tarjetas de «Lo que sabes» (Ahorra tiempo con reloj, textos nuevos, descripción en gris terciario).
+- [x] Añadir entre Integraciones y Beneficios las tres preguntas que cruzan fuentes, con etiquetas, fondo gris claro y disposición en fila/escalonada según la referencia.
+- [x] Sustituir la franja de fuentes por integraciones con cuatro tarjetas, logos grandes y distribución de cuatro/dos/una columnas, sin cambiar las demás secciones.
+- [x] Actualizar solo cabecera y hero con navegación fija, anuncio de Calendar/Garmin y maqueta estática de entrenos con citas y acción visual.
 - [x] Simplificar landing a hero, franja de fuentes, beneficios, pasos y cierre compacto; cabecera, chat y pie intactos; verificado en 926/1440/390/360 px, claro/oscuro, sin cortes y acceso correcto (1618 px de alto en el escritorio actual).
 - [x] Crear landing con maqueta HTML de chat, beneficios, pasos, fuentes y privacidad.
 - [x] Mostrarla sin sesión en /, conservar entrada a la app con sesión y trasladar login a /login.
@@ -120,3 +125,17 @@
 - [x] Un registro por usuario y día, histórico de 30 en 30 días (7 si Garmin responde 400) hasta la actividad más antigua guardada (como mínimo 3 años), y últimos 3 días en cada sincronización.
 - [x] Tarjeta, desconexión con borrado, textos de privacidad y respuestas del chat (texto, barras, líneas y cruce con actividades).
 - [x] HRV quitada (el reloj del titular no la mide): sin llamada a Garmin, sin guardado ni menciones; el chat responde «No hay datos de HRV».
+
+## Objetivos
+- [x] Sección «Objetivos» con «Entreno semanal»: ajustes guardados, «¿Cómo voy?» (progreso, comparación, gráfico y huecos) y ejecuciones guardadas.
+- [x] «Entreno semanal»: máximo 2 entrenos al día, Calendar actualizado al pulsar, cabecera de progreso, gráfico acumulado, huecos con casilla y ajustes plegados.
+- [x] «Entreno semanal»: 2 horas entre entrenos del mismo día, ejecución automática en los días de aviso, conversación semanal en el grupo «Objetivos» con punto azul y respuesta desde el chat.
+- [ ] No pedido todavía: ejecutar los avisos en los días elegidos y crear los eventos propuestos en el calendario.
+
+## Base visual
+- [x] Evitar estados sin fuentes durante la carga del chat, reservar los espacios y verificar Biblioteca y Conexiones; comprobado con fuentes reales y lecturas retrasadas, sin mover el cuadro de texto.
+- [x] Sustituir solo las sugerencias del chat vacío por píldoras según fuentes conectadas, limpiar títulos y rellenar sin enviar; comprobar en portátil y móvil.
+- [x] Ajustar solo Nueva conversación: saludo personal, subtítulo según fuentes, cuadro central y pie conectado; conservar sugerencias y barra lateral.
+- [x] Unificar DM Sans, colores, botones en píldora, tarjetas de 16 px y cuadro del chat de 24 px sin cambiar estructura ni textos.
+- [x] Aplicar el degradado únicamente a la portada pública y al chat vacío; comprobar las demás vistas con fondo liso.
+- [x] Crear SourceLogo con SVG oficiales, tres tamaños, nombre opcional y símbolo neutro; usarlo en Nueva conversación, citas, Conexiones y Biblioteca.

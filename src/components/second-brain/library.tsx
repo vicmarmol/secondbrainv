@@ -11,7 +11,8 @@ import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getDocuments, setDocumentExcluded, updateDocumentTags } from '@/services';
 import type { Document } from '@/types/second-brain';
-import { TypeIcon, formatDate } from './message';
+import { formatDate } from './message';
+import { SourceLogo } from './source-logo';
 import { InaccessibleHelpDialog } from './inaccessible-help';
 
 const ranges = [['all', 'Cualquier fecha'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['older', 'Hace más de 30 días']] as const;
@@ -74,7 +75,7 @@ export function LibraryView() {
    <div className="library-table" role="table" aria-label="Documentos indexados">
     <div className="library-row library-row-head" role="row"><span role="columnheader">Título</span><span role="columnheader">Fuente</span><span role="columnheader">Tipo</span><span role="columnheader">{eventsView ? 'Inicio' : 'Modificado en la fuente'}</span><span role="columnheader">Estado</span></div>
     {visible.map(d => <button key={d.id} type="button" role="row" className="library-row" data-selected={d.id === selectedId} data-excluded={d.excluded} onClick={() => setSelectedId(d.id)}>
-     <span role="cell" className="library-title"><TypeIcon type={d.type} className="text-muted-foreground shrink-0"/><span>{d.title}</span>{d.excluded && <span className="excluded-badge"><EyeOff size={11}/>Excluido</span>}</span>
+     <span role="cell" className="library-title"><SourceLogo source={d.source} size="sm"/><span>{d.title}</span>{d.excluded && <span className="excluded-badge"><EyeOff size={11}/>Excluido</span>}</span>
      <span role="cell">{sourceDisplayName(d.source)}</span><span role="cell" className="capitalize">{d.type}</span><span role="cell">{formatDate(d.date)}</span>
      <span role="cell"><DocumentStatus doc={d}/></span>
     </button>)}
@@ -107,7 +108,7 @@ export function DocumentPanel({ doc, onClose, onChange }: { doc: Document; onClo
  return <aside className="preview-panel" aria-label="Vista previa del documento">
   <div className="preview-header"><span>Ficha del índice</span><Button variant="ghost" size="icon" aria-label="Cerrar vista previa" onClick={onClose}><X/></Button></div>
   <div className="preview-content">
-   <TypeIcon type={doc.type} className="text-primary"/><h2>{doc.title}</h2>
+   <SourceLogo source={doc.source} size="sm"/><h2>{doc.title}</h2>
    <div className="preview-metadata"><div><span>Fuente</span>{sourceDisplayName(doc.source)}</div><div><span>Tipo</span><span className="capitalize">{doc.type}</span></div>{doc.folderPath && <div><span>Carpeta</span><span className="break-words">{doc.folderPath}</span></div>}{doc.originalName && <div><span>Archivo original</span><span className="break-all">{doc.originalName}</span></div>}{doc.event && <><div><span>Inicio</span>{eventMoment(doc.event, 'start')}</div><div><span>Fin</span>{eventMoment(doc.event, 'end')}</div><div><span>Todo el día</span>{doc.event.allDay ? 'Sí' : 'No'}</div><div><span>Calendario</span><span className="break-words">{doc.event.calendar}</span></div><div><span>Lugar</span><span className="break-words">{doc.event.location ?? '—'}</span></div><div><span>Asistentes</span><span className="break-words">{doc.event.attendees.length ? `${doc.event.attendees.map(a => a.response === 'pendiente' ? a.name : `${a.name} (${a.response})`).join(', ')}${doc.event.attendeeCount > doc.event.attendees.length ? ` y ${doc.event.attendeeCount - doc.event.attendees.length} más` : ''}` : '—'}</span></div></>}{!doc.event && <div><span>{doc.sessionDate || (doc.type === 'transcripción' && doc.title.startsWith('Transcripción · ')) ? 'Fecha de la sesión' : 'Modificado en la fuente'}</span>{formatDate(doc.date)}</div>}<div><span>Indexado</span>{doc.createdAt ? formatDate(doc.createdAt.slice(0, 10)) : '—'}</div><div><span>Estado</span><DocumentStatus doc={doc}/></div>{doc.status === 'Revisar' && doc.statusReason && <div><span>Motivo</span><span className="break-words">{doc.statusReason}</span></div>}{doc.updatedAt && <div><span>Última actualización</span>{formatDate(doc.updatedAt.slice(0, 10))}</div>}</div>
    <h3>Resumen</h3><p className="text-muted-foreground">{doc.summary}</p>
    <h3>Etiquetas</h3>

@@ -31,7 +31,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
    } else {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw new Error(error.message.includes('confirm') ? 'Confirma tu correo antes de entrar.' : 'Correo o contraseña incorrectos.');
-    navigate({ to: '/' });
+    await navigate({ to: '/chat', replace: true });
    }
   } catch (err) { if (signup) discardRegistrationInvitation(); toast.error((err as Error).message); }
   finally { setBusy(false); }
@@ -49,7 +49,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
    const result = await lovable.auth.signInWithOAuth('google', { redirect_uri: window.location.origin });
    if (result.error) throw new Error('No se ha podido entrar con Google.');
    if (result.redirected) return;
-   await navigate({ to: '/' });
+   await navigate({ to: '/chat', replace: true });
   } catch (error) { if (signup) discardRegistrationInvitation(); toast.error((error as Error).message); }
   finally { setBusy(false); }
  }
