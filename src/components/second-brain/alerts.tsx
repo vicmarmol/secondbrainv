@@ -42,7 +42,7 @@ export function AlertsView() {
  const navigate = useNavigate();
  const load = useServerFn(getAlerts), toggleFn = useServerFn(setAlertRuleActive), deleteFn = useServerFn(deleteAlertRule), checkFn = useServerFn(checkAlertRule);
  const query = useQuery({ queryKey: ['alerts'], queryFn: () => load(), refetchOnWindowFocus: false });
- // Second Brain also writes on its own (scheduled checks): new messages arrive silently on returning to the tab.
+ // Hilo also writes on its own (scheduled checks): new messages arrive silently on returning to the tab.
  const threads = useQuery({ queryKey: CONVERSATIONS, queryFn: getAlertConversations });
  const [checking, setChecking] = useState<string | null>(null);
  const [busy, setBusy] = useState(false);

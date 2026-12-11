@@ -26,7 +26,7 @@ export function resolveCitation(stored: StoredCitation, live: Map<string, Docume
  return stored.removed ? [{ document: removedDocument(stored.document_id, stored.removed), chunkId: '', removed: true }] : [];
 }
 
-/** The chat's conversations. Alert conversations are started by Second Brain and listed only in Avisos. */
+/** The chat's conversations. Alert conversations are started by Hilo and listed only in Avisos. */
 export const getConversations = () => loadConversations('chat');
 export const getAlertConversations = () => loadConversations('aviso');
 

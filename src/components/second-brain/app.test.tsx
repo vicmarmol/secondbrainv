@@ -73,7 +73,7 @@ describe('chat while initial conversation history is pending', () => {
    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
   }
   else {
-   fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: question } });
+   fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Hilo' }), { target: { value: question } });
    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
   }
   await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledOnce());
@@ -102,7 +102,7 @@ describe('chat while initial conversation history is pending', () => {
   renderChat();
   await screen.findByRole('button', { name: 'Anterior', pressed: false });
   expect(screen.queryByText('Respuesta anterior')).not.toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' })).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Pregunta a Hilo' })).toHaveValue('');
   expect(mocks.createConversation).not.toHaveBeenCalled();
   expect(localStorage.getItem('second-brain.last-conversation')).toBe('old');
  });
@@ -117,7 +117,7 @@ describe('chat while initial conversation history is pending', () => {
   expect(screen.getByRole('button', { name: 'Anterior', pressed: true })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Nueva conversación' }));
   expect(screen.queryByText('Respuesta anterior')).not.toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' })).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Pregunta a Hilo' })).toHaveValue('');
  });
 
  it('honors an explicit Chat destination when entering from another app screen', async () => {
@@ -138,7 +138,7 @@ describe('chat while initial conversation history is pending', () => {
   mocks.getConversations.mockResolvedValue([]);
   renderChat();
   fireEvent.click(await screen.findByRole('button', { name: suggestion.label }));
-  const textbox = screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }) as HTMLTextAreaElement;
+  const textbox = screen.getByRole('textbox', { name: 'Pregunta a Hilo' }) as HTMLTextAreaElement;
   await waitFor(() => expect(textbox).toHaveFocus());
   expect(textbox.value).toBe(suggestion.input);
   expect(textbox.selectionStart).toBe(suggestion.input.length);
@@ -156,7 +156,7 @@ describe('chat while initial conversation history is pending', () => {
   await screen.findByRole('status', { name: 'Cargando tus fuentes' });
   expect(screen.queryByRole('button', { name: question })).not.toBeInTheDocument();
   expect(mocks.navigate).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: 'Mi pregunta' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Hilo' }), { target: { value: 'Mi pregunta' } });
   // Unknown document availability is not treated as an empty library.
   expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled();
   await act(async () => home.resolve({ hasDocuments, connectedSources: hasDocuments ? ['calendar'] : [], suggestions: hasDocuments ? [{ kind: 'AGENDA', label: question, input: question, sources: ['calendar'] }] : [] }));
@@ -172,15 +172,15 @@ describe('chat while initial conversation history is pending', () => {
   renderChat();
   await screen.findByRole('alert');
   expect(mocks.navigate).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: 'Mi pregunta' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Hilo' }), { target: { value: 'Mi pregunta' } });
   expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled();
  });
 });
 
 describe('creating from the chat happens inside the conversation', () => {
- const request = 'apúntame Prueba Second Brain mañana a las 8';
- const draft = { title: 'Prueba Second Brain', date: '2026-12-09', endDate: '2026-12-09', allDay: false, start: '08:00', end: '09:00', endProposed: true, timeMissing: false, part: null, location: null, description: null, people: [], calendars: [{ id: 'vicmarmol@gmail.com', label: 'vicmarmol@gmail.com' }], calendarId: 'vicmarmol@gmail.com' };
- const result = { url: 'https://calendar.google.com/x', calendar: 'vicmarmol@gmail.com', title: 'Prueba Second Brain', when: 'miércoles, 9 de diciembre de 2026 · 08:00–09:00', guests: [], indexed: true };
+ const request = 'apúntame Prueba Hilo mañana a las 8';
+ const draft = { title: 'Prueba Hilo', date: '2026-12-09', endDate: '2026-12-09', allDay: false, start: '08:00', end: '09:00', endProposed: true, timeMissing: false, part: null, location: null, description: null, people: [], calendars: [{ id: 'vicmarmol@gmail.com', label: 'vicmarmol@gmail.com' }], calendarId: 'vicmarmol@gmail.com' };
+ const result = { url: 'https://calendar.google.com/x', calendar: 'vicmarmol@gmail.com', title: 'Prueba Hilo', when: 'miércoles, 9 de diciembre de 2026 · 08:00–09:00', guests: [], indexed: true };
  beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
@@ -194,7 +194,7 @@ describe('creating from the chat happens inside the conversation', () => {
  async function ask() {
   renderChat();
   await waitFor(() => expect(mocks.getConversations).toHaveBeenCalled());
-  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Second Brain' }), { target: { value: request } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pregunta a Hilo' }), { target: { value: request } });
   fireEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
   return screen.findByRole('region', { name: 'Borrador de evento' });
  }
@@ -217,7 +217,7 @@ describe('creating from the chat happens inside the conversation', () => {
   await ask();
   await waitFor(() => expect(mocks.saveMessage).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-  expect(await screen.findByText(/^Evento creado en vicmarmol@gmail\.com: «Prueba Second Brain» · miércoles, 9 de diciembre de 2026 · 08:00–09:00\./)).toBeVisible();
+  expect(await screen.findByText(/^Evento creado en vicmarmol@gmail\.com: «Prueba Hilo» · miércoles, 9 de diciembre de 2026 · 08:00–09:00\./)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Abrir en Google Calendar' })).toHaveAttribute('href', result.url);
   expect(screen.queryByRole('region', { name: 'Borrador de evento' })).not.toBeInTheDocument();
   const sent = mocks.createEventFromDraft.mock.calls[0]?.[0] as { data: { messageId: string } };

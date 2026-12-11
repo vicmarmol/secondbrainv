@@ -10,7 +10,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
   </header>
   <main className="mx-auto max-w-3xl px-6 py-10 sm:py-14">
    <h1 className="text-3xl font-semibold leading-tight">{title}</h1>
-   <p className="mt-3 text-sm text-muted-foreground">Información del titular de Second Brain</p>
+   <p className="mt-3 text-sm text-muted-foreground">Información del titular de Hilo</p>
    <article className="mt-9 space-y-8 text-sm leading-7">{children}</article>
   </main>
   <footer className="mx-auto flex max-w-3xl flex-wrap gap-x-6 gap-y-3 border-t border-border px-6 py-6 text-sm text-muted-foreground">

@@ -10,11 +10,11 @@ export const TOKEN_MARGIN_MS = 5 * 60 * 1000;
 
 export const GARMIN_TEXT = {
  instructions: 'Crea tu clave en Garmin Connect web → Configuración → Clave API personal → Crear clave. Te recomendamos elegir 1 año. Copia la clave en el momento: Garmin solo la muestra una vez. Garmin te enviará un email una semana antes de que caduque.',
- responsibility: 'Tu clave es personal. La usas bajo tu responsabilidad según los términos de la API personal de Garmin. Second Brain solo la usa para leer tus actividades y tus datos de salud diarios (sueño, pasos, pulsaciones y VO2 máx).',
+ responsibility: 'Tu clave es personal. La usas bajo tu responsabilidad según los términos de la API personal de Garmin. Hilo solo la usa para leer tus actividades y tus datos de salud diarios (sueño, pasos, pulsaciones y VO2 máx).',
   rejected: 'Garmin no reconoce esta clave. Comprueba que la has copiado entera y que no ha caducado.',
  unavailable: 'No se ha podido comprobar la clave con Garmin. No se ha guardado nada; inténtalo de nuevo en unos minutos.',
  expired: 'Tu clave de Garmin ha caducado o ya no es válida. Crea una nueva en Garmin Connect y reemplázala aquí.',
- forgotten: 'También se borran de Second Brain tu clave de Garmin y sus tokens.',
+ forgotten: 'También se borran de Hilo tu clave de Garmin y sus tokens.',
 };
 
 export const garminKeySchema = z.object({

@@ -34,7 +34,7 @@ describe('mensaje de una comprobación', () => {
   const fewer = week(6, { skipDays: ['2026-12-11'] });
   expect(draftLabel(fewer)).toBe('Te he buscado 4 huecos');
   expect(unplacedNote(fewer)).toBe('1 entreno no cabe');
-  expect(eventsDraft('entrenos', proposalsOf(fewer), [{ id: 'c', label: 'Personal' }])).toMatchObject({ status: 'pending', draft: { title: 'Entreno · Second Brain', calendarId: 'c', events: [{ date: '2026-12-12', start: '08:00', end: '09:00' }, {}, {}, {}] } });
+  expect(eventsDraft('entrenos', proposalsOf(fewer), [{ id: 'c', label: 'Personal' }])).toMatchObject({ status: 'pending', draft: { title: 'Entreno · Hilo', calendarId: 'c', events: [{ date: '2026-12-12', start: '08:00', end: '09:00' }, {}, {}, {}] } });
  });
  it('a ritmo: solo titular y frase, sin notas ni borrador', () => {
   const fine = week(1);
@@ -49,7 +49,7 @@ describe('mensaje de una comprobación', () => {
   expect(alertNotes(STEPS)).toBe('Te faltan 56.000 pasos: unos 18.700 al día hasta el domingo.');
   const walk = { ...STEPS, walk: WALK };
   expect(draftLabel(walk)).toBe('Te he buscado un hueco para un paseo de 45 min');
-  expect(eventsDraft('pasos', proposalsOf(walk), [])).toMatchObject({ draft: { title: 'Paseo · Second Brain', events: [{ date: '2026-12-11', start: '18:00', end: '18:45' }] } });
+  expect(eventsDraft('pasos', proposalsOf(walk), [])).toMatchObject({ draft: { title: 'Paseo · Hilo', events: [{ date: '2026-12-11', start: '18:00', end: '18:45' }] } });
  });
  it('si Garmin no se pudo sincronizar, el pie dice desde cuándo son los datos', () => {
   const stale = alertVisual({ ...week(6), garminStale: true });
@@ -83,25 +83,25 @@ describe('borrador único con varios eventos', () => {
  const draft = (events: { date: string; start: string; end: string }[]): ChatAction => ({ type: 'event', status: 'pending', draft: { title: draftTitle('entrenos'), date: events[0]!.date, endDate: events[0]!.date, allDay: false, start: events[0]!.start, end: events[0]!.end, endProposed: false, timeMissing: false, part: null, location: null, description: null, people: [], calendars: [{ id: 'c', label: 'Personal' }], calendarId: 'c', events } });
  const three = draft([{ date: '2026-12-11', start: '18:00', end: '19:00' }, { date: '2026-12-12', start: '08:00', end: '09:00' }, { date: '2026-12-13', start: '08:00', end: '09:00' }]);
  it('lista cada evento con día, hora y duración, y se guarda como un solo borrador', () => {
-  expect(draftTitle('entrenos')).toBe('Entreno · Second Brain');
-  expect(draftTitle('pasos')).toBe('Paseo · Second Brain');
-  expect(actionText(three)).toBe('Borrador de 3 eventos: «Entreno · Second Brain» · viernes, 11 de diciembre · 18:00–19:00 · 1 h; sábado, 12 de diciembre · 08:00–09:00 · 1 h; domingo, 13 de diciembre · 08:00–09:00 · 1 h. Pendiente de confirmar.');
+  expect(draftTitle('entrenos')).toBe('Entreno · Hilo');
+  expect(draftTitle('pasos')).toBe('Paseo · Hilo');
+  expect(actionText(three)).toBe('Borrador de 3 eventos: «Entreno · Hilo» · viernes, 11 de diciembre · 18:00–19:00 · 1 h; sábado, 12 de diciembre · 08:00–09:00 · 1 h; domingo, 13 de diciembre · 08:00–09:00 · 1 h. Pendiente de confirmar.');
   expect(readAction({ action: three })).toEqual(three);
   expect(durationText('18:00', '18:45')).toBe('45 min');
   expect(durationText('18:00', '19:30')).toBe('1 h 30 min');
  });
  it('un borrador de un solo evento del chat sigue igual', () => {
   const { events: _events, ...single } = three.draft as typeof three.draft & { events?: unknown };
-  expect(actionText({ ...three, draft: single } as ChatAction)).toBe('Borrador de evento: «Entreno · Second Brain» · viernes, 11 de diciembre de 2026 · 18:00–19:00. Pendiente de confirmar.');
+  expect(actionText({ ...three, draft: single } as ChatAction)).toBe('Borrador de evento: «Entreno · Hilo» · viernes, 11 de diciembre de 2026 · 18:00–19:00. Pendiente de confirmar.');
  });
  it('al crearse dice cuáles se han creado y cuáles no', () => {
-  const done = { ...three, status: 'done', result: { url: 'https://calendar.google.com/x', calendar: 'Personal', title: 'Entreno · Second Brain', when: 'a', guests: [], indexed: true, created: ['viernes · 18:00–19:00 · 1 h', 'sábado · 08:00–09:00 · 1 h'], missed: ['domingo · 08:00–09:00 · 1 h'] } } as ChatAction;
-  expect(actionText(done)).toBe('2 eventos creados en Personal: «Entreno · Second Brain» · viernes · 18:00–19:00 · 1 h; sábado · 08:00–09:00 · 1 h. No se ha podido crear: domingo · 08:00–09:00 · 1 h. Ya aparece en tu Biblioteca y en el chat.');
+  const done = { ...three, status: 'done', result: { url: 'https://calendar.google.com/x', calendar: 'Personal', title: 'Entreno · Hilo', when: 'a', guests: [], indexed: true, created: ['viernes · 18:00–19:00 · 1 h', 'sábado · 08:00–09:00 · 1 h'], missed: ['domingo · 08:00–09:00 · 1 h'] } } as ChatAction;
+  expect(actionText(done)).toBe('2 eventos creados en Personal: «Entreno · Hilo» · viernes · 18:00–19:00 · 1 h; sábado · 08:00–09:00 · 1 h. No se ha podido crear: domingo · 08:00–09:00 · 1 h. Ya aparece en tu Biblioteca y en el chat.');
  });
 });
 
 describe('línea de cada conversación en Recibidos', () => {
- it('es lo último que escribió Second Brain: nunca un borrador ni la respuesta del usuario', () => {
+ it('es lo último que escribió Hilo: nunca un borrador ni la respuesta del usuario', () => {
   expect(lastSaid([
    { role: 'assistant', content: '**Vas 2 entrenos por detrás**\n\nLlevas 1 de 6 entrenos.' },
    { role: 'user', content: 'sí, añádelos' },
@@ -198,7 +198,7 @@ describe('línea de Avisos bajo una respuesta del chat', () => {
 });
 
 describe('hours already in a pending draft', () => {
- const base = { title: 'Entreno · Second Brain', date: '2026-12-11', endDate: '2026-12-11', allDay: false, start: '21:00', end: '22:00', endProposed: false, timeMissing: false, part: null, location: null, description: null, people: [], calendars: [], calendarId: null };
+ const base = { title: 'Entreno · Hilo', date: '2026-12-11', endDate: '2026-12-11', allDay: false, start: '21:00', end: '22:00', endProposed: false, timeMissing: false, part: null, location: null, description: null, people: [], calendars: [], calendarId: null };
  const sessions: ChatAction = { type: 'event', status: 'pending', draft: { ...base, events: [{ date: '2026-12-11', start: '21:00', end: '22:00' }, { date: '2026-12-12', start: '08:00', end: '09:00' }, { date: '2026-12-14', start: '18:00', end: '19:00' }] } };
  const WEEK = '2026-12-07';
  it('counts the hours of a draft waiting to be confirmed, this week only', () => {
@@ -209,7 +209,7 @@ describe('hours already in a pending draft', () => {
   expect(firstGap(DEFAULT_GOAL_SETTINGS, [], NOW, 45)).toEqual({ start: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:45:00.000Z' });
   const early: ChatAction = { type: 'event', status: 'pending', draft: { ...base, events: [{ date: '2026-12-11', start: '18:00', end: '19:00' }] } };
   expect(firstGap(DEFAULT_GOAL_SETTINGS, [], NOW, 45, { blocked: draftHours([early], WEEK) })).toEqual({ start: '2026-12-11T18:00:00.000Z', end: '2026-12-11T18:45:00.000Z' });
-  const walk: ChatAction = { type: 'event', status: 'pending', draft: { ...base, title: 'Paseo · Second Brain', start: '18:00', end: '18:45' } };
+  const walk: ChatAction = { type: 'event', status: 'pending', draft: { ...base, title: 'Paseo · Hilo', start: '18:00', end: '18:45' } };
   const taken = draftHours([walk], WEEK);
   const plan = weeklyTraining(DEFAULT_GOAL_SETTINGS, DONE, [], NOW, SYNCED, { blocked: taken });
   expect(plan.proposals.length).toBeGreaterThan(0);

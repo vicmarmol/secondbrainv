@@ -10,6 +10,6 @@ export const Route = createFileRoute('/_authenticated/bienvenida_/indexando')({
   if (needsWelcome(await getWelcomeCounts())) throw redirect({ to: '/bienvenida', replace: true });
   if (!needsIndexing(await getIndexingCounts())) throw redirect({ to: '/chat', replace: true });
  },
- head: () => ({ meta: [{ title: 'Leyendo tus documentos · Second Brain' }, { name: 'description', content: 'Primera sincronización de tus fuentes en Second Brain.' }, { name: 'robots', content: 'noindex' }] }),
+ head: () => ({ meta: [{ title: 'Leyendo tus documentos · Hilo' }, { name: 'description', content: 'Primera sincronización de tus fuentes en Hilo.' }, { name: 'robots', content: 'noindex' }] }),
  component: IndexingPage,
 });

@@ -87,9 +87,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Second Brain" },
+      { title: "Hilo · Tira del hilo" },
       { name: "description", content: "Tu conocimiento personal, conectado." },
-      { property: "og:title", content: "Second Brain" },
+      { property: "og:title", content: "Hilo" },
+      { property: "og:site_name", content: "Hilo" },
       { property: "og:description", content: "Tu conocimiento personal, conectado." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

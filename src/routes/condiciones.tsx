@@ -3,10 +3,10 @@ import { LegalContact, LegalPage, LegalSection } from '@/components/second-brain
 
 export const Route = createFileRoute('/condiciones')({
  head: () => ({ meta: [
-  { title: 'Condiciones del Servicio · Second Brain' },
-  { name: 'description', content: 'Información sobre el uso de Second Brain, sus fuentes conectadas y el contacto con el titular.' },
-  { property: 'og:title', content: 'Condiciones del Servicio · Second Brain' },
-  { property: 'og:description', content: 'Uso de tu second brain personal, cuentas, documentos y respuestas con fuentes.' },
+  { title: 'Condiciones del Servicio · Hilo' },
+  { name: 'description', content: 'Información sobre el uso de Hilo, sus fuentes conectadas y el contacto con el titular.' },
+  { property: 'og:title', content: 'Condiciones del Servicio · Hilo' },
+  { property: 'og:description', content: 'Uso de Hilo, tus cuentas, documentos y respuestas con fuentes.' },
   { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
  ] }),
  component: TermsPage,
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/condiciones')({
 function TermsPage() {
  return <LegalPage title="Condiciones del Servicio">
   <LegalSection title="1. El servicio">
-   <p>Second Brain es un asistente de conocimiento personal. Permite reunir documentos y notas, conectar fuentes autorizadas y hacer preguntas para obtener respuestas con referencias a esos contenidos.</p>
+   <p>Hilo es un asistente de conocimiento personal. Permite reunir documentos y notas, conectar fuentes autorizadas y hacer preguntas para obtener respuestas con referencias a esos contenidos.</p>
   </LegalSection>
   <LegalSection title="2. Tu cuenta">
    <p>Puedes acceder con Google o con correo electrónico y contraseña. La cuenta es tu espacio personal: cuida tus credenciales y los permisos que concedas a las fuentes conectadas.</p>

@@ -23,13 +23,13 @@ export function IndexingProgress({ indexed, variant = 'card' }: { indexed: numbe
 export function IndexingDone({ indexed, onChat, variant = 'card' }: { indexed: number; onChat: () => void; variant?: 'page' | 'card' }) {
  if (variant === 'page') return <>
   <CheckCircle2 className="indexing-icon" aria-hidden="true"/>
-  <header className="welcome-heading"><h1>Listo: {plural(indexed)}</h1><p>Ya puedes preguntarle a tu Second Brain.</p></header>
+  <header className="welcome-heading"><h1>Listo: {plural(indexed)}</h1><p>Ya puedes preguntarle a Hilo.</p></header>
   <Button size="lg" onClick={onChat}>Empezar a preguntar<ArrowRight aria-hidden="true"/></Button>
  </>;
  return <div role="status" className="mt-3 flex flex-col items-center rounded-md border border-border p-4 text-center">
   <CheckCircle2 className="mb-2 size-6 text-primary" aria-hidden="true"/>
   <p className="text-sm font-medium">Listo: {plural(indexed)}</p>
-  <p className="mb-3 mt-0.5 text-xs text-muted-foreground">Ya puedes preguntarle a tu Second Brain.</p>
+  <p className="mb-3 mt-0.5 text-xs text-muted-foreground">Ya puedes preguntarle a Hilo.</p>
   <Button size="sm" onClick={onChat}>Empezar a preguntar<ArrowRight aria-hidden="true"/></Button>
  </div>;
 }

@@ -148,7 +148,7 @@ export async function draftedHours(db: Db, userId: string, conversationId: strin
  return draftHours((drafts.data ?? []).map(row => readAction(row.answer_metadata)), week);
 }
 
-/** The one conversation of a rule, created the first time Second Brain has something to say in it. */
+/** The one conversation of a rule, created the first time Hilo has something to say in it. */
 export async function ruleConversation(db: Db, userId: string, ruleId: string, title: string): Promise<string> {
  const find = async () => (await db.from('conversations').select('id').eq('user_id', userId).eq('rule_id', ruleId).maybeSingle()).data?.id ?? null;
  let id = await find();
@@ -161,7 +161,7 @@ export async function ruleConversation(db: Db, userId: string, ruleId: string, t
  return id;
 }
 
-/** The state left by the newest message of Second Brain in the conversation. */
+/** The state left by the newest message of Hilo in the conversation. */
 export async function latestState(db: Db, conversationId: string): Promise<AlertState | null> {
  const { data, error } = await db.from('messages').select('answer_metadata').eq('conversation_id', conversationId).eq('role', 'assistant').order('created_at', { ascending: false }).limit(30);
  if (error) throw new Error('No se ha podido leer la conversación del aviso.');
@@ -183,7 +183,7 @@ export async function postMessages(db: Db, userId: string, conversationId: strin
 }
 
 /**
- * What Second Brain posts for a result: one message with its text, optionally the week's chart, and the state replies
+ * What Hilo posts for a result: one message with its text, optionally the week's chart, and the state replies
  * act on; and, when the week is behind and a gap was found, the event draft that is shown inside that same message.
  * The draft is its own row so the chat's confirm and discard paths act on it unchanged.
  */
@@ -203,7 +203,7 @@ export async function resultMessages(db: Db, userId: string, rule: RuleInput, re
 }
 
 /**
- * One check of a rule is one message of Second Brain in the rule's conversation: a headline, the chart and, when the
+ * One check of a rule is one message of Hilo in the rule's conversation: a headline, the chart and, when the
  * week is behind, the event draft already prepared (the draft of an earlier check is closed first). The figures, the
  * headline and the chart are code; a model only words one or two lines and a template replaces them when it fails.
  * What the user changed earlier in the same week (target, days they cannot train) still applies. Garmin is synced

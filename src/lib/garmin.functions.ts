@@ -15,7 +15,7 @@ export const saveGarminKey = createServerFn({ method: 'POST' }).middleware([requ
  return save(context.supabase, context.userId, data.key);
 });
 
-/** `keep` leaves the stored activities in Second Brain; the key and its tokens are always erased. */
+/** `keep` leaves the stored activities in Hilo; the key and its tokens are always erased. */
 export const disconnectGarmin = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ keep: z.boolean().default(false) }).default({})).handler(async ({ context, data }) => {
  const { forgetGarmin } = await import('./garmin.server');
  const { disconnectSource } = await import('./sync/disconnect.server');

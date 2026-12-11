@@ -22,7 +22,7 @@ export function ChatThread({ messages, pending, pendingLabel = 'Tirando del hilo
 }
 
 /** The chat's text box: Enter sends, Shift+Enter adds a line. */
-export function ChatComposer({ textareaRef, value, onChange, onSend, placeholder, disabled, label = 'Pregunta a Second Brain' }: {
+export function ChatComposer({ textareaRef, value, onChange, onSend, placeholder, disabled, label = 'Pregunta a Hilo' }: {
  textareaRef?: Ref<HTMLTextAreaElement>; value: string; onChange: (value: string) => void; onSend: () => void; placeholder: string; disabled: boolean; label?: string;
 }) {
  return <form className="composer" onSubmit={event => { event.preventDefault(); onSend(); }}>

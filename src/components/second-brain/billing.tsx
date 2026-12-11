@@ -56,7 +56,7 @@ export function BillingView() {
     {paid?.status === 'past_due' && <p className="mt-3 text-sm text-warning">Hay un cobro pendiente. Actualiza tu método de pago para evitar la interrupción del acceso.</p>}
     {paymentPending && <p className="mt-3 text-sm text-warning">Tu pago está pendiente de confirmación.</p>}
     <section className="mt-8 border-y border-border py-7">
-     <h2 className="text-lg font-medium">Second Brain</h2><div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">5 €</span><span className="text-muted-foreground">/ mes</span></div>
+     <h2 className="text-lg font-medium">Hilo</h2><div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">5 €</span><span className="text-muted-foreground">/ mes</span></div>
      <p className="mt-3 text-sm text-muted-foreground">Chat, biblioteca y conexiones en tu espacio personal.</p>
      <p className="mt-2 text-xs text-muted-foreground">Impuestos incluidos. Renovación mensual. Puedes cancelar antes del siguiente cobro.</p>
      <div className="mt-6 flex flex-wrap gap-3">{paid || query.data?.subscriptions.length ? <Button onClick={portal} disabled={busy}><ExternalLink/>Gestionar suscripción</Button> : <Button onClick={checkout} disabled={busy || !!clientSecret || !token || previewing} title={previewing ? 'Desactivado en la vista previa' : undefined}><CreditCard/>{busy ? 'Abriendo pago…' : 'Suscribirme'}</Button>}

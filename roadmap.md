@@ -1,4 +1,4 @@
-# Second Brain
+# Hilo
 
 ## Google Calendar (plan de siete pasos, uno por petición)
 - [x] Paso 1: conexión independiente de Drive (tarjeta en Disponibles, aviso previo, cuenta conectada, reautorizar, desconectar; permisos de lista de calendarios, eventos y email; acceso offline). Visto en la vista previa hasta la ventana de Google; falta que el titular complete el consentimiento.
@@ -25,7 +25,7 @@
 - [x] Tarjeta y recorrido de conexión comunes para Notion y Drive (misma estructura, historial agrupado, selector automático tras autorizar, progreso de indexación, patrón documentado en connectors/README.md). Visto con datos simulados; falta verlo con las cuentas reales del titular (páginas compartidas de Notion y lista de no compatibles tras la próxima sincronización).
 - [x] Transcripciones .vtt de Zoom en la sincronización de Drive (limpieza, quién habla, marcas cada 5 min, título y fecha de la sesión, tipo Transcripción). Sincronizado con el Drive real: 2 transcripciones. Sin ver con un archivo real que lleve nombres de participantes (los dos reales no los llevan).
 - [x] Presentaciones .html/.htm en la sincronización de Drive (diapositivas «Slide N», texto en JavaScript, agrupación de archivos numerados, título, fecha del nombre, tipo Presentación HTML, estado Revisar; auxiliares ignorados). Sincronizado con el Drive real: 3 HTML indexados, incluidas dos presentaciones de 146 y 128 diapositivas.
-- [x] Límite HTML de 25 MB, imágenes base64 descartadas antes de procesar y descargas grandes por bloques; los tres HTML de «Prueba Second Brain» quedaron indexados sin errores.
+- [x] Límite HTML de 25 MB, imágenes base64 descartadas antes de procesar y descargas grandes por bloques; los tres HTML de «Prueba Hilo» quedaron indexados sin errores.
 - [ ] Cloudflare con Worker como proxy inverso: después del sábado 12 de diciembre de 2026.
 
 ## Páginas legales públicas
@@ -100,7 +100,7 @@
 - [x] Consultas recientes por fecha, tema opcional y periodos de Madrid; fechas en cada cita, cinco preguntas verificadas con documentos reales y respuesta persistida en móvil/escritorio claro/oscuro.
 - [x] Fragmentos de 1.500–2.000 caracteres por documento (generados para lo ya indexado), búsqueda por fragmentos agrupada por documento y documento completo hasta 40.000 caracteres; la pregunta del Módulo 1 del 9 de octubre cubre todas las secciones. Sin probar aún con un documento de más de 40.000 caracteres (no hay ninguno).
 - [x] Búsqueda española ponderada y fragmentos de 3000 caracteres.
-- [x] Extraer 3–6 temas con sinónimos, buscar con OR y ts_rank_cd, hasta ocho resultados; pregunta sobre Second Brain recupera Product Builder y persiste tras recarga.
+- [x] Extraer 3–6 temas con sinónimos, buscar con OR y ts_rank_cd, hasta ocho resultados; pregunta sobre Hilo recupera Product Builder y persiste tras recarga.
 - [x] Respuestas de Lovable AI, citas, contradicciones y guardado por usuario.
 - [x] Verificar preguntas reales, errores y documentos enviados al modelo.
 
@@ -149,7 +149,7 @@
 - [ ] No pedido todavía: comprobaciones automáticas de las reglas.
 
 ## Pulir Avisos
-- [x] Un solo borrador para varios eventos ([Crear N eventos] [Editar] [Descartar]), títulos «Entreno · Second Brain» y «Paseo · Second Brain»; el borrador de un evento del chat no cambia.
+- [x] Un solo borrador para varios eventos ([Crear N eventos] [Editar] [Descartar]), títulos «Entreno · Hilo» y «Paseo · Hilo»; el borrador de un evento del chat no cambia.
 - [x] Recibidos como filas compactas; «Comprobar ahora» abre la conversación con el mensaje nuevo visible; ayuda bajo el cuadro según el tipo de regla.
 - [x] Garmin sincronizado antes de cada comprobación; paseo de 45 min en pasos cuando va por detrás.
 - [x] Comprobado con la cuenta del titular (dos reglas, «sí, añádelos», «sí», escritorio/móvil, claro/oscuro) sin confirmar borradores; conversaciones vaciadas antes y después.

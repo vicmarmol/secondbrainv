@@ -10,7 +10,7 @@ import { SaveDraftCard } from './save-draft';
 export function ActionMessage({ message, action, onResult }: { message: Message; action: ChatAction; onResult: (action: ChatAction) => void }) {
  const url = action.status === 'done' ? action.result?.url : undefined;
  const service = action.type === 'event' ? 'Google Calendar' : action.result?.source ?? '';
- return <article className="assistant-message"><div className="assistant-heading"><HiloLogo variant="mark" size={19} decorative/>Second Brain</div>
+ return <article className="assistant-message"><div className="assistant-heading"><HiloLogo variant="mark" size={19} decorative/>Hilo</div>
   {isOpen(action)
    ? action.type === 'event' ? action.draft.events ? <EventsDraftCard messageId={message.id} action={action} onResult={onResult}/> : <EventDraftCard messageId={message.id} action={action} onResult={onResult}/> : <SaveDraftCard messageId={message.id} action={action} onResult={onResult}/>
    : <div className="action-result" data-status={action.status}>

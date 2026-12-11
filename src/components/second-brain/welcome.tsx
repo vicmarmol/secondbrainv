@@ -99,7 +99,7 @@ export function WelcomePage() {
    {viewAs && <div className="view-as-banner mb-6" role="status"><span>Estás viendo la app como: <strong>{viewAsLabel(viewAs)}</strong></span><Button size="sm" variant="outline" onClick={() => setViewAs(null)}>Salir de la vista previa</Button></div>}
    <div className="welcome-brand"><HiloLogo height={44}/></div>
    <ol className="welcome-steps" aria-label="Primeros pasos"><li aria-current="step"><span>1</span>Conecta</li><li aria-hidden="true"><ArrowRight size={14}/></li><li><span>2</span>Pregunta</li></ol>
-   <header className="welcome-heading"><h1>Conecta tu primera herramienta</h1><p>Second Brain responde con lo que hay en tus fuentes. Conecta una para empezar.</p></header>
+   <header className="welcome-heading"><h1>Conecta tu primera herramienta</h1><p>Hilo responde con lo que hay en tus fuentes. Conecta una para empezar.</p></header>
    <div className="welcome-sources">
     <article className="welcome-source welcome-notion"><div className="welcome-source-icon welcome-notion-icon" aria-hidden="true">N</div><h2>Notion</h2><p>Tus notas y páginas</p><Button className="welcome-connect" onClick={connect} disabled={busy !== null}>{busy === 'notion' ? <Loader2 className="animate-spin" aria-hidden="true"/> : <Plug aria-hidden="true"/>}{busy === 'notion' ? 'Conectando…' : 'Conectar Notion'}</Button><p className="welcome-source-help">En Notion, elige las páginas que quieres compartir. Solo se indexan esas.</p>{notionError && <p role="alert" className="welcome-error">No se pudo conectar. Inténtalo de nuevo</p>}</article>
     <article className="welcome-source"><div className="welcome-source-icon" aria-hidden="true"><Triangle size={26}/></div><h2>Google Drive</h2><p>Tus documentos y archivos</p>{driveConnected

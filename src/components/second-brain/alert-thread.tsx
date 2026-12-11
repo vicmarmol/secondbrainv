@@ -27,7 +27,7 @@ const WARNING = 'alert-warning';
 const OPENING = '¿Qué te quieres proponer?';
 const EXAMPLES = ['6 entrenos por semana, avísame cada dos días', '70.000 pasos por semana', '4 entrenos por semana, avísame lunes y jueves a las 7:00'];
 
-const Bubble = ({ children, last }: { children: ReactNode; last?: boolean }) => <article className="assistant-message alert-message" {...(last ? { 'data-last': '' } : {})}><div className="assistant-heading"><HiloLogo variant="mark" size={19} decorative/>Second Brain</div>{children}</article>;
+const Bubble = ({ children, last }: { children: ReactNode; last?: boolean }) => <article className="assistant-message alert-message" {...(last ? { 'data-last': '' } : {})}><div className="assistant-heading"><HiloLogo variant="mark" size={19} decorative/>Hilo</div>{children}</article>;
 const Waiting = ({ label }: { label: string }) => <div className="assistant-message" role="status" data-last=""><HiloLoader size={24} label={label} inline decorative className="assistant-waiting"/></div>;
 const Head = ({ title, summary, children }: { title: string; summary?: string; children?: ReactNode }) => <div className="thread-head alert-head">
  <Button variant="ghost" size="icon" asChild><Link to="/avisos" aria-label="Volver a Avisos" title="Volver a Avisos"><ArrowLeft/></Link></Button>
@@ -67,7 +67,7 @@ function DraftBlock({ message, action, owner, metric, active, currentWeek, onRes
 
 /**
  * The conversation of one alert: its rule in the header (check now, edit, pause, delete), every check as one message
- * of Second Brain with headline, chart and the draft already prepared, and replies that can only act on this alert.
+ * of Hilo with headline, chart and the draft already prepared, and replies that can only act on this alert.
  * Old on top and new at the bottom, split by weeks; finished weeks fold into one line with their result.
  */
 export function AlertThread({ conversation, rule, state, checking, busy, onCheck, onToggle, onDelete, onAlerts }: {
@@ -166,13 +166,13 @@ export function AlertThread({ conversation, rule, state, checking, busy, onCheck
    {editing && <Bubble last><RuleConfigCard rule={rule} status="pending" confirmLabel="Guardar cambios" busy={saving} startEditing onConfirm={next => void save(next)} onCancel={() => setEditing(false)}/></Bubble>}
    {waiting && <Waiting label={waiting}/>}
   </div></div>
-  <div className="composer-wrap"><ChatComposer value={input} onChange={setInput} onSend={() => void send()} placeholder="Responde a tu Second Brain…" label="Responde a Second Brain" disabled={locked}/><p className="composer-note">{replyHelp(rule.metric)}</p></div>
+  <div className="composer-wrap"><ChatComposer value={input} onChange={setInput} onSend={() => void send()} placeholder="Responde a Hilo…" label="Responde a Hilo" disabled={locked}/><p className="composer-note">{replyHelp(rule.metric)}</p></div>
  </>;
 }
 
 type Line = { key: number; role: 'user' | 'assistant'; text: string } | { key: number; role: 'card'; rule: RuleInput };
 /**
- * «+ Nuevo aviso»: creating an alert is a conversation. Second Brain asks what the user wants to aim for, reads the
+ * «+ Nuevo aviso»: creating an alert is a conversation. Hilo asks what the user wants to aim for, reads the
  * answer into a configuration card and saves nothing until «Crear aviso»; this thread then becomes the alert's own.
  */
 export function NewAlertThread({ onCreated }: { onCreated: (state: AlertsState, conversationId: string, ruleId: string) => void }) {

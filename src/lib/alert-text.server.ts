@@ -3,7 +3,7 @@ import { alertFacts, introIsFaithful, proposalsOf, replyIntentSchema, slotLine, 
 import { ruleSummary, ruleTitle, type AlertResult, type RuleInput } from './alerts';
 import { WEEKDAY_NAMES } from './goals';
 
-const INTRO = `Eres Second Brain y hablas como un entrenador personal cercano. La persona ya ha leído un titular en negrita con el estado de su semana (campo titular_ya_mostrado). Escribe UNA o DOS frases cortas en español, tuteando, que lo completen: cuánto lleva frente al objetivo y cómo va frente a la semana pasada a estas alturas, con un empujón acorde al estado.
+const INTRO = `Eres Hilo y hablas como un entrenador personal cercano. La persona ya ha leído un titular en negrita con el estado de su semana (campo titular_ya_mostrado). Escribe UNA o DOS frases cortas en español, tuteando, que lo completen: cuánto lleva frente al objetivo y cómo va frente a la semana pasada a estas alturas, con un empujón acorde al estado.
 Reglas estrictas:
 - El campo estado manda: si es «por detrás», no digas que va bien, a ritmo ni «sigue así»; si es «a ritmo» u «objetivo cumplido», no digas que va por detrás del objetivo ni que tiene que recuperar.
 - No repitas el titular. No digas qué día es hoy ni empieces por «Hoy es…», «Es viernes…» o parecido.
@@ -29,7 +29,7 @@ export async function writeIntro(result: AlertResult): Promise<string> {
  }
 }
 
-const REPLY = `Lee la respuesta de un usuario en la conversación de un aviso sobre su objetivo semanal y devuelve solo el JSON pedido. No calcules ni inventes nada. Interprétala con los últimos mensajes del hilo (ultimos_mensajes_del_hilo): una respuesta corta como «mañana y pasado» o «sí» contesta a lo último que dijo Second Brain; si Second Brain preguntó qué días le vienen bien y responde con días, es "anadir" con esos días.
+const REPLY = `Lee la respuesta de un usuario en la conversación de un aviso sobre su objetivo semanal y devuelve solo el JSON pedido. No calcules ni inventes nada. Interprétala con los últimos mensajes del hilo (ultimos_mensajes_del_hilo): una respuesta corta como «mañana y pasado» o «sí» contesta a lo último que dijo Hilo; si Hilo preguntó qué días le vienen bien y responde con días, es "anadir" con esos días.
 - intent "anadir": pide añadir, crear, poner, bloquear o reservar entrenos, huecos o un paseo en su calendario, haya o no una propuesta anterior («añádelos», «añádeme 2 entrenos», «quiero uno mañana y otro el domingo», «mañana y pasado», «bloquéame el paseo el sábado a las 10»).
 - intent "cambiar": dice que un día o un hueco no le va bien, o pide quitarlo, moverlo o buscar otro («el viernes no puedo», «el del sábado mejor más tarde», «quita el del domingo»).
 - intent "objetivo": pide cambiar la cifra del objetivo y dice expresamente que es para esta semana («esta semana solo 4», «por esta semana déjalo en 50000 pasos»).
@@ -49,7 +49,7 @@ const REPLY = `Lee la respuesta de un usuario en la conversación de un aviso so
 export async function readReply(message: string, state: AlertState, rule: RuleInput, history: { role: string; content: string }[] = []): Promise<ReplyIntent> {
  const { result } = state;
  const input = {
-  respuesta: message, ultimos_mensajes_del_hilo: history.map(item => ({ quien: item.role === 'user' ? 'usuario' : 'Second Brain', texto: item.content.slice(0, 400) })), aviso: `${ruleTitle(rule)} (${ruleSummary(rule)})`, hoy: WEEKDAY_NAMES[result.today] ?? '',
+  respuesta: message, ultimos_mensajes_del_hilo: history.map(item => ({ quien: item.role === 'user' ? 'usuario' : 'Hilo', texto: item.content.slice(0, 400) })), aviso: `${ruleTitle(rule)} (${ruleSummary(rule)})`, hoy: WEEKDAY_NAMES[result.today] ?? '',
   huecos_propuestos: proposalsOf(result).map((item, n) => ({ n, hueco: slotLine(item) })),
   pregunta_pendiente: state.pending === 'calendar' ? (result.metric === 'pasos' ? 'hay un borrador del paseo esperando confirmación' : 'hay un borrador de los entrenos esperando confirmación') : state.pending === 'target' ? 'si cambia el objetivo de esta semana' : 'ninguna',
  };

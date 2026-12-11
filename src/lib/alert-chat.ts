@@ -9,13 +9,13 @@ import { MAX_DRAFT_EVENTS } from './event-draft';
 import { WALK_MINUTES, WEEKDAY_NAMES, weekStart, weekdayOf, type SessionRequest } from './goals';
 
 /**
- * An alert is a message of Second Brain in the conversation of its rule, shown with the chat's own components. The
+ * An alert is a message of Hilo in the conversation of its rule, shown with the chat's own components. The
  * text, chart and every reply are built from figures worked out in code: a model may only word the opening lines and
  * say what a reply asks for, and what it writes is checked here before it is used.
  */
 
 const slot = z.object({ start: z.string(), end: z.string() });
-/** What the conversation knows after each message of Second Brain; the newest one is the state replies act on. */
+/** What the conversation knows after each message of Hilo; the newest one is the state replies act on. */
 export const alertStateSchema = z.object({
  result: alertResultSchema,
  /** Monday of the week the result belongs to. */
@@ -24,7 +24,7 @@ export const alertStateSchema = z.object({
  weekTarget: z.number().nullable(),
  /** Days and hours of this week the user said they cannot train. */
  skipDays: z.array(z.string()), blocked: z.array(slot),
- /** The question Second Brain is waiting an answer to. */
+ /** The question Hilo is waiting an answer to. */
  pending: z.enum(['calendar', 'target']).nullable(), pendingTarget: z.number().nullable(),
 });
 export type AlertState = z.infer<typeof alertStateSchema>;
@@ -116,7 +116,7 @@ export function introIsFaithful(text: string, result: AlertResult): boolean {
 /** The gaps of a behind week that go into its event draft: the proposed sessions, or the one walk of a steps rule. */
 export const proposalsOf = (result: AlertResult): { start: string; end: string }[] => result.metric === 'entrenos' ? result.proposals : result.walk ? [result.walk] : [];
 /** Title of the events drafted from an alert, so they are recognisable in the calendar. */
-export const draftTitle = (metric: Metric) => metric === 'entrenos' ? 'Entreno · Second Brain' : 'Paseo · Second Brain';
+export const draftTitle = (metric: Metric) => metric === 'entrenos' ? 'Entreno · Hilo' : 'Paseo · Hilo';
 /**
  * What follows the model's lines in a check, always written here: nothing when on pace; for steps the daily average
  * still needed; and why there is no draft when no gap was found. The gaps themselves are never text: they are the
@@ -290,7 +290,7 @@ export const alertHintLine = (conversationId: string | null, hasRule: boolean) =
  : hasRule ? '[Tienes un aviso para este objetivo](/avisos)' : '¿Quieres que te avise de cómo vas? [Crea un aviso en Avisos](/avisos?nuevo=1)';
 
 /**
- * The line of a conversation in Recibidos: the last thing Second Brain wrote in words (never a draft, what became of
+ * The line of a conversation in Recibidos: the last thing Hilo wrote in words (never a draft, what became of
  * it, or the user's reply), cut to its first paragraph and without Markdown marks.
  */
 export function lastSaid(messages: { role: string; content: string; action?: unknown }[]): string {

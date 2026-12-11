@@ -64,7 +64,7 @@ export function healthPlan(ask: Pick<ActivityAsk, 'view' | 'by'> & { healthMetri
  if (ask.view === 'evolucion') return { kind: 'line', metric: ask.healthMetric, by: by ?? 'semana' };
  return { kind: 'dato', metric: ask.healthMetric, by: 'dia' };
 }
-export const HEALTH_SCOPE = 'Solo consulto los datos de salud de Garmin Connect guardados en Second Brain.';
+export const HEALTH_SCOPE = 'Solo consulto los datos de salud de Garmin Connect guardados en Hilo.';
 /** HRV is not read from Garmin or stored, so a question about it always gets this. */
 export const NO_HRV_ANSWER = `No hay datos de HRV. ${HEALTH_SCOPE}`;
 export const noHealthAnswer = (metric: HealthMetric, range: ActivityRange | null) => `No hay datos de ${HEALTH_METRICS[metric].name} ${range ? range.label : 'guardados'}. ${HEALTH_SCOPE}`;
@@ -134,7 +134,7 @@ export const crossedText = (ask: Pick<ActivityAsk, 'sports' | 'minKm'>) => `acti
 /** Sleep the night before each matching activity: the averages in text and one row per activity, at most ten. */
 export function nightsAnswer(result: NightsResult, ask: Pick<ActivityAsk, 'sports' | 'minKm'>, range: ActivityRange | null): HealthAnswer {
  const what = crossedText(ask), where = range ? range.label : 'en todo lo guardado';
- if (!result.activities) return { text: `No he encontrado ${what} ${where}. Solo consulto lo guardado en Second Brain desde Garmin Connect.`, visual: null, documentIds: [] };
+ if (!result.activities) return { text: `No he encontrado ${what} ${where}. Solo consulto lo guardado en Hilo desde Garmin Connect.`, visual: null, documentIds: [] };
  if (!result.nights || result.sleep === null) return { text: `Hay ${whole.format(result.activities)} ${what} ${where}, pero no hay datos de sueño de la noche anterior a ninguna. ${HEALTH_SCOPE}`, visual: null, documentIds: [] };
  const split = phases(result);
  const minutes = result.baseline !== null ? Math.round((result.sleep - result.baseline) / 60) : 0;

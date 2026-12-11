@@ -8,6 +8,6 @@ export const Route = createFileRoute('/api/public/oauth/notion/return')({
    connectorId: url.searchParams.get('connector_id'), code: url.searchParams.get('code'), nonce: url.searchParams.get('nonce'),
   };
   const json = JSON.stringify(message).replace(/</g, '\\u003c');
-  return new Response(`<!doctype html><html lang="es"><head><title>Conexión Notion · Second Brain</title></head><body><p>Finalizando autorización de Notion…</p><script>if(window.opener){window.opener.postMessage(${json},window.location.origin);window.close();}</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  return new Response(`<!doctype html><html lang="es"><head><title>Conexión Notion · Hilo</title></head><body><p>Finalizando autorización de Notion…</p><script>if(window.opener){window.opener.postMessage(${json},window.location.origin);window.close();}</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
  } } },
 });
