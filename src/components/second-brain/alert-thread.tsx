@@ -1,3 +1,4 @@
+import { HiloLoader } from './hilo-loader';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HiloLogo } from './hilo-logo';
 import { Link } from '@tanstack/react-router';
@@ -27,7 +28,7 @@ const OPENING = '¿Qué te quieres proponer?';
 const EXAMPLES = ['6 entrenos por semana, avísame cada dos días', '70.000 pasos por semana', '4 entrenos por semana, avísame lunes y jueves a las 7:00'];
 
 const Bubble = ({ children, last }: { children: ReactNode; last?: boolean }) => <article className="assistant-message alert-message" {...(last ? { 'data-last': '' } : {})}><div className="assistant-heading"><HiloLogo variant="mark" size={19} decorative/>Second Brain</div>{children}</article>;
-const Waiting = ({ label }: { label: string }) => <div className="assistant-message" role="status" data-last=""><div className="assistant-heading"><HiloLogo variant="mark" size={19} decorative/>{label}</div><div className="loading-dots"><span/><span/><span/></div></div>;
+const Waiting = ({ label }: { label: string }) => <div className="assistant-message" role="status" data-last=""><HiloLoader size={24} label={label} inline decorative className="assistant-waiting"/></div>;
 const Head = ({ title, summary, children }: { title: string; summary?: string; children?: ReactNode }) => <div className="thread-head alert-head">
  <Button variant="ghost" size="icon" asChild><Link to="/avisos" aria-label="Volver a Avisos" title="Volver a Avisos"><ArrowLeft/></Link></Button>
  <div className="alert-head-text"><h1 title={title}>{title}</h1>{summary && <p title={summary}>{summary}</p>}</div>

@@ -66,3 +66,4 @@ use the editor.
 - The landing chat demo uses visibility-gated client timers and keeps all final content in layout; this prevents page shifts and supports a static reduced-motion view.
 - The full-screen session loading view covers only the first session check and a real sign-in (user id change), keeping SSR content mounted but hidden; same-user auth events (focus, token refresh) never touch the UI, and a lost session navigates protected routes to the landing. This prevents landing flashes without unmounting the app on tab return.
 - The brand lockup and symbol render only through HiloLogo (variant full/mark, inline SVG following text colour) and public/favicon.svg plus apple-touch-icon.png; never a lucide icon as logo, so the identity changes in one place.
+- Waiting states (session check, assistant reply, source sync in progress) render through HiloLoader; skeletons and in-button spinners stay as they are, so the loading identity changes in one place.

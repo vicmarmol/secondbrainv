@@ -1,3 +1,4 @@
+import { HiloLoader } from '../hilo-loader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { CheckCircle2, FolderOpen, KeyRound, Loader2, Plug, RefreshCw, Unplug } from 'lucide-react';
@@ -165,7 +166,7 @@ export function SourceConnectionCard({ connection, useIntegration, onRefresh }: 
   {connected && indexes && historyError && <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => { void refreshHistory(); }}>No se pudo cargar el historial · Reintentar</Button>}
   {syncing && first && <IndexingProgress indexed={progress?.newDocuments ?? 0}/>}
   {syncing && !first && <div role="status" className="mt-3 space-y-2">
-   <div className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>{progress ? `${integration.progressLabel(progress)} · ${progress.newDocuments} nuevos · ${progress.updatedDocuments} actualizados` : `Sincronizando ${name}…`}</div>
+   <HiloLoader size={32} inline decorative label={progress ? `${integration.progressLabel(progress)} · ${progress.newDocuments} nuevos · ${progress.updatedDocuments} actualizados` : `Sincronizando ${name}…`}/>
    {integration.progressMax !== undefined && progress && <progress className="h-1.5 w-full accent-primary" max={integration.progressMax} value={Math.min(progress.processed, integration.progressMax)}/>}
   </div>}
   {finished && progress && first && progress.newDocuments > 0 && <IndexingDone indexed={progress.newDocuments} onChat={() => { void navigate({ to: '/chat' }); }}/>}

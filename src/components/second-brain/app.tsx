@@ -63,7 +63,6 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  const navigate = useNavigate();
  const interpret = useServerFn(interpretSaveRequest);
  const interpretEvent = useServerFn(interpretEventRequest);
- const [reading, setReading] = useState(false);
  const queryClient = useQueryClient();
  const billingQuery = useQuery({ queryKey: ['billing'], queryFn: getBilling, refetchInterval: 10000 });
  const isAdmin = billingQuery.data?.freeAccess === true;
@@ -157,7 +156,6 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
    let action: ChatAction | null = null;
    const asksEvent = looksLikeEventRequest(text, new Date());
    if (asksEvent || SAVE_PATTERN.test(text)) {
-    setReading(true);
     try {
      if (asksEvent) {
       const intent = await interpretEvent({ data: { message: text.trim() } });
@@ -170,7 +168,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
       if (intent.kind === 'draft') { const { kind: _kind, ...draft } = intent; action = { type: 'note', status: 'pending', draft }; }
      }
     } catch (e) { takeBack((e as Error).message); return; }
-    finally { setReading(false); }
+
    }
    if (isNew) await createConversation(id, text.trim());
    if (action) {
@@ -242,7 +240,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  <main className={`workspace ${citation ? 'preview-open' : ''}`}><header className="topbar"><div className="breadcrumb"><Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir menú" onClick={() => setMobile(!mobile)}>{mobile ? <X/> : <Menu/>}</Button><span>Mi espacio</span><ChevronRight size={12}/><span className="text-foreground font-medium">{title}</span></div><div className="top-status"><SyncIndicator loading={view === 'chat' && !messages.length && homeLoading}/></div></header>
  {view === 'billing' ? <BillingView/> : view === 'alerts' ? <AlertsView/> : view === 'library' ? <LibraryView/> : view === 'settings' ? <SettingsView admin={isAdmin && !viewAs} dark={dark} onDarkChange={setDark} pendingCount={approvals.data?.length ?? 0}/> : view === 'connections' ? <ConnectionsView/> : view !== 'chat' ? <div className="future-page"><div className="empty-symbol"><Plug size={26}/></div><h1>{title}</h1><p>Tus fuentes de información, en un solo lugar.</p><span className="text-xs text-muted-foreground">Disponible en la siguiente etapa del prototipo</span><div className="mt-7"><Button variant="outline" asChild><Link to="/">Volver al chat</Link></Button></div></div> : <>
  <div className="chat-body" ref={bodyRef}>
- {!messages.length ? <section className="empty-chat" aria-busy={homeLoading}><div className="empty-chat-center"><h1>{userName ? `¿Qué quieres saber hoy, ${userName}?` : '¿Qué quieres saber hoy?'}</h1><div className="intro">{homeLoading ? <Skeleton className="chat-subtitle-skeleton" role="status" aria-label="Cargando tus fuentes"/> : homeQuery.isError && !home ? <span role="alert">No se han podido cargar tus fuentes.</span> : welcomeSubtitle}</div>{composer}{suggestions}</div></section> : <ChatThread messages={messages} pending={pending === active} pendingLabel={reading ? 'Un momento…' : 'Buscando en tus fuentes…'} partial={partial} animatedIds={animatedIds} onCitation={setCitation} onAction={(messageId, action) => { if (active) setAction(active, messageId, action); }} onFeedback={(messageId, value) => setConversations(prev => prev.map(c => c.id === active ? { ...c, messages: c.messages.map(item => item.id === messageId ? { ...item, feedback: item.feedback === value ? undefined : value } : item) } : c))}/>}
+ {!messages.length ? <section className="empty-chat" aria-busy={homeLoading}><div className="empty-chat-center"><h1>{userName ? `¿Qué quieres saber hoy, ${userName}?` : '¿Qué quieres saber hoy?'}</h1><div className="intro">{homeLoading ? <Skeleton className="chat-subtitle-skeleton" role="status" aria-label="Cargando tus fuentes"/> : homeQuery.isError && !home ? <span role="alert">No se han podido cargar tus fuentes.</span> : welcomeSubtitle}</div>{composer}{suggestions}</div></section> : <ChatThread messages={messages} pending={pending === active} partial={partial} animatedIds={animatedIds} onCitation={setCitation} onAction={(messageId, action) => { if (active) setAction(active, messageId, action); }} onFeedback={(messageId, value) => setConversations(prev => prev.map(c => c.id === active ? { ...c, messages: c.messages.map(item => item.id === messageId ? { ...item, feedback: item.feedback === value ? undefined : value } : item) } : c))}/>}
  </div>
  {!messages.length ? <footer className="empty-chat-footer"><div className="source-row"><span>Conectado con</span><div className="source-logos" aria-label={connectedSources.map(sourceDisplayName).join(', ')}>{homeLoading ? <Skeleton className="chat-logos-skeleton" aria-hidden="true"/> : connectedSources.map(source => <SourceLogo key={source} source={source} size="sm"/>)}</div><Button variant="link" size="sm" asChild><Link to="/conexiones">Gestionar</Link></Button></div><p className="composer-note">Las respuestas se basan en tus fuentes. Revisa las citas para comprobar la información.</p></footer> : !noDocuments && <div className="composer-wrap">{composer}<p className="composer-note">Las respuestas se basan en tus fuentes. Revisa las citas para comprobar la información.</p></div>}
  </>}
