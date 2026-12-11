@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, ArrowUp, Brain, Check, Clock, Link2, LockKeyhole, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,15 +8,50 @@ function AccessButton({ className = '' }: { className?: string }) {
  return <Button size="lg" asChild className={className}><Link to="/registro">Solicitar acceso<ArrowRight aria-hidden="true"/></Link></Button>;
 }
 
+const exampleQuestion = '¿Tengo hueco para entrenar esta semana?';
+const typingEnds = 240 + exampleQuestion.length * 40;
+const questionSent = typingEnds + 300;
+const answerStarts = questionSent + 1000;
+const firstCitation = answerStarts + 450;
+const secondCitation = firstCitation + 450;
+const actionStarts = secondCitation + 450;
+const cycleDuration = actionStarts + 400 + 6000;
+
 function ChatExample() {
- return <div className="landing-chat" aria-label="Ejemplo de conversación">
+ const containerRef = useRef<HTMLDivElement>(null);
+ const [visible, setVisible] = useState(false);
+ const [reducedMotion, setReducedMotion] = useState(false);
+ const [elapsed, setElapsed] = useState(0);
+ useEffect(() => {
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const updateMotion = () => setReducedMotion(media.matches);
+  updateMotion();
+  media.addEventListener('change', updateMotion);
+  const observer = new IntersectionObserver(entries => {
+   setVisible(entries.some(entry => entry.isIntersecting));
+  }, { threshold: 0.15 });
+  if (containerRef.current) observer.observe(containerRef.current);
+  return () => { observer.disconnect(); media.removeEventListener('change', updateMotion); };
+ }, []);
+ useEffect(() => {
+  setElapsed(0);
+  if (!visible || reducedMotion) return;
+  const started = performance.now();
+  const timer = window.setInterval(() => setElapsed((performance.now() - started) % cycleDuration), 40);
+  return () => window.clearInterval(timer);
+ }, [visible, reducedMotion]);
+ const shown = (time: number) => reducedMotion || elapsed >= time;
+ const typedQuestion = !reducedMotion && elapsed < questionSent
+  ? exampleQuestion.slice(0, Math.max(0, Math.floor((elapsed - 240) / 40))) : '';
+ return <div ref={containerRef} className="landing-chat" aria-label="Ejemplo de conversación">
   <div className="landing-chat-content">
-   <div className="landing-user-question">¿Tengo hueco para entrenar esta semana?</div>
-   <p className="landing-answer">Llevas <strong>3 de 6 entrenos</strong> esta semana <span className="landing-reference">[1]</span>. Tienes huecos libres el <strong>miércoles de 18:30 a 20:00</strong> y el <strong>sábado de 9:00 a 11:00</strong> <span className="landing-reference">[2]</span>.</p>
-   <div className="landing-citations"><span><SourceLogo source="garmin" size="sm"/>1 · Garmin · Actividades</span><span><SourceLogo source="calendar" size="sm"/>2 · Google Calendar</span></div>
-   <div className="landing-chat-action"><p>¿Bloqueo los dos huecos en tu calendario?</p><div><Button variant="outline" size="sm" type="button">Ahora no</Button><Button size="sm" type="button">Crear eventos</Button></div></div>
+   <div className="landing-user-question landing-chat-reveal" data-visible={shown(questionSent)} aria-hidden={!shown(questionSent)}>{exampleQuestion}</div>
+   <div className="landing-thinking" data-visible={!reducedMotion && elapsed >= questionSent && elapsed < answerStarts} aria-hidden="true"><span/><span/><span/></div>
+   <p className="landing-answer landing-chat-reveal" data-visible={shown(answerStarts)} aria-hidden={!shown(answerStarts)}>Llevas <strong>3 de 6 entrenos</strong> esta semana <span className="landing-reference">[1]</span>. Tienes huecos libres el <strong>miércoles de 18:30 a 20:00</strong> y el <strong>sábado de 9:00 a 11:00</strong> <span className="landing-reference">[2]</span>.</p>
+   <div className="landing-citations"><span className="landing-chat-reveal" data-visible={shown(firstCitation)} aria-hidden={!shown(firstCitation)}><SourceLogo source="garmin" size="sm"/>1 · Garmin · Actividades</span><span className="landing-chat-reveal" data-visible={shown(secondCitation)} aria-hidden={!shown(secondCitation)}><SourceLogo source="calendar" size="sm"/>2 · Google Calendar</span></div>
+   <div className="landing-chat-action landing-chat-reveal" data-visible={shown(actionStarts)} aria-hidden={!shown(actionStarts)}><p>¿Bloqueo los dos huecos en tu calendario?</p><div><Button variant="outline" size="sm" type="button">Ahora no</Button><Button size="sm" type="button">Crear eventos</Button></div></div>
   </div>
-  <div className="landing-chat-bottom"><span>Pregunta lo que quieras…</span><span className="landing-send"><ArrowUp size={16} aria-hidden="true"/></span></div>
+  <div className="landing-chat-bottom"><span className={`landing-example-input${typedQuestion ? ' is-typing' : ''}`}><span className="landing-example-placeholder">Pregunta lo que quieras…</span><span className="landing-example-typed" aria-hidden="true">{typedQuestion}</span></span><span className="landing-send"><ArrowUp size={16} aria-hidden="true"/></span></div>
  </div>;
 }
 
