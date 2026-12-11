@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alertMessage, deltaLabel, draftFromParsed, nextCheck, onPace, ruleSchedule, ruleTitle, stepsAlert, trainingAlert } from './alerts';
+import { draftFromParsed, nextCheck, onPace, ruleSchedule, ruleTitle, stepsAlert, trainingAlert } from './alerts';
+import { alertBody } from './alert-chat';
 import { DEFAULT_GOAL_SETTINGS, weeklyTraining } from './goals';
 
 const parsed = { metric: 'entrenos' as const, other: '', period: 'semana' as const, target: 6, days: [] as number[], time: '' };
@@ -36,20 +37,19 @@ describe('alerts', () => {
  it('proposes no gaps when training is on pace and lists them when it is behind', () => {
   const run = (done: string[]) => trainingAlert('6 entrenos por semana', weeklyTraining(DEFAULT_GOAL_SETTINGS, done, [], friday, { calendar: null, garmin: null }));
   const ahead = run(['2026-12-07T07:00:00Z', '2026-12-08T07:00:00Z', '2026-12-09T07:00:00Z']);
-  expect(ahead.onPace).toBe(true); expect(ahead.proposals).toEqual([]); expect(alertMessage(ahead)).toBe('Vas a ritmo');
+  expect(ahead.onPace).toBe(true); expect(ahead.proposals).toEqual([]); expect(alertBody(ahead)).toBe('');
   const behind = run(['2026-12-07T07:00:00Z']);
   expect(behind.onPace).toBe(false); expect(behind.proposals.length).toBe(5);
-  expect(alertMessage(behind)).toBe('Vas por detrás: te quedan 5 entrenos esta semana');
+  expect(alertBody(behind)).toContain('Te propongo estos huecos:');
  });
  it('adds up the steps of the week and says what is left a day until Sunday', () => {
   const rows = [{ day: '2026-12-07', steps: 8000 }, { day: '2026-12-08', steps: 6000 }, { day: '2026-12-09', steps: 7000 }, { day: '2026-12-10', steps: 5000 }, { day: '2026-12-11', steps: 2000 }, { day: '2026-11-30', steps: 10000 }, { day: '2026-12-04', steps: 24000 }];
   const alert = stepsAlert('70.000 pasos por semana', { target: 70000, reminderDays: [1, 3, 5], reminderTime: '08:00' }, rows, friday, null);
   expect(alert.done).toBe(28000); expect(alert.remaining).toBe(42000); expect(alert.daysLeft).toBe(3); expect(alert.perDay).toBe(14000);
   expect(alert.onPace).toBe(false);
-  expect(alertMessage(alert)).toBe('Te faltan 42.000, unos 14.000 al día hasta el domingo');
+  expect(alertBody(alert)).toBe('Te faltan 42.000 pasos: unos 14.000 al día hasta el domingo.');
   // Last week by Friday 11:00: Monday whole plus 11/24 of Friday.
   expect(alert.previousByNow).toBe(21000);
-  expect(deltaLabel(alert)).toEqual({ text: '+7.000', tone: 'ahead' });
  });
  it('finds the next chosen day and time', () => {
   expect(nextCheck({ reminderDays: [1, 3, 5], reminderTime: '08:00' }, friday)).toBe('2026-12-12T07:00:00.000Z');

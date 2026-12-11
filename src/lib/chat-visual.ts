@@ -21,6 +21,8 @@ export const chatVisualSchema = z.object({
  rowIds: z.array(z.string()).max(MAX_ROWS).optional(),
  /** Matching rows that did not fit in the table. */
  more: z.number().int().min(0).default(0),
+ /** A line chart with several lines over the same points (this week, last week, target pace); `points` stays the first one. */
+ series: z.array(z.object({ name: z.string(), dashed: z.boolean(), values: z.array(z.number().nullable()).max(MAX_POINTS) })).max(4).optional(),
  /** Daily health data instead of activities: only changes the wording of the footnote. */
  health: z.boolean().optional(),
 });

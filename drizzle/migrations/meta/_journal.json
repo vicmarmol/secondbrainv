@@ -288,6 +288,13 @@
       "when": 1796986543214,
       "tag": "0040_alert_rules_and_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796991460892,
+      "tag": "0041_alert_conversations",
+      "breakpoints": true
     }
   ]
 }

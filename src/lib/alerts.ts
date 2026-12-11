@@ -91,18 +91,6 @@ export function stepsAlert(title: string, settings: StepsSettings, rows: { day: 
  return { metric: 'pasos', title, onPace: onPace(settings.target, done, today, false), ranAt: now.toISOString(), target: settings.target, done, remaining, previousByNow, previousTotal, days, today, daysLeft, perDay: Math.ceil(remaining / daysLeft / 100) * 100, garminSyncedAt };
 }
 
-/** The short line under the week: written here, never by a model. */
-export function alertMessage(result: AlertResult): string {
- if (result.onPace) return 'Vas a ritmo';
- if (result.metric === 'pasos') return result.daysLeft === 1 ? `Te faltan ${formatNumber(result.remaining)} y la semana acaba hoy` : `Te faltan ${formatNumber(result.remaining)}, unos ${formatNumber(result.perDay)} al día hasta el domingo`;
- return `Vas por detrás: te ${result.remaining === 1 ? 'queda 1 entreno' : `quedan ${result.remaining} entrenos`} esta semana`;
-}
-/** Difference with last week at this point: «+1», «−1.200» or «igual». */
-export function deltaLabel(result: Pick<AlertResult, 'done' | 'previousByNow'>): { text: string; tone: 'ahead' | 'behind' | 'same' } {
- const gap = result.done - result.previousByNow;
- return gap > 0 ? { text: `+${formatNumber(gap)}`, tone: 'ahead' } : gap < 0 ? { text: `−${formatNumber(-gap)}`, tone: 'behind' } : { text: 'igual', tone: 'same' };
-}
-
 /** What the model read in the sentence; the code decides what it means. */
 export const parsedRuleSchema = z.object({ metric: z.enum(['entrenos', 'pasos', 'otra']), other: z.string(), period: z.enum(['semana', 'dia', 'otro']), target: z.number(), days: z.array(z.number()), time: z.string() });
 export type ParsedRule = z.infer<typeof parsedRuleSchema>;

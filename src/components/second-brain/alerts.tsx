@@ -2,15 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, ArrowUp, Footprints, Loader2, Pause, Pencil, Play, Save, Trash2, X } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowUp, Footprints, Loader2, Pause, Pencil, Play, Save, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatNumber, nextCheck, ruleInputSchema, ruleSchedule, ruleTitle, ruleWindows, type RuleInput } from '@/lib/alerts';
 import { WEEKDAY_NAMES, WEEKDAY_SHORT } from '@/lib/goals';
-import { checkAlertRule, deleteAlertRule, draftAlertRule, getAlerts, readAlerts, saveAlertRule, setAlertRuleActive, type AlertRule, type AlertsState } from '@/services/alerts';
-import { ALERT_WARNING, AlertCard } from './alert-card';
+import { actionText, type ChatAction } from '@/lib/chat-action';
+import { checkAlertRule, deleteAlertRule, draftAlertRule, getAlertConversations, getAlerts, markConversationRead, replyToAlert, saveAlertRule, setAlertRuleActive, type AlertRule, type AlertsState } from '@/services/alerts';
+import type { Conversation, Message } from '@/types/second-brain';
+import { ChatComposer, ChatThread } from './chat-thread';
+
+const ALERT_WARNING = 'rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200';
+const CONVERSATIONS = ['alert-conversations'] as const;
+const lastAt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: false });
+/** One line of the last message, without Markdown marks. */
+const preview = (message: Message | undefined) => (message?.content ?? '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_#>`]/g, '').replace(/\s*\n+\s*-?\s*/g, ' ').trim();
 
 const nextText = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: false });
 const EXAMPLE = 'Quiero hacer 6 entrenamientos por semana, avísame cada dos días de cómo voy';
@@ -80,36 +88,61 @@ function RuleCard({ rule, state, busy, onCheck, onToggle, onDelete }: { rule: Al
  </li>;
 }
 
-/** «Avisos»: the alerts received (Recibidos) and the rules that produce them (Reglas). The tab lives in the URL. */
-export function AlertsView() {
- const tab = useSearch({ strict: false, select: search => (search as { tab?: string }).tab === 'reglas' ? 'reglas' : 'recibidos' });
+/**
+ * The conversation of one rule, shown exactly like a chat conversation (same messages, chart, event drafts and text
+ * box). Second Brain starts it with every check; a reply can only act on that alert.
+ */
+function AlertThread({ conversation }: { conversation: Conversation }) {
  const queryClient = useQueryClient();
- const load = useServerFn(getAlerts), draftFn = useServerFn(draftAlertRule), saveFn = useServerFn(saveAlertRule), toggleFn = useServerFn(setAlertRuleActive), deleteFn = useServerFn(deleteAlertRule), checkFn = useServerFn(checkAlertRule), readFn = useServerFn(readAlerts);
+ const reply = useServerFn(replyToAlert);
+ const [input, setInput] = useState('');
+ const [sending, setSending] = useState<Message | null>(null);
+ const [feedback, setFeedback] = useState<Record<string, 'helpful' | 'unhelpful' | undefined>>({});
+ const bodyRef = useRef<HTMLDivElement>(null);
+ const stored = conversation.messages.map(message => feedback[message.id] ? { ...message, feedback: feedback[message.id] } : message);
+ const messages = sending && !stored.some(message => message.id === sending.id) ? [...stored, sending] : stored;
+ useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [messages.length, sending]);
+ const { id, unread } = conversation;
+ useEffect(() => {
+  if (!unread) return;
+  markConversationRead(id).then(() => Promise.all([queryClient.invalidateQueries({ queryKey: CONVERSATIONS }), queryClient.invalidateQueries({ queryKey: ['alerts-unread'] })])).catch(() => undefined);
+ }, [id, unread, queryClient]);
+ async function send() {
+  const text = input.trim();
+  if (!text || sending) return;
+  const message: Message = { id: crypto.randomUUID(), role: 'user', content: text, citations: [] };
+  setSending(message); setInput('');
+  try { await reply({ data: { conversationId: id, message: text, messageId: message.id } }); await queryClient.invalidateQueries({ queryKey: CONVERSATIONS }); }
+  catch (e) { toast.error((e as Error).message); setInput(text); }
+  finally { setSending(null); }
+ }
+ const setAction = (messageId: string, action: ChatAction) => queryClient.setQueryData<Conversation[]>(CONVERSATIONS, current => current?.map(c => c.id === id ? { ...c, messages: c.messages.map(m => m.id === messageId ? { ...m, action, content: actionText(action) } : m) } : c));
+ return <>
+  <div className="thread-head"><Button variant="ghost" size="sm" asChild><Link to="/avisos"><ArrowLeft/>Avisos</Link></Button><h1 title={conversation.title}>{conversation.title}</h1></div>
+  <div className="chat-body" ref={bodyRef}><ChatThread messages={messages} pending={!!sending} pendingLabel="Un momento…" onCitation={() => undefined} onAction={setAction} onFeedback={(messageId, value) => setFeedback(current => ({ ...current, [messageId]: current[messageId] === value ? undefined : value }))}/></div>
+  <div className="composer-wrap"><ChatComposer value={input} onChange={setInput} onSend={() => void send()} placeholder="Responde a tu Second Brain…" label="Responde a Second Brain" disabled={!!sending}/><p className="composer-note">Aquí puedes añadir los entrenos a tu calendario, cambiar huecos o ajustar el objetivo de esta semana. Nada se crea sin que lo confirmes.</p></div>
+ </>;
+}
+
+/** «Avisos»: the conversations Second Brain starts, one per rule (Recibidos), and the rules behind them (Reglas). The tab and the open conversation live in the URL. */
+export function AlertsView() {
+ const { tab, open } = useSearch({ strict: false, select: search => { const value = search as { tab?: string; aviso?: string }; return { tab: value.tab === 'reglas' ? 'reglas' as const : 'recibidos' as const, open: value.aviso ?? null }; } });
+ const queryClient = useQueryClient();
+ const load = useServerFn(getAlerts), draftFn = useServerFn(draftAlertRule), saveFn = useServerFn(saveAlertRule), toggleFn = useServerFn(setAlertRuleActive), deleteFn = useServerFn(deleteAlertRule), checkFn = useServerFn(checkAlertRule);
  const query = useQuery({ queryKey: ['alerts'], queryFn: () => load(), refetchOnWindowFocus: false });
+ const threads = useQuery({ queryKey: CONVERSATIONS, queryFn: getAlertConversations, refetchOnWindowFocus: false });
  const [text, setText] = useState('');
  const [draft, setDraft] = useState<{ key: number; rule: RuleInput } | null>(null);
  const [notice, setNotice] = useState<string | null>(null);
  const [busy, setBusy] = useState<string | null>(null);
- // Alerts that were unread when Recibidos was opened keep their dot during this visit.
- const [fresh, setFresh] = useState<string[]>([]);
- const marking = useRef(false);
  const state = query.data;
- const unread = state?.alerts.filter(alert => !alert.read) ?? [];
- const unreadKey = unread.map(alert => alert.id).join(',');
- useEffect(() => {
-  if (tab !== 'recibidos' || !unreadKey || marking.current) return;
-  marking.current = true;
-  const ids = unreadKey.split(',');
-  setFresh(previous => [...new Set([...previous, ...ids])]);
-  readFn().then(() => {
-   queryClient.setQueryData<AlertsState>(['alerts'], current => current && { ...current, alerts: current.alerts.map(alert => ({ ...alert, read: true })) });
-   return queryClient.invalidateQueries({ queryKey: ['alerts-unread'] });
-  }).catch(() => undefined).finally(() => { marking.current = false; });
- }, [tab, unreadKey, readFn, queryClient]);
+ const conversations = (threads.data ?? []).filter(conversation => conversation.messages.length > 0);
+ const unread = conversations.some(conversation => conversation.unread);
+ const opened = open ? conversations.find(conversation => conversation.id === open) : undefined;
 
  async function act(kind: string, action: () => Promise<AlertsState>, done?: string): Promise<boolean> {
   setBusy(kind);
-  try { queryClient.setQueryData(['alerts'], await action()); void queryClient.invalidateQueries({ queryKey: ['alerts-unread'] }); if (done) toast.success(done); return true; }
+  try { queryClient.setQueryData(['alerts'], await action()); void queryClient.invalidateQueries({ queryKey: CONVERSATIONS }); void queryClient.invalidateQueries({ queryKey: ['alerts-unread'] }); if (done) toast.success(done); return true; }
   catch (e) { toast.error((e as Error).message); return false; }
   finally { setBusy(null); }
  }
@@ -124,20 +157,27 @@ export function AlertsView() {
   finally { setBusy(null); }
  }
 
+ if (opened) return <AlertThread key={opened.id} conversation={opened}/>;
  const tabs = <div className="alerts-tabs" role="tablist" aria-label="Avisos">
-  <Link to="/avisos" role="tab" aria-selected={tab === 'recibidos'}>Recibidos{tab !== 'recibidos' && unread.length > 0 && <span className="alerts-tab-dot" role="img" aria-label="Hay avisos sin leer"/>}</Link>
+  <Link to="/avisos" role="tab" aria-selected={tab === 'recibidos'}>Recibidos{tab !== 'recibidos' && unread && <span className="alerts-tab-dot" role="img" aria-label="Hay avisos sin leer"/>}</Link>
   <Link to="/avisos" search={{ tab: 'reglas' }} role="tab" aria-selected={tab === 'reglas'}>Reglas</Link>
  </div>;
+ const pending = tab === 'recibidos' ? threads.isPending : query.isPending;
  return <div className="w-full overflow-y-auto"><div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
   <h1 className="text-2xl font-semibold">Avisos</h1>
   <p className="mt-1 text-sm text-muted-foreground">Dime qué te has propuesto y te aviso de cómo vas, con tus propios datos.</p>
   <div className="mt-5">{tabs}</div>
-  {query.isPending ? <div className="mt-6 space-y-4" role="status" aria-label="Cargando avisos"><Skeleton className="h-40 w-full rounded-2xl"/><Skeleton className="h-40 w-full rounded-2xl"/></div>
-  : !state ? <div className="mt-6"><p role="alert">{query.error?.message ?? 'No se han podido cargar tus avisos.'}</p><Button className="mt-4" onClick={() => query.refetch()}>Reintentar</Button></div>
-  : tab === 'recibidos' ? <section className="mt-6 space-y-4" aria-label="Avisos recibidos">
-   {state.alerts.length === 0 && <div className="alert-card text-sm text-muted-foreground">Todavía no tienes avisos. {state.rules.length ? 'Pulsa «Comprobar ahora» en una regla para recibir el primero.' : 'Crea tu primera regla para empezar.'} <Link to="/avisos" search={{ tab: 'reglas' }} className="font-medium text-primary underline underline-offset-2">Ir a Reglas</Link></div>}
-   {state.alerts.map(alert => <AlertCard key={alert.id} createdAt={alert.createdAt} result={alert.result} fresh={fresh.includes(alert.id)}/>)}
+  {pending ? <div className="mt-6 space-y-4" role="status" aria-label="Cargando avisos"><Skeleton className="h-20 w-full rounded-2xl"/><Skeleton className="h-20 w-full rounded-2xl"/></div>
+  : tab === 'recibidos' ? <section className="mt-6" aria-label="Avisos recibidos">
+   {threads.isError && !threads.data ? <div><p role="alert">No se han podido cargar tus avisos.</p><Button className="mt-4" onClick={() => threads.refetch()}>Reintentar</Button></div>
+   : conversations.length === 0 ? <div className="alert-card text-sm text-muted-foreground">Todavía no tienes avisos. {state?.rules.length ? 'Pulsa «Comprobar ahora» en una regla para recibir el primero.' : 'Crea tu primera regla para empezar.'} <Link to="/avisos" search={{ tab: 'reglas' }} className="font-medium text-primary underline underline-offset-2">Ir a Reglas</Link></div>
+   : <ul className="alert-threads">{conversations.map(conversation => { const last = conversation.messages.at(-1); return <li key={conversation.id}>
+     <Link to="/avisos" search={{ aviso: conversation.id }} className="alert-thread" data-unread={conversation.unread === true}>
+      <span className="alert-thread-main"><span className="alert-thread-title">{conversation.title}</span><span className="alert-thread-last">{last?.role === 'user' ? 'Tú: ' : ''}{preview(last)}</span></span>
+      <span className="alert-thread-side">{conversation.updatedAt && <time dateTime={conversation.updatedAt}>{lastAt.format(new Date(conversation.updatedAt))}</time>}{conversation.unread && <span className="alert-new" role="img" aria-label="Sin leer"/>}</span>
+     </Link></li>; })}</ul>}
   </section>
+  : !state ? <div className="mt-6"><p role="alert">{query.error?.message ?? 'No se han podido cargar tus avisos.'}</p><Button className="mt-4" onClick={() => query.refetch()}>Reintentar</Button></div>
   : <section className="mt-6" aria-label="Reglas">
    <form className="rule-composer" onSubmit={event => { event.preventDefault(); void interpret(); }}>
     <textarea aria-label="Escribe una regla" rows={2} maxLength={500} placeholder={`${EXAMPLE}…`} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void interpret(); } }}/>

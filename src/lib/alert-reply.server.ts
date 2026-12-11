@@ -1,0 +1,58 @@
+import { alertBody, amount, replyStep, slotTime, templateIntro, type AlertState } from './alert-chat';
+import { alertMessage, latestState, postMessages, readRule, ruleResult, type NewMessage } from './alerts.server';
+import { ruleTitle } from './alerts';
+import { madridDate } from './calendar-events';
+import { actionText, OPEN_STATUSES, type ChatAction } from './chat-action';
+import { weekStart } from './goals';
+import { sources } from './goals.server';
+import type { Db } from './sync/types';
+
+const SESSION_TITLE = 'Entreno';
+
+/**
+ * A reply in an alert conversation. It can only draft the proposed sessions as Calendar events (each one is created
+ * only when its draft is confirmed, through the chat's own event path), change or drop gaps with the same gap rules,
+ * or change the target for this week after a yes. The user's message is saved together with the answer.
+ */
+export async function replyToAlert(db: Db, userId: string, input: { conversationId: string; message: string; messageId: string }, now = new Date()): Promise<void> {
+ const { data: conversation } = await db.from('conversations').select('id,rule_id').eq('id', input.conversationId).eq('user_id', userId).eq('kind', 'aviso').maybeSingle();
+ if (!conversation?.rule_id) throw new Error('No se ha encontrado la conversación de este aviso.');
+ const [{ rule }, state] = await Promise.all([readRule(db, userId, conversation.rule_id), latestState(db, conversation.id)]);
+ if (!state) throw new Error('Todavía no hay ningún aviso en esta conversación. Pulsa «Comprobar ahora» en la regla.');
+ const { readReply } = await import('./alert-text.server');
+ const step = replyStep(state, await readReply(input.message, state), weekStart(madridDate(now)));
+ const say = (content: string, next: AlertState): NewMessage => ({ role: 'assistant', content, metadata: { alert: next } });
+ const settled: AlertState = { ...state, pending: null, pendingTarget: null };
+ let answers: NewMessage[];
+ if (step.kind === 'text') answers = [say(step.text, settled)];
+ else if (step.kind === 'askTarget') {
+  answers = [say(`¿Cambio el objetivo solo para esta semana a ${amount(rule.metric, step.target)}? Tu regla seguirá siendo «${ruleTitle(rule)}».`, { ...state, pending: 'target', pendingTarget: step.target })];
+ } else if (step.kind === 'drafts') {
+  const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', conversation.id).in('answer_metadata->action->>status', [...OPEN_STATUSES]);
+  const proposals = state.result.metric === 'entrenos' ? state.result.proposals : [];
+  if (count) answers = [say('Ya tienes los borradores más arriba. Guarda o descarta cada uno antes de pedirme otros.', settled)];
+  else {
+   const { draftCalendars } = await import('./event-draft.server');
+   const found = await draftCalendars(db, userId);
+   if ('problem' in found) answers = [say(found.problem, state)];
+   else {
+    const drafts = proposals.map((item): NewMessage => {
+     const day = madridDate(new Date(item.start));
+     const action: ChatAction = { type: 'event', status: 'pending', draft: {
+      title: SESSION_TITLE, date: day, endDate: day, allDay: false, start: slotTime(item.start), end: slotTime(item.end), endProposed: false, timeMissing: false, part: null,
+      location: null, description: null, people: [], calendars: found.calendars, calendarId: found.calendars.length === 1 ? found.calendars[0]?.id ?? null : null,
+     } };
+     return { role: 'assistant', content: actionText(action), metadata: { action } };
+    });
+    answers = [say(`Aquí ${drafts.length === 1 ? 'tienes el borrador' : `tienes un borrador por cada entreno (${drafts.length})`}. No se crea nada en tu calendario hasta que pulses Guardar${drafts.length === 1 ? '' : ' en cada uno'}; puedes editarlo o descartarlo.`, settled), ...drafts];
+   }
+  }
+ } else {
+  const changes = step.kind === 'change' ? { weekTarget: state.weekTarget, skipDays: step.skipDays, blocked: step.blocked } : { weekTarget: step.target === rule.settings.target ? null : step.target, skipDays: state.skipDays, blocked: state.blocked };
+  const result = await ruleResult(db, userId, rule, now, await sources(db, userId), changes);
+  const answer = alertMessage(templateIntro(result), result, state.week, changes);
+  if (step.kind === 'change') answers = [{ role: 'assistant', content: [step.note, alertBody(result) || templateIntro(result)].join('\n\n'), metadata: { alert: (answer.metadata as { alert: AlertState }).alert } }];
+  else answers = [{ ...answer, content: `Hecho: solo esta semana, el objetivo es de ${amount(rule.metric, step.target)}. Tu regla sigue siendo «${ruleTitle(rule)}».\n\n${answer.content}` }];
+ }
+ await postMessages(db, userId, conversation.id, [{ id: input.messageId, role: 'user', content: input.message }, ...answers], false);
+}

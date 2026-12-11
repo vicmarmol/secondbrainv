@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { ruleInputSchema } from './alerts';
 
-// «Avisos»: rules and alerts of the signed-in user. Every figure is computed on the server from their own stored data.
+// «Avisos»: rules and alert conversations of the signed-in user. Every figure is computed on the server from their own stored data.
 const id = z.object({ id: z.string().uuid() });
 export const getAlerts = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
@@ -40,9 +40,10 @@ export const checkAlertRule = createServerFn({ method: 'POST' }).middleware([req
  await checkRule(context.supabase, context.userId, data.id);
  return alertsState(context.supabase, context.userId);
 });
-export const readAlerts = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+/** A reply written in the conversation of an alert; it is saved with its answer. */
+export const replyToAlert = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ conversationId: z.string().uuid(), message: z.string().trim().min(1).max(2000), messageId: z.string().uuid() })).handler(async ({ context, data }) => {
  const { requireAppAccess } = await import('./billing.server'); await requireAppAccess(context.supabase);
- const { markAlertsRead } = await import('./alerts.server');
- await markAlertsRead(context.supabase, context.userId);
+ const { replyToAlert: reply } = await import('./alert-reply.server');
+ await reply(context.supabase, context.userId, data);
  return { ok: true };
 });

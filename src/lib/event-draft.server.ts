@@ -24,6 +24,16 @@ async function calendarConnection(db: Db, userId: string) {
  const { data } = await db.from('connections').select('id,status,needs_reauth').eq('user_id', userId).eq('source', 'calendar').maybeSingle();
  return data && data.status === 'conectado' ? data : null;
 }
+/** Calendars a draft written by the app itself (not read from a message) can offer, or why no event can be drafted. */
+export async function draftCalendars(db: Db, userId: string): Promise<{ calendars: { id: string; label: string }[] } | { problem: string }> {
+ const connection = await calendarConnection(db, userId);
+ if (!connection) return { problem: 'Google Calendar no está conectado. Conéctalo en Conexiones. No se ha creado nada.' };
+ if (connection.needs_reauth) return { problem: 'Tu acceso a Google Calendar necesita renovarse. Pulsa «Reautorizar» en Conexiones. No se ha creado nada.' };
+ let calendars;
+ try { calendars = await writableCalendars(db, userId, connection.id); }
+ catch (error) { return { problem: `${error instanceof CalendarError || error instanceof EventWriteError ? error.message : 'No se han podido leer tus calendarios.'} No se ha creado nada.` }; }
+ return calendars.length ? { calendars } : { problem: 'Ninguno de los calendarios que tienes seleccionados admite crear eventos: son de solo lectura. Elige uno propio en Conexiones → Google Calendar → Editar. No se ha creado nada.' };
+}
 /** Attendees of every indexed event, to find the address of someone the user names. */
 async function indexedAttendees(db: Db, userId: string): Promise<EventDetails['attendees'][]> {
  const lists: EventDetails['attendees'][] = [];

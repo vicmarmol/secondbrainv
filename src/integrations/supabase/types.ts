@@ -254,6 +254,7 @@ export type Database = {
           id: string
           is_sample: boolean
           kind: string
+          rule_id: string | null
           title: string
           unread: boolean
           updated_at: string
@@ -266,6 +267,7 @@ export type Database = {
           id?: string
           is_sample?: boolean
           kind?: string
+          rule_id?: string | null
           title: string
           unread?: boolean
           updated_at?: string
@@ -277,12 +279,21 @@ export type Database = {
           id?: string
           is_sample?: boolean
           kind?: string
+          rule_id?: string | null
           title?: string
           unread?: boolean
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "conversations_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "alert_rules"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       document_chunks: {
         Row: {

@@ -91,6 +91,15 @@ function sessionStart(slots: FreeSlot[], after: number): number | null {
  return null;
 }
 
+/** Days (dates) and hours of this week the user said they cannot train: no session is proposed in them. */
+export interface TrainingAvoid { skipDays?: string[]; blocked?: { start: string; end: string }[] }
+/** The gaps left once the hours the user ruled out are taken away. */
+function without(slots: FreeSlot[], blocked: { start: number; end: number }[]): FreeSlot[] {
+ let left = slots;
+ for (const block of blocked) left = left.flatMap(slot => block.end <= slot.start || block.start >= slot.end ? [slot] : [{ ...slot, end: block.start, before: null }, { ...slot, start: block.end, after: null }].filter(part => part.end > part.start).map(part => ({ ...part, minutes: Math.round((part.end - part.start) / 60_000) })));
+ return left;
+}
+
 /**
  * Progress of the week, the same point of the week before, and where the remaining sessions fit: from now to Sunday,
  * inside the user's hours, one hour each and at most two a day counting the activities already done. Days without a
@@ -99,7 +108,7 @@ function sessionStart(slots: FreeSlot[], after: number): number | null {
  * `activities` are the stored Garmin activities (daily health data is never among them), by start instant and, when
  * known, end; gaps come from the Calendar free-time rule, so a proposal never overlaps an event or another proposal.
  */
-export function weeklyTraining(settings: GoalSettings, activities: (string | { start: string; end?: string | null })[], events: AgendaEvent[], now: Date, synced: { calendar: string | null; garmin: string | null; calendarStale?: boolean }): GoalResult {
+export function weeklyTraining(settings: GoalSettings, activities: (string | { start: string; end?: string | null })[], events: AgendaEvent[], now: Date, synced: { calendar: string | null; garmin: string | null; calendarStale?: boolean }, avoid: TrainingAvoid = {}): GoalResult {
  const today = madridDate(now), monday = weekStart(today), previousMonday = addDays(monday, -7);
  const finished = activities.map(item => typeof item === 'string' ? { start: Date.parse(item), end: NaN } : { start: Date.parse(item.start), end: Date.parse(item.end ?? '') })
   .filter(item => !Number.isNaN(item.start) && item.start <= now.getTime());
@@ -117,12 +126,13 @@ export function weeklyTraining(settings: GoalSettings, activities: (string | { s
  const previousFrom = madridInstant(previousMonday, 0);
  const previousByNow = starts.filter(start => start >= previousFrom && start <= previousNow).length;
  const remaining = Math.max(0, settings.target - done);
+ const blocked = (avoid.blocked ?? []).map(item => ({ start: Date.parse(item.start), end: Date.parse(item.end) })).filter(item => item.end > item.start);
  const open: { day: string; done: number; rested: number; slots: FreeSlot[]; picked: number[] }[] = [];
  for (let index = weekdayOf(today); index < 7; index++) {
   const day = addDays(monday, index);
   const window = index < 5 ? settings.weekdays : settings.weekend;
   const [free] = freeDays({ from: day, to: day }, { windows: [{ from: minutesOf(window.from), to: minutesOf(window.to) }], label: '', minutes: SESSION_MINUTES }, events, now);
-  open.push({ day, done: perDay.get(day) ?? 0, rested: (lastEnd.get(day) ?? -Infinity) + GAP_MS, slots: free?.slots ?? [], picked: [] });
+  open.push({ day, done: perDay.get(day) ?? 0, rested: (lastEnd.get(day) ?? -Infinity) + GAP_MS, slots: avoid.skipDays?.includes(day) ? [] : without(free?.slots ?? [], blocked), picked: [] });
  }
  let left = remaining;
  const place = (item: (typeof open)[number], after: number) => { const start = left > 0 ? sessionStart(item.slots, after) : null; if (start !== null) { item.picked.push(start); left--; } };
