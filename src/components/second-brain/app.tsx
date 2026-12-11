@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { HiloLogo } from './hilo-logo';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Brain, Plus, MessageSquare, Library, Plug, ChevronRight, Menu, X, ExternalLink, FileText, Pencil, Trash2, Check, Settings, CreditCard, LogOut, Bell } from 'lucide-react';
+import { Plus, MessageSquare, Library, Plug, ChevronRight, Menu, X, ExternalLink, FileText, Pencil, Trash2, Check, Settings, CreditCard, LogOut, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -226,7 +227,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  <div className="app-shell">
  {mobile && <div className="mobile-overlay" onClick={() => setMobile(false)}/>}
  <aside className={`sidebar ${mobile ? 'mobile-open' : ''}`}>
-  <Link to="/chat" className="brand" aria-label="Second Brain: abrir Chat" onClick={openLastChat}><span className="brand-mark"><Brain size={21}/></span>Second Brain</Link>
+  <Link to="/chat" className="brand" aria-label="Second Brain: abrir Chat" onClick={openLastChat}><HiloLogo height={32} decorative/></Link>
   <Button variant="ghost" className="new-chat" onClick={newChat} asChild={view !== 'chat'}>{view === 'chat' ? <><Plus/>Nueva conversación</> : <Link to="/chat"><Plus/>Nueva conversación</Link>}</Button>
   <nav aria-label="Navegación principal"><Button variant="ghost" className="nav-item" data-active={view === 'chat'} asChild><Link to="/chat" onClick={openLastChat}><MessageSquare/>Chat{view === 'chat' && <span className="nav-tail"/>}</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'alerts'} asChild><Link to="/avisos" onClick={() => setMobile(false)}><Bell/>Avisos{(unreadAlerts.data ?? 0) > 0 && <span className="nav-unread" role="img" aria-label="Hay avisos sin leer"/>}</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'library'} asChild><Link to="/biblioteca" onClick={() => setMobile(false)}><Library/>Biblioteca</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'connections'} asChild><Link to="/conexiones" onClick={() => setMobile(false)}><Plug/>Conexiones</Link></Button><Button variant="ghost" className="nav-item" data-active={view === 'settings'} asChild><Link to="/ajustes" onClick={() => setMobile(false)}><Settings/>Ajustes{isAdmin && !viewAs && !!approvals.data?.length && <span className="ml-auto text-xs font-semibold text-primary" aria-label={`${approvals.data.length} solicitudes pendientes`}>{approvals.data.length}</span>}</Link></Button></nav>
   <div className="history">

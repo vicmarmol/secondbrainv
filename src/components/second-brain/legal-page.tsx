@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
+import { HiloLogo } from './hilo-logo';
 import { Link } from '@tanstack/react-router';
-import { Brain } from 'lucide-react';
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
  return <div className="min-h-screen bg-background text-foreground">
   <header className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-6">
-   <Link to="/" className="flex items-center gap-2 font-semibold"><span className="brand-mark"><Brain size={21}/></span>Second Brain</Link>
+   <Link to="/" className="flex items-center gap-2 font-semibold"><HiloLogo height={32}/></Link>
    <Link to="/login" className="text-sm text-primary underline-offset-4 hover:underline">Iniciar sesión</Link>
   </header>
   <main className="mx-auto max-w-3xl px-6 py-10 sm:py-14">

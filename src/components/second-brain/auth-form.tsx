@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { HiloLogo } from './hilo-logo';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Brain } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,7 +55,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
  }
  return <main className="flex min-h-screen items-center justify-center bg-background p-6">
   <div className="w-full max-w-sm">
-   <div className="mb-8 flex items-center justify-center gap-2 font-semibold"><span className="brand-mark"><Brain size={21}/></span>Second Brain</div>
+   <div className="mb-8 flex items-center justify-center gap-2 font-semibold"><HiloLogo height={32}/></div>
    <div className={signup ? 'registration-card' : undefined}>
    <h1 className="text-center text-2xl font-semibold">{signup ? 'Crea tu cuenta' : 'Inicia sesión'}</h1>
    {!signup && <p className="mt-1 text-center text-sm text-muted-foreground">Vuelve a tu espacio personal.</p>}

@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
-import { ArrowUp, Brain } from 'lucide-react';
+import { HiloLogo } from './hilo-logo';
+import { ArrowUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ChatAction } from '@/lib/chat-action';
 import type { Citation, Message } from '@/types/second-brain';
@@ -16,7 +17,7 @@ export function ChatThread({ messages, pending, pendingLabel = 'Buscando en tus 
   {messages.map(m => m.role === 'user' ? <div key={m.id} className="user-message">{m.content}</div>
    : m.action ? <ActionMessage key={m.id} message={m} action={m.action} onResult={action => onAction(m.id, action)}/>
    : <AssistantMessage key={m.id} message={m} animate={animatedIds.includes(m.id)} onCitation={onCitation} onFeedback={value => onFeedback(m.id, value)}/>)}
-  {pending && <div className="assistant-message" role="status"><div className="assistant-heading"><Brain size={19} className="text-primary"/>{pendingLabel}</div><AssistantMarkdown content={partial}/><div className="loading-dots"><span/><span/><span/></div></div>}
+  {pending && <div className="assistant-message" role="status"><div className="assistant-heading"><HiloLogo variant="mark" size={19} decorative/>{pendingLabel}</div><AssistantMarkdown content={partial}/><div className="loading-dots"><span/><span/><span/></div></div>}
  </div>;
 }
 
