@@ -108,18 +108,17 @@ export type AlertResult = z.infer<typeof alertResultSchema>;
 export type TrainingAlert = z.infer<typeof trainingAlertSchema>;
 export type StepsAlert = z.infer<typeof stepsAlertSchema>;
 
+/** What should be done by today: the target times the days of the week gone by, counting today, over 7, rounded down. */
+export const expectedByToday = (target: number, today: number) => Math.floor(target * (today + 1) / 7);
 /**
- * On pace: what is done reaches the even pace of the target over the days already finished (today still has time).
- * Whole units (sessions) round that pace down, so 3 of 6 on a Friday is on pace and 2 is behind.
+ * On pace: what is done reaches the pace expected today. The one rule behind the headline, the chip, sessions and
+ * steps, and whether gaps or a walk are proposed: on a Friday with a target of 3, 1 done is behind and 2 is on pace.
  */
-export function onPace(target: number, done: number, today: number, whole: boolean): boolean {
- const expected = target * today / 7;
- return done >= target || done >= (whole ? Math.floor(expected) : expected);
-}
+export const onPace = (target: number, done: number, today: number) => done >= target || done >= expectedByToday(target, today);
 
 /** The training alert: the shared weekly calculation, with no proposed gaps when the week is on pace. */
 export function trainingAlert(title: string, result: GoalResult, garminStale = false): TrainingAlert {
- const pace = onPace(result.target, result.done, result.today, true);
+ const pace = onPace(result.target, result.done, result.today);
  return { ...result, metric: 'entrenos', title, onPace: pace, garminStale, proposals: pace ? [] : result.proposals, unplaced: pace ? 0 : result.unplaced };
 }
 
@@ -132,7 +131,7 @@ export function stepsAlert(title: string, settings: StepsSettings, rows: { day: 
  // Garmin gives one total a day: the same weekday of last week counts by the part of the day gone by.
  const previousByNow = days.reduce((sum, item, index) => sum + (index < today ? item.previous : index === today ? Math.round(item.previous * madridMinutes(now) / 1440) : 0), 0);
  const remaining = Math.max(0, settings.target - done), daysLeft = 7 - today;
- return { metric: 'pasos', title, onPace: onPace(settings.target, done, today, false), ranAt: now.toISOString(), target: settings.target, done, remaining, previousByNow, previousTotal, days, today, daysLeft, perDay: Math.ceil(remaining / daysLeft / 100) * 100, garminSyncedAt, garminStale, walk: null, calendarStale: false };
+ return { metric: 'pasos', title, onPace: onPace(settings.target, done, today), ranAt: now.toISOString(), target: settings.target, done, remaining, previousByNow, previousTotal, days, today, daysLeft, perDay: Math.ceil(remaining / daysLeft / 100) * 100, garminSyncedAt, garminStale, walk: null, calendarStale: false };
 }
 
 /** What the model read in the sentence; the code decides what it means. */

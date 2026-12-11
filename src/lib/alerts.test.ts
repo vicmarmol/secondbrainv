@@ -28,15 +28,19 @@ describe('rule drafts', () => {
 });
 
 describe('alerts', () => {
- it('is on pace with the even pace of the finished days, rounding sessions down', () => {
-  expect(onPace(6, 3, 4, true)).toBe(true);
-  expect(onPace(6, 2, 4, true)).toBe(false);
-  expect(onPace(70000, 39999, 4, false)).toBe(false);
-  expect(onPace(70000, 40000, 4, false)).toBe(true);
+ it('is on pace when what is done reaches target × days gone by counting today ÷ 7, rounded down', () => {
+  // Friday is the fifth day: 3 × 5 ÷ 7 rounds down to 2.
+  expect(onPace(3, 1, 4)).toBe(false);
+  expect(onPace(3, 2, 4)).toBe(true);
+  expect(onPace(6, 4, 4)).toBe(true);
+  expect(onPace(6, 3, 4)).toBe(false);
+  expect(onPace(70000, 49999, 4)).toBe(false);
+  expect(onPace(70000, 50000, 4)).toBe(true);
+  expect(onPace(3, 0, 0)).toBe(true);
  });
  it('proposes no gaps when training is on pace and lists them when it is behind', () => {
   const run = (done: string[]) => trainingAlert('6 entrenos por semana', weeklyTraining(DEFAULT_GOAL_SETTINGS, done, [], friday, { calendar: null, garmin: null }));
-  const ahead = run(['2026-12-07T07:00:00Z', '2026-12-08T07:00:00Z', '2026-12-09T07:00:00Z']);
+  const ahead = run(['2026-12-07T07:00:00Z', '2026-12-08T07:00:00Z', '2026-12-09T07:00:00Z', '2026-12-10T07:00:00Z']);
   expect(ahead.onPace).toBe(true); expect(ahead.proposals).toEqual([]); expect(alertNotes(ahead)).toBe('');
   const behind = run(['2026-12-07T07:00:00Z']);
   expect(behind.onPace).toBe(false); expect(behind.proposals.length).toBe(5);

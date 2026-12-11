@@ -160,3 +160,4 @@
 - [x] Bandeja única sin pestañas, crear un aviso conversando, cabecera con «Comprobar ahora» y menú ⋯, comprobación en un solo mensaje (titular, frase, gráfico con marca de hoy, borrador preparado), semanas plegadas y un solo borrador activo (Sustituido / Creado ✓ / Caducado).
 - [x] Comprobado con la cuenta del titular: crear y eliminar «3 salidas en bici por semana», «Comprobar ahora» en los dos avisos, «el domingo a las 11 no puedo», escritorio/móvil y claro/oscuro; sin confirmar borradores y conversaciones vaciadas.
 - [ ] No visto en la app: semanas anteriores plegadas, «Caducado» y «Creado ✓» (cubiertos por pruebas de reglas; confirmar un borrador lo hará el titular).
+- [x] Estado «a ritmo» con los días contando hoy, peticiones libres de entrenos (número, días, hora), contexto del hilo y pregunta concreta en lugar de «Aquí solo puedo…»; comprobado con la cuenta del titular en «3 entrenos por semana» sin confirmar borradores.

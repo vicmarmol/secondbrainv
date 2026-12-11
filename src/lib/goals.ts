@@ -162,6 +162,80 @@ export function firstGap(hours: Pick<GoalSettings, 'weekdays' | 'weekend'>, even
  return null;
 }
 
+/** A session (or walk) the user asked for: on a day, optionally at a time; without a day, the first free gap of the week. */
+export interface SessionRequest { date: string | null; time: string | null }
+/** Requests can name a day from today up to a week ahead. */
+export const REQUEST_DAYS = 8;
+/**
+ * Where the sessions a user asked for fit, with the gap rules of every proposal: inside the hours given, Calendar's
+ * free-time rule, at most MAX_PER_DAY a day counting the activities done, MIN_GAP_MINUTES apart, never in a day or hour
+ * ruled out. A day asked for gets its first free gap (or the hour said, when that hour is free); a day with no gap is
+ * said in `notes` and the nearest day with one is used; requests without a day take the first free gaps up to Sunday,
+ * one per day before a second one.
+ */
+export function requestedSessions(hours: Pick<GoalSettings, 'weekdays' | 'weekend'>, activities: { start: string; end?: string | null }[], events: AgendaEvent[], now: Date, requests: SessionRequest[], minutes: number, avoid: TrainingAvoid = {}): { placed: { day: string; start: string; end: string }[]; notes: string[]; unplaced: number } {
+ const today = madridDate(now), sunday = addDays(weekStart(today), 6), length = minutes * 60_000;
+ const blocked = (avoid.blocked ?? []).map(item => ({ start: Date.parse(item.start), end: Date.parse(item.end) })).filter(item => item.end > item.start);
+ const perDay = new Map<string, number>(), lastEnd = new Map<string, number>();
+ for (const item of activities) {
+  const start = Date.parse(item.start), end = Date.parse(item.end ?? '');
+  if (Number.isNaN(start) || start > now.getTime()) continue;
+  const day = madridDate(new Date(start));
+  perDay.set(day, (perDay.get(day) ?? 0) + 1);
+  lastEnd.set(day, Math.max(lastEnd.get(day) ?? -Infinity, Number.isNaN(end) ? start : Math.max(start, end)));
+ }
+ const days = Array.from({ length: REQUEST_DAYS }, (_, index) => {
+  const day = addDays(today, index), window = weekdayOf(day) < 5 ? hours.weekdays : hours.weekend;
+  const slots = (from: number, to: number) => avoid.skipDays?.includes(day) ? [] : without(freeDays({ from: day, to: day }, { windows: [{ from, to }], label: '', minutes }, events, now)[0]?.slots ?? [], blocked);
+  return { day, done: perDay.get(day) ?? 0, rested: (lastEnd.get(day) ?? -Infinity) + GAP_MS, slots: slots(minutesOf(window.from), minutesOf(window.to)), whole: slots(0, 24 * 60), picked: [] as number[] };
+ });
+ type Day = (typeof days)[number];
+ const name = (item: Day) => WEEKDAY_NAMES[weekdayOf(item.day)] ?? item.day;
+ const room = (item: Day) => item.done + item.picked.length < MAX_PER_DAY;
+ const clash = (item: Day, start: number) => item.picked.find(other => start < other + length + GAP_MS && other < start + length + GAP_MS);
+ const first = (item: Day): number | null => {
+  if (!room(item)) return null;
+  let after = item.rested;
+  for (let tries = 0; tries <= MAX_PER_DAY; tries++) {
+   const start = sessionStart(item.slots, after, length);
+   if (start === null) return null;
+   const other = clash(item, start);
+   if (other === undefined) return start;
+   after = other + length + GAP_MS;
+  }
+  return null;
+ };
+ const notes: string[] = [];
+ let unplaced = 0;
+ for (const request of requests.filter(item => item.date)) {
+  const at = days.findIndex(item => item.day === request.date), day = days[at];
+  if (!day) { notes.push('Solo puedo buscar huecos de hoy a dentro de una semana.'); unplaced++; continue; }
+  if (request.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(request.time)) {
+   const start = madridInstant(day.day, minutesOf(request.time));
+   if (room(day) && start >= now.getTime() && start >= day.rested && clash(day, start) === undefined && day.whole.some(slot => slot.start <= start && start + length <= slot.end)) { day.picked.push(start); continue; }
+   notes.push(`El ${name(day)} a las ${request.time.replace(/^0/, '')} no está libre.`);
+  }
+  let start = first(day), used = day;
+  if (start === null) {
+   const near = days.map((item, index) => ({ item, far: Math.abs(index - at), later: index > at })).filter(other => other.far > 0).sort((a, b) => a.far - b.far || Number(b.later) - Number(a.later));
+   for (const other of near) { start = first(other.item); if (start !== null) { used = other.item; break; } }
+   if (start === null) { notes.push(`No he encontrado hueco libre el ${name(day)} ni en los días cercanos.`); unplaced++; continue; }
+   notes.push(`El ${name(day)} no tiene hueco libre dentro de tus franjas: te propongo el ${name(used)}, que es el más cercano.`);
+  }
+  used.picked.push(start);
+ }
+ const week = days.filter(item => item.day <= sunday);
+ let missing = 0;
+ for (const _request of requests.filter(item => !item.date)) {
+  const day = week.find(item => item.done + item.picked.length === 0 && first(item) !== null) ?? week.find(item => first(item) !== null);
+  const start = day ? first(day) : null;
+  if (day && start !== null) day.picked.push(start); else missing++;
+ }
+ if (missing) { notes.push(`${missing === 1 ? 'Uno no cabe' : `${missing} no caben`} de aquí al domingo dentro de tus franjas.`); unplaced += missing; }
+ const placed = days.flatMap(item => item.picked.map(start => ({ day: item.day, start: new Date(start).toISOString(), end: new Date(start + length).toISOString() }))).sort((a, b) => a.start.localeCompare(b.start));
+ return { placed, notes, unplaced };
+}
+
 const longDay = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long' });
 const slotDay = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' });
 const slotClock = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false });

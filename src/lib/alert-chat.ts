@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { TIME_ZONE, madridDate } from './calendar-events';
 import { addDays } from './chat-agenda';
-import { alertResultSchema, formatNumber, ruleInputSchema, type AlertResult, type Metric, type RuleInput } from './alerts';
+import { alertResultSchema, expectedByToday, formatNumber, ruleInputSchema, type AlertResult, type Metric, type RuleInput } from './alerts';
 import { isOpen, type ChatAction } from './chat-action';
 import { madridInstant } from './chat-free';
 import type { ChatVisual } from './chat-visual';
 import { MAX_DRAFT_EVENTS } from './event-draft';
-import { WALK_MINUTES, WEEKDAY_NAMES, weekStart } from './goals';
+import { WALK_MINUTES, WEEKDAY_NAMES, weekStart, weekdayOf, type SessionRequest } from './goals';
 
 /**
  * An alert is a message of Second Brain in the conversation of its rule, shown with the chat's own components. The
@@ -66,16 +66,13 @@ export function alertVisual(result: AlertResult): ChatVisual {
 }
 
 const compared = (result: AlertResult) => { const gap = result.done - result.previousByNow; return gap === 0 ? 'vas igual' : `vas ${amount(result.metric, Math.abs(gap)).replace(/ (entrenos?|pasos)$/, '')} por ${gap > 0 ? 'delante' : 'detrás'}`; };
-/** How far behind the even pace of the target the week is, in whole sessions or steps; 0 when on pace. */
-export function behindBy(result: AlertResult): number {
- const expected = result.target * result.today / 7;
- return Math.max(0, result.metric === 'entrenos' ? Math.floor(expected) - result.done : Math.ceil(expected - result.done));
-}
-/** The bold first line of every check, always worked out here: «Vas 2 entrenos por detrás», «Vas a ritmo, 4 de 6». */
+/** How far behind the pace expected today the week is, in sessions or steps; 0 when on pace. */
+export const behindBy = (result: AlertResult) => Math.max(0, expectedByToday(result.target, result.today) - result.done);
+/** The bold first line of every check, always worked out here: «Vas por detrás, 1 de 3», «Vas a ritmo, 4 de 6». */
 export function headline(result: AlertResult): string {
  const progress = `${formatNumber(result.done)} de ${formatNumber(result.target)}`;
  if (result.done >= result.target) return `Objetivo cumplido, ${progress}`;
- return result.onPace ? `Vas a ritmo, ${progress}` : `Vas ${amount(result.metric, behindBy(result))} por detrás`;
+ return `${result.onPace ? 'Vas a ritmo' : 'Vas por detrás'}, ${progress}`;
 }
 /** The figures a model may use to word the lines under the headline, already written the way they must appear. */
 export function alertFacts(result: AlertResult) {
@@ -104,7 +101,11 @@ export function introIsFaithful(text: string, result: AlertResult): boolean {
  const clean = text.trim();
  if (clean.length < 20 || clean.length > 320 || /[?¿%*]/.test(clean) || /\n\s*[-•\d]/.test(clean)) return false;
  if (/^(hoy es|ya es|es) (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|^hoy es\b/.test(plain(clean))) return false;
- if (clean.split(/[.!…]+(?:\s|$)/).filter(part => part.trim()).length > 3) return false;
+ const sentences = plain(clean).split(/[.!…;:]+(?:\s|$)/).filter(part => part.trim());
+ if (sentences.length > 4) return false;
+ // It cannot contradict the state worked out in code; «por detrás/delante» is fine only when comparing with last week.
+ const against = result.onPace ? /por detras|recuper|ponerte al dia|retras|apretar|vas tarde/ : /a ritmo|buen ritmo|sigue asi|vas bien|bien encaminad|por delante|objetivo cumplido|enhorabuena/;
+ if (sentences.some(part => against.test(part) && !(/por (detras|delante)/.test(part) && /semana pasada/.test(part) && !against.test(part.replace(/por (detras|delante)/g, ''))))) return false;
  const allowed = new Set([result.done, result.target, result.remaining, result.previousByNow, Math.abs(result.done - result.previousByNow), 7 - result.today, behindBy(result)]);
  for (const match of clean.matchAll(/\d+(?:\.\d{3})*(,\d+)?/g)) if (match[1] || !allowed.has(Number(match[0].replace(/\./g, '')))) return false;
  const words = plain(clean).split(/[^a-z]+/);
@@ -187,7 +188,23 @@ export const overlapsAny = (item: { start: string; end: string }, taken: { start
 const ruleChangeSchema = z.object({ target: z.number(), days: z.array(z.number()), time: z.string(), weekdaysFrom: z.string(), weekdaysTo: z.string(), weekendFrom: z.string(), weekendTo: z.string() });
 export type RuleChange = z.infer<typeof ruleChangeSchema>;
 export const NO_RULE_CHANGE: RuleChange = { target: 0, days: [], time: '', weekdaysFrom: '', weekdaysTo: '', weekendFrom: '', weekendTo: '' };
-export const replyIntentSchema = z.object({ intent: z.enum(['anadir', 'cambiar', 'objetivo', 'regla', 'si', 'no', 'otra']), days: z.array(z.number()), slots: z.array(z.number()), target: z.number(), rule: ruleChangeSchema });
+/** A day the user asked a session for: `offset` days from today (0 today, 1 tomorrow…) or a named `weekday` (0 = Monday); the other is -1. */
+const askedDay = z.object({ offset: z.number(), weekday: z.number(), time: z.string() });
+export const replyIntentSchema = z.object({ intent: z.enum(['anadir', 'cambiar', 'objetivo', 'regla', 'aclarar', 'si', 'no', 'otra']), days: z.array(z.number()), slots: z.array(z.number()), target: z.number(), rule: ruleChangeSchema, count: z.number(), asked: z.array(askedDay) });
+/** Sessions asked for in one reply, at most. */
+export const MAX_REQUESTED = 7;
+/**
+ * The sessions a reply asks for, as dates in Spain: each day named (relative or by weekday, the next one from today)
+ * and, up to the number said, further ones without a day. Empty when the reply names neither days nor a number.
+ */
+export function requestsOf(reply: Pick<ReplyIntent, 'count' | 'asked'>, today: string): SessionRequest[] {
+ const dated = reply.asked.flatMap(item => {
+  const ahead = Number.isInteger(item.offset) && item.offset >= 0 ? item.offset : Number.isInteger(item.weekday) && item.weekday >= 0 && item.weekday <= 6 ? (item.weekday - weekdayOf(today) + 7) % 7 : null;
+  return ahead === null ? [] : [{ date: addDays(today, ahead), time: clockOk(item.time) ? item.time : null }];
+ });
+ const extra = Math.max(0, Math.round(reply.count) - dated.length);
+ return [...dated, ...Array.from({ length: extra }, () => ({ date: null, time: null }))].slice(0, MAX_REQUESTED);
+}
 export type ReplyIntent = z.infer<typeof replyIntentSchema>;
 export type ReplyStep =
  | { kind: 'drafts' }
@@ -195,10 +212,13 @@ export type ReplyStep =
  | { kind: 'askTarget'; target: number }
  | { kind: 'setTarget'; target: number }
  | { kind: 'rule'; rule: RuleInput }
+ | { kind: 'request'; requests: SessionRequest[] }
  | { kind: 'text'; text: string };
 
 export const onlyHere = (metric: Metric) => `Aquí solo puedo ${metric === 'entrenos' ? 'añadir los entrenos a tu calendario, cambiar o quitar huecos,' : 'bloquear un paseo en tu calendario,'} ajustar el objetivo solo para esta semana o cambiar el aviso. Para cualquier otra cosa, pregúntame en el [Chat](/chat).`;
-const clockOk = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+/** Asked instead of «Aquí solo puedo…» when a reply is about this alert but cannot be acted on as written. */
+export const clarifyQuestion = (metric: Metric) => metric === 'entrenos' ? '¿Qué días te vienen bien para entrenar? Dime también cuántos entrenos quieres añadir.' : '¿Qué día te viene bien para el paseo?';
+function clockOk(value: string) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(value); }
 /** The rule with what the user asked to change applied; null when the result would not be a valid rule. Nothing is saved here. */
 export function changedRule(rule: RuleInput, change: RuleChange): RuleInput | null {
  const days = [...new Set(change.days.filter(day => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b);
@@ -217,12 +237,15 @@ const TARGET_LIMITS: Record<Metric, [number, number]> = { entrenos: [1, 21], pas
 /**
  * The only things a reply can do in an alert conversation: (a) draft the proposed sessions (or the walk of a steps
  * rule) as one Calendar event draft, (b) change or drop gaps, (c) change the target for this week only, after a yes,
- * (d) propose a change to the alert itself, saved only from its configuration card. Anything else is sent to the chat.
+ * (d) propose a change to the alert itself, saved only from its configuration card, (e) ask for sessions on given days
+ * or a number of them, with no earlier proposal. Something about the alert that cannot be acted on gets a concrete
+ * question; only what has nothing to do with it is sent to the chat.
  */
-export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: string, rule?: RuleInput): ReplyStep {
+export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: string, rule?: RuleInput, today = addDays(currentWeek, state.result.today)): ReplyStep {
  const { result } = state, metric = result.metric;
  const intent = reply.intent === 'si' ? state.pending === 'target' && state.pendingTarget !== null ? 'confirmar' : state.pending === 'calendar' ? 'anadir' : 'otra' : reply.intent;
  if (intent === 'otra') return { kind: 'text', text: onlyHere(metric) };
+ if (intent === 'aclarar') return { kind: 'text', text: clarifyQuestion(metric) };
  if (intent === 'no') return { kind: 'text', text: 'De acuerdo, lo dejo como está.' };
  if (intent === 'regla') {
   if (!rule) return { kind: 'text', text: onlyHere(metric) };
@@ -230,6 +253,9 @@ export function replyStep(state: AlertState, reply: ReplyIntent, currentWeek: st
   if (!next) return { kind: 'text', text: metric === 'entrenos' ? 'No puedo dejar el aviso así: tiene que ser entre 1 y 21 entrenos por semana, con franjas que terminen después de empezar.' : 'No puedo dejar el aviso así: tiene que ser entre 1.000 y 700.000 pasos por semana.' };
   return JSON.stringify(next) === JSON.stringify(rule) ? { kind: 'text', text: `Dime qué quieres cambiar del aviso: el objetivo, los días o la hora de aviso${metric === 'entrenos' ? ', o las franjas para entrenar' : ''}.` } : { kind: 'rule', rule: next };
  }
+ // Asking for sessions needs no earlier proposal: the days and the number said are enough.
+ const requests = intent === 'anadir' ? requestsOf(reply, today) : [];
+ if (requests.length) return { kind: 'request', requests: metric === 'pasos' ? requests.slice(0, Math.max(1, reply.asked.length)) : requests };
  if (state.week !== currentWeek) return { kind: 'text', text: OLD_WEEK };
  if (intent === 'confirmar') return { kind: 'setTarget', target: state.pendingTarget ?? result.target };
  if (intent === 'objetivo') {

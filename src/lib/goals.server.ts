@@ -2,7 +2,7 @@ import { madridDate } from './calendar-events';
 import { addDays, dedupeEvents, sortEvents } from './chat-agenda';
 import { agendaCalendar, indexedRange, refreshCalendar } from './chat-agenda.server';
 import { madridInstant } from './chat-free';
-import { DEFAULT_GOAL_SETTINGS, WALK_MINUTES, firstGap, weekStart, weeklyTraining, type GoalResult, type GoalSettings, type TrainingAvoid } from './goals';
+import { DEFAULT_GOAL_SETTINGS, REQUEST_DAYS, SESSION_MINUTES, WALK_MINUTES, firstGap, requestedSessions, weekStart, weeklyTraining, type GoalResult, type GoalSettings, type SessionRequest, type TrainingAvoid } from './goals';
 import type { Db } from './sync/types';
 
 const MISSING = 'Para comprobar los entrenos, Garmin Connect y Google Calendar tienen que estar conectados.';
@@ -57,4 +57,25 @@ export async function walkGap(db: Db, userId: string, now: Date, connected: Sour
  const calendar = await freshEvents(db, userId, now, connected, addDays(madridDate(now), 2));
  const walk = firstGap(WALK_HOURS, calendar.events, now, WALK_MINUTES, avoid);
  return { walk, calendarStale: calendar.stale && walk !== null };
+}
+
+/**
+ * The sessions (or, for a steps rule, the walks) a user asked for in an alert conversation, placed by the gap rules:
+ * Calendar is refreshed first and today's activities count towards the daily maximum. Nothing is created here.
+ */
+export async function requestedGaps(db: Db, userId: string, hours: Pick<GoalSettings, 'weekdays' | 'weekend'> | null, now: Date, connected: Sources, requests: SessionRequest[], avoid: TrainingAvoid = {}) {
+ if (!connected.calendar) throw new Error('Conecta Google Calendar para que pueda buscarte huecos.');
+ const today = madridDate(now);
+ const calendar = await freshEvents(db, userId, now, connected, addDays(today, REQUEST_DAYS));
+ let done: { start: string; end: string | null }[] = [];
+ if (hours) {
+  const { data, error } = await db.from('documents').select('source_modified_at,activity').eq('user_id', userId).eq('source', 'garmin').eq('type', 'actividad').gte('source_modified_at', new Date(madridInstant(today, 0)).toISOString()).lte('source_modified_at', now.toISOString()).limit(50);
+  if (error) throw new Error('No se han podido consultar tus actividades.');
+  done = (data ?? []).flatMap(row => {
+   if (!row.source_modified_at) return [];
+   const seconds = (row.activity as { duration?: unknown } | null)?.duration;
+   return [{ start: row.source_modified_at, end: typeof seconds === 'number' && seconds > 0 ? new Date(Date.parse(row.source_modified_at) + seconds * 1000).toISOString() : null }];
+  });
+ }
+ return { ...requestedSessions(hours ?? WALK_HOURS, done, calendar.events, now, requests, hours ? SESSION_MINUTES : WALK_MINUTES, avoid), calendarStale: calendar.stale };
 }

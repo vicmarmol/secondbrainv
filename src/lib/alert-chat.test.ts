@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { NO_RULE_CHANGE, alertHintLine, alertNotes, alertText, alertVisual, changeText, draftExpired, draftHours, draftLabel, draftTitle, eventsDraft, headline, introIsFaithful, lastSaid, onlyHere, overlapsAny, proposalsOf, replyHelp, replyStep, templateIntro, threadWeeks, unplacedNote, weekLabel, weekQuestionMetric, type AlertState } from './alert-chat';
+import { NO_RULE_CHANGE, clarifyQuestion, requestsOf, alertHintLine, alertNotes, alertText, alertVisual, changeText, draftExpired, draftHours, draftLabel, draftTitle, eventsDraft, headline, introIsFaithful, lastSaid, onlyHere, overlapsAny, proposalsOf, replyHelp, replyStep, templateIntro, threadWeeks, unplacedNote, weekLabel, weekQuestionMetric, type AlertState } from './alert-chat';
 import { actionText, readAction, type ChatAction } from './chat-action';
 import { visualFootnote } from './chat-visual';
 import { durationText } from './event-draft';
 import { ruleSummary, stepsAlert, trainingAlert, type AlertResult, type RuleInput } from './alerts';
-import { DEFAULT_GOAL_SETTINGS, firstGap, weeklyTraining } from './goals';
+import { DEFAULT_GOAL_SETTINGS, firstGap, requestedSessions, weeklyTraining } from './goals';
 
 // Friday 11 December 2026, 12:00 in Spain; one session done on Monday, three by now the week before.
 const NOW = new Date('2026-12-11T11:00:00Z');
@@ -14,16 +14,20 @@ const week = (target: number, avoid = {}, done = DONE) => trainingAlert('6 entre
 const state = (result: AlertResult, extra: Partial<AlertState> = {}): AlertState => ({ result, week: '2026-12-07', weekTarget: null, skipDays: [], blocked: [], pending: null, pendingTarget: null, ...extra });
 const STEPS = stepsAlert('70.000 pasos por semana', { target: 70_000, reminderDays: [1], reminderTime: '08:00' }, [{ day: '2026-12-07', steps: 8000 }, { day: '2026-12-08', steps: 6000 }], NOW, null);
 const WALK = { start: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:45:00.000Z' };
-const reply = (intent: 'anadir' | 'cambiar' | 'objetivo' | 'regla' | 'si' | 'no' | 'otra', extra = {}) => ({ intent, days: [], slots: [], target: 0, rule: NO_RULE_CHANGE, ...extra });
+const reply = (intent: 'anadir' | 'cambiar' | 'objetivo' | 'regla' | 'aclarar' | 'si' | 'no' | 'otra', extra = {}) => ({ intent, days: [], slots: [], target: 0, rule: NO_RULE_CHANGE, count: 0, asked: [], ...extra });
 const RULE: RuleInput = { metric: 'entrenos', settings: DEFAULT_GOAL_SETTINGS };
 
 describe('mensaje de una comprobación', () => {
  it('por detrás en entrenos: titular calculado, sin «es viernes», y los huecos van en el borrador, no en el texto', () => {
   const behind = week(6);
   expect(behind.onPace).toBe(false);
-  expect(headline(behind)).toBe('Vas 2 entrenos por detrás');
+  expect(headline(behind)).toBe('Vas por detrás, 1 de 6');
+  // Friday, target 3, 1 done: behind, with gaps for the 2 still missing.
+  const three = week(3);
+  expect(three.onPace).toBe(false); expect(headline(three)).toBe('Vas por detrás, 1 de 3'); expect(proposalsOf(three).length).toBe(2);
+  expect(week(3, {}, [...DONE, '2026-12-08T18:00:00Z']).onPace).toBe(true);
   const text = alertText(templateIntro(behind), behind);
-  expect(text.startsWith('**Vas 2 entrenos por detrás**\n\n')).toBe(true);
+  expect(text.startsWith('**Vas por detrás, 1 de 6**\n\n')).toBe(true);
   expect(text).toContain('Llevas 1 de 6 entrenos');
   expect(text).not.toMatch(/viernes|[?¿]/);
   expect(draftLabel(behind)).toBe('Te he buscado 5 huecos');
@@ -41,7 +45,7 @@ describe('mensaje de una comprobación', () => {
   expect(proposalsOf(fine)).toEqual([]);
  });
  it('por detrás en pasos: titular, media diaria y el paseo en el borrador', () => {
-  expect(headline(STEPS)).toBe('Vas 26.000 pasos por detrás');
+  expect(headline(STEPS)).toBe('Vas por detrás, 14.000 de 70.000');
   expect(alertNotes(STEPS)).toBe('Te faltan 56.000 pasos: unos 18.700 al día hasta el domingo.');
   const walk = { ...STEPS, walk: WALK };
   expect(draftLabel(walk)).toBe('Te he buscado un hueco para un paseo de 45 min');
@@ -116,6 +120,13 @@ describe('texto redactado por la IA', () => {
   expect(introIsFaithful('Llevas 4 de 6 entrenos, vas un poco por detrás pero bien.', behind)).toBe(false);
   expect(introIsFaithful('Llevas 1 de 6 entrenos: te quedan cuatro por hacer esta semana.', behind)).toBe(false);
   expect(introIsFaithful('Llevas 1 de 6 entrenos, un 17% del objetivo de la semana.', behind)).toBe(false);
+ });
+ it('se descarta si contradice el estado calculado', () => {
+  expect(introIsFaithful('Llevas 1 de 6 entrenos. Sigue así, vas bien encaminado.', behind)).toBe(false);
+  expect(introIsFaithful('Llevas 1 de 6 entrenos y vas a ritmo esta semana.', behind)).toBe(false);
+  const fine = week(1);
+  expect(introIsFaithful('Llevas 1 de 1 entrenos, pero toca recuperar terreno estos días.', fine)).toBe(false);
+  expect(introIsFaithful('Llevas 1 de 1 entrenos; vas 2 por detrás de la semana pasada a estas alturas, pero el objetivo está hecho.', fine)).toBe(true);
  });
  it('se descarta si hace preguntas o empieza diciendo qué día es', () => {
   expect(introIsFaithful('Llevas 1 de 6 entrenos. ¿Te animas a salir hoy un rato?', behind)).toBe(false);
@@ -250,5 +261,31 @@ describe('semanas de la conversación', () => {
   const weeks = threadWeeks([{ createdAt: '2026-12-01T08:00:00Z' }, { createdAt: '2026-12-05T08:00:00Z', alert: old }, { createdAt: '2026-12-11T08:00:00Z', alert: state(week(6)) }, {}], '2026-12-07');
   expect(weeks.map(item => [item.week, item.current, item.result, item.messages.length])).toEqual([['2026-11-30', false, '5 de 6', 2], ['2026-12-07', true, '1 de 6', 2]]);
   expect(weekLabel('2026-11-30')).toBe('Semana del 30 nov');
+ });
+});
+
+describe('pedir entrenos sin propuesta previa', () => {
+ const fine = state(week(1));
+ const TODAY = '2026-12-11';
+ it('«añádeme 2 entrenos» pide dos huecos sin día; «uno mañana y otro el domingo» y «mañana y pasado», esos días', () => {
+  expect(replyStep(fine, reply('anadir', { count: 2 }), '2026-12-07', RULE, TODAY)).toEqual({ kind: 'request', requests: [{ date: null, time: null }, { date: null, time: null }] });
+  expect(replyStep(fine, reply('anadir', { count: 2, asked: [{ offset: 1, weekday: -1, time: '' }, { offset: -1, weekday: 6, time: '' }] }), '2026-12-07', RULE, TODAY)).toEqual({ kind: 'request', requests: [{ date: '2026-12-12', time: null }, { date: '2026-12-13', time: null }] });
+  expect(requestsOf({ count: 0, asked: [{ offset: 1, weekday: -1, time: '' }, { offset: 2, weekday: -1, time: '10:00' }] }, TODAY)).toEqual([{ date: '2026-12-12', time: null }, { date: '2026-12-13', time: '10:00' }]);
+  // A weekday already gone this week is the next one.
+  expect(requestsOf({ count: 1, asked: [{ offset: -1, weekday: 0, time: '' }] }, TODAY)).toEqual([{ date: '2026-12-14', time: null }]);
+ });
+ it('sin día usa los primeros huecos libres; con día, el primer hueco de ese día dentro de las franjas', () => {
+  expect(requestedSessions(DEFAULT_GOAL_SETTINGS, [], [], NOW, [{ date: null, time: null }, { date: null, time: null }], 60).placed.map(item => item.start)).toEqual(['2026-12-11T17:00:00.000Z', '2026-12-12T07:00:00.000Z']);
+  expect(requestedSessions(DEFAULT_GOAL_SETTINGS, [], [], NOW, [{ date: '2026-12-12', time: null }, { date: '2026-12-13', time: '10:00' }], 60)).toMatchObject({ placed: [{ start: '2026-12-12T07:00:00.000Z' }, { start: '2026-12-13T09:00:00.000Z' }], notes: [], unplaced: 0 });
+ });
+ it('si un día no tiene hueco lo dice y propone el más cercano; dos el mismo día van separados 2 horas', () => {
+  const full = requestedSessions(DEFAULT_GOAL_SETTINGS, [], [], NOW, [{ date: '2026-12-12', time: null }], 60, { skipDays: ['2026-12-12'] });
+  expect(full.placed.map(item => item.day)).toEqual(['2026-12-13']);
+  expect(full.notes[0]).toContain('El sábado no tiene hueco libre');
+  expect(requestedSessions(DEFAULT_GOAL_SETTINGS, [], [], NOW, [{ date: '2026-12-12', time: null }, { date: '2026-12-12', time: null }], 60).placed.map(item => item.start)).toEqual(['2026-12-12T07:00:00.000Z', '2026-12-12T10:00:00.000Z']);
+ });
+ it('lo que tiene que ver con el aviso pero no se entiende recibe una pregunta concreta, no «Aquí solo puedo…»', () => {
+  expect(replyStep(fine, reply('aclarar'), '2026-12-07', RULE, TODAY)).toEqual({ kind: 'text', text: clarifyQuestion('entrenos') });
+  expect(clarifyQuestion('entrenos')).toContain('¿Qué días te vienen bien');
  });
 });
