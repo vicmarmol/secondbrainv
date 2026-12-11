@@ -429,3 +429,8 @@
 .history-label, .history-group, .source-row, .composer-note, .citation-heading,
 .citation-meta, .preview-metadata span, .sync-detail-row span, .landing-example-label,
 .landing-trial, .landing-footer, .indexing-count, .indexing-note { color: var(--tertiary-foreground); }
+
+/* Landing: all section titles share one style; benefit descriptions use the tertiary grey. */
+.landing-page section h2 { font-size: 34px; font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.landing-page .landing-benefit p { color: var(--tertiary-foreground); }
+@media (max-width: 760px) { .landing-page section h2 { font-size: 28px; } }

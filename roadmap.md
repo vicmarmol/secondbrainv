@@ -53,6 +53,7 @@
 - [x] Verificar permisos y reglas con cuenta temporal; gestión, copia e historial en Ajustes, canjes concurrentes y prueba exacta de siete días. Pantalla pendiente intacta.
 
 ## Página pública
+- [x] Unificar todos los títulos de sección de la portada (34 px, negrita; 28 px en móvil) y actualizar las tarjetas de «Lo que sabes» (Ahorra tiempo con reloj, textos nuevos, descripción en gris terciario).
 - [x] Añadir entre Integraciones y Beneficios las tres preguntas que cruzan fuentes, con etiquetas, fondo gris claro y disposición en fila/escalonada según la referencia.
 - [x] Sustituir la franja de fuentes por integraciones con cuatro tarjetas, logos grandes y distribución de cuatro/dos/una columnas, sin cambiar las demás secciones.
 - [x] Actualizar solo cabecera y hero con navegación fija, anuncio de Calendar/Garmin y maqueta estática de entrenos con citas y acción visual.

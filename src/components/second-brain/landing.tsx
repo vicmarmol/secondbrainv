@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, ArrowUp, Brain, Check, FolderOpen, Link2, LockKeyhole, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ArrowUp, Brain, Check, Clock, Link2, LockKeyhole, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SourceLogo } from './source-logo';
 
@@ -20,9 +20,9 @@ function ChatExample() {
 }
 
 const benefits = [
- { Icon: FolderOpen, title: 'Todo en un sitio', text: 'Pregunta sin saber dónde lo guardaste' },
- { Icon: Link2, title: 'Cada dato con su fuente', text: 'Comprueba el origen de cada respuesta' },
- { Icon: TriangleAlert, title: 'Avisa de contradicciones', text: 'Si dos fuentes no coinciden, lo ves' },
+ { Icon: Clock, title: 'Ahorra tiempo', text: 'Una pregunta en lugar de abrir cuatro apps y recordar dónde lo guardaste.' },
+ { Icon: Link2, title: 'Cada dato con su fuente', text: 'Comprueba de dónde sale cada respuesta con un clic.' },
+ { Icon: TriangleAlert, title: 'Avisa de contradicciones', text: 'Si dos fuentes no coinciden, lo ves antes de decidir.' },
 ];
 
 const integrations = [
