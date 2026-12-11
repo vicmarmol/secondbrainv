@@ -63,3 +63,4 @@ use the editor.
 - Empty-chat suggestions use a pure template builder with newest-first owner documents and connected sources; selecting one only fills and focuses the composer, so no inference or persisted turn starts before explicit submission.
 
 - The landing chat demo uses visibility-gated client timers and keeps all final content in layout; this prevents page shifts and supports a static reduced-motion view.
+- Root session loading hides, but keeps mounted, SSR route content until initial session hydration and router redirects finish; one root auth subscriber handles identity transitions, and router pending states share the same full-screen loading view to prevent landing flashes.

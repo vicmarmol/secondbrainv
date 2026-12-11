@@ -20,7 +20,7 @@
 }
 :root {
  --radius: 16px;
- --background: oklch(1 0 0); --foreground: oklch(.20768 .03982 265.755);
+ --background: oklch(1 0 0); --foreground: oklch(.20768 .03982 265.755); --session-loading-ink: oklch(.20768 .03982 265.755);
  --card: oklch(1 0 0);
  --primary: oklch(.54472 .21038 264.482); --primary-hover: oklch(.46460 .19512 264.306); --primary-foreground: oklch(1 0 0);
  --secondary: oklch(.965 .003 260); --muted: oklch(.97 .004 260);
@@ -47,6 +47,12 @@
 }
 @layer base { * { border-color: var(--border); } body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); letter-spacing: 0; } button, a, textarea { -webkit-tap-highlight-color: transparent; } button, a { touch-action: manipulation; } }
 .app-frame { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+.session-loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: var(--gradient-canvas), var(--primary-foreground); color: var(--session-loading-ink); }
+.session-loading-brand { display: flex; align-items: center; gap: 12px; font-size: 25px; font-weight: 600; }
+.session-loading-brand .brand-mark { width: 44px; height: 44px; }
+.session-loading-indicator { color: var(--primary); animation: session-loading-spin 1s linear infinite; }
+.session-content:not([hidden]) { display: contents; }
+@keyframes session-loading-spin { to { transform: rotate(360deg); } }
 .app-frame > .app-shell { flex: 1; min-height: 0; height: auto; }
 .app-shell { display: flex; position: relative; height: 100dvh; overflow: hidden; }
 .sidebar { width: 260px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 30px 18px 16px; }

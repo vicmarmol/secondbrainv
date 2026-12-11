@@ -9,11 +9,12 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { SessionLoading } from '@/components/session-loading';
 import { supabase } from "@/integrations/supabase/client";
 import { clearInvitationNotice, getInvitationNotice, getServerInvitationNotice, subscribeInvitationNotice } from '@/services/registration';
 
@@ -124,22 +125,45 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const [checkingSession, setCheckingSession] = useState(true);
+  const routePending = useRouterState({ select: state => state.isLoading || state.status === 'pending' });
   useEffect(() => {
+    let active = true;
+    let revision = 0;
+    async function settleSession(initial = false) {
+      const current = ++revision;
+      setCheckingSession(true);
+      try {
+        if (initial) await supabase.auth.getSession();
+        await router.invalidate({ sync: true });
+      } catch {
+        // Route guards retain ownership of auth redirects and route errors.
+      } finally {
+        if (active && current === revision) setCheckingSession(false);
+      }
+    }
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       if (event === 'SIGNED_OUT') clearInvitationNotice();
-      router.invalidate();
+      setCheckingSession(true);
+      // Do not await auth/route work inside the auth callback's session lock.
+      queueMicrotask(() => { if (active) void settleSession(); });
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
     });
-    return () => data.subscription.unsubscribe();
+    void settleSession(true);
+    return () => { active = false; data.subscription.unsubscribe(); };
   }, [router, queryClient]);
 
+  const loading = checkingSession || routePending;
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <InvitationNotice />
-      <Outlet />
-      <Toaster />
+      {loading && <SessionLoading />}
+      {/* Keep SSR content and route resolution mounted, but never visible before session resolution. */}
+      <div className="session-content" hidden={loading} inert={loading}>
+        <InvitationNotice />
+        <Outlet />
+        <Toaster />
+      </div>
     </QueryClientProvider>
   );
 }
