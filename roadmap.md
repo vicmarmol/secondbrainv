@@ -53,6 +53,7 @@
 - [x] Verificar permisos y reglas con cuenta temporal; gestión, copia e historial en Ajustes, canjes concurrentes y prueba exacta de siete días. Pantalla pendiente intacta.
 
 ## Página pública
+- [x] Añadir entre Integraciones y Beneficios las tres preguntas que cruzan fuentes, con etiquetas, fondo gris claro y disposición en fila/escalonada según la referencia.
 - [x] Sustituir la franja de fuentes por integraciones con cuatro tarjetas, logos grandes y distribución de cuatro/dos/una columnas, sin cambiar las demás secciones.
 - [x] Actualizar solo cabecera y hero con navegación fija, anuncio de Calendar/Garmin y maqueta estática de entrenos con citas y acción visual.
 - [x] Simplificar landing a hero, franja de fuentes, beneficios, pasos y cierre compacto; cabecera, chat y pie intactos; verificado en 926/1440/390/360 px, claro/oscuro, sin cortes y acceso correcto (1618 px de alto en el escritorio actual).
