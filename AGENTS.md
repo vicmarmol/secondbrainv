@@ -64,4 +64,4 @@ use the editor.
 - Empty-chat source-dependent content uses the chat-home query's loading/error/data states, with a separate account greeting; sync health never interprets missing query data as no connections.
 
 - The landing chat demo uses visibility-gated client timers and keeps all final content in layout; this prevents page shifts and supports a static reduced-motion view.
-- Root session loading hides, but keeps mounted, SSR route content until initial session hydration and router redirects finish; one root auth subscriber handles identity transitions, and router pending states share the same full-screen loading view to prevent landing flashes.
+- The full-screen session loading view covers only the first session check and a real sign-in (user id change), keeping SSR content mounted but hidden; same-user auth events (focus, token refresh) never touch the UI, and a lost session navigates protected routes to the landing. This prevents landing flashes without unmounting the app on tab return.

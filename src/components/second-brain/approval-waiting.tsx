@@ -17,7 +17,7 @@ export function ApprovalWaiting() {
  async function logout() {
   setViewAs(null);
   await queryClient.cancelQueries(); queryClient.clear();
-  await signOut(); navigate({ to: '/auth', replace: true });
+  await signOut(); navigate({ to: '/', replace: true });
  }
  const rejected = query.data?.approvalStatus === 'rechazado';
  return <main className="flex min-h-screen items-center justify-center bg-background px-6 py-10">

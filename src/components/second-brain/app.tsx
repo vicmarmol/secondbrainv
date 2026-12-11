@@ -73,7 +73,7 @@ export function SecondBrainApp({ view = 'chat' }: { view?: 'chat' | 'library' | 
  const approvals = useQuery({ ...pendingApprovalsOptions, enabled: isAdmin && !viewAs });
  useEffect(() => { if (viewAs?.kind === 'expired' && view !== 'billing') navigate({ to: '/suscripcion', replace: true }); }, [viewAs, view, navigate]);
  useEffect(() => { getCurrentEmail().then(setEmail); }, []);
- async function logout() { setViewAs(null); await queryClient.cancelQueries(); queryClient.clear(); await signOut(); navigate({ to: '/auth', replace: true }); }
+ async function logout() { setViewAs(null); await queryClient.cancelQueries(); queryClient.clear(); await signOut(); navigate({ to: '/', replace: true }); }
  const bodyRef = useRef<HTMLDivElement>(null);
  const textareaRef = useRef<HTMLTextAreaElement>(null);
  const messages = conversations.find(c => c.id === active)?.messages ?? [];

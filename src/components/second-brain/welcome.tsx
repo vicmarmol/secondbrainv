@@ -90,7 +90,7 @@ export function WelcomePage() {
  }
  async function logout() {
   setBusy('logout'); setViewAs(null);
-  try { await queryClient.cancelQueries(); queryClient.clear(); await signOut(); await navigate({ to: '/auth', replace: true }); }
+  try { await queryClient.cancelQueries(); queryClient.clear(); await signOut(); await navigate({ to: '/', replace: true }); }
   finally { setBusy(null); }
  }
  return <main className="welcome-page">
